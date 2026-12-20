@@ -690,7 +690,7 @@
     const p = st.players[q.by], o = rival(st, p), a = unitOf(p, q.from), spell = q.how === 'spell', direct = q.target === 'player';
     const t = direct ? null : unitOf(o, q.target);
     if (!a || (!t && !direct)) return;
-    const power = spell ? q.power : attackOf(a), verb = spell ? 'casts at' : 'attacks', rep = { type: 'battle', by: p.index, how: q.how, from: a.id, target: q.target, power };
+    const power = spell ? q.power : attackOf(a), verb = spell ? 'casts at' : 'attacks', rep = { type: 'battle', by: p.index, how: q.how, from: a.id, target: q.target, power, cards: { from: JSON.parse(JSON.stringify(a)), target: t && JSON.parse(JSON.stringify(t)) } }; // both cards as they were, dice and all, for the battle window
     if (direct) {
       const lost = Math.min(power, o.strength);
       strength(o, -power);

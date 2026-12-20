@@ -7,7 +7,7 @@ for (let seed = from; seed < to; seed++) {
   while (st.status === 'playing') {
     if (seed % 2) st.players.forEach((p) => { if (p.strength < 10) p.strength = 10; }); // every other game is kept alive, so that all three Ages are played
     seen.add(`${st.age}.${st.round}.${st.turnOfRound}`);
-    const a = Bot.next(st), copy = seed < 4 && JSON.parse(JSON.stringify(st));
+    const a = Bot.next(st), copy = seed % 3 === 0 && seed < 12 && JSON.parse(JSON.stringify(st));
     const r = E.apply(st, a); assert.ok(r.ok, JSON.stringify(a) + r.error);
     if (copy) { E.apply(copy, a); assert.deepEqual(JSON.parse(JSON.stringify(st)), copy); }
     if (st.round === 8 && st.turnOfRound === 1) assert.equal(st.deck.length, 0);

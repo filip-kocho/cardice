@@ -404,15 +404,16 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 
 /* battle: the attacker strikes, the defender shakes, and a defeated card falls */
 .duel.hit{position:relative}
-.duel.hit>.card:first-child{animation:strike .75s cubic-bezier(.5,0,.3,1) both;z-index:2}
-.duel.hit>.card:last-child{animation:shake .5s .34s both}
-.duel.hit.dead>.card:last-child{animation:shake .4s .34s,fall .7s .8s forwards}
-.duel.hit.both>.card:first-child{animation:strike .75s cubic-bezier(.5,0,.3,1),fall .7s .8s forwards}
+.fighter{margin:0;display:grid;gap:6px}.fighter figcaption{display:grid;gap:2px;font-size:.85rem;line-height:1.25;color:#6b5236}.fighter figcaption b{color:#3b2a18}
+.duel.hit>:first-child{animation:strike .75s cubic-bezier(.5,0,.3,1) both;z-index:2}
+.duel.hit>:last-child{animation:shake .5s .34s both}
+.duel.hit.dead>:last-child{animation:shake .4s .34s,fall .7s .8s forwards}
+.duel.hit.both>:first-child{animation:strike .75s cubic-bezier(.5,0,.3,1),fall .7s .8s forwards}
 .duel.hit>div:nth-child(2) b{animation:thump .45s .34s both}
 .duel.hit::after{content:"";position:absolute;left:68%;top:50%;width:190px;height:190px;margin:-95px;border-radius:50%;pointer-events:none;z-index:3;background:radial-gradient(circle,#fff 0 8%,#ffd766 22%,#ff7a2e88 42%,#0000 68%);animation:burst .55s .3s both}
 .duel.hit.solo::after{left:72%}
 .duel.hit.magic::after{background:radial-gradient(circle,#fff 0 8%,#9fd4ff 24%,#7a5cff99 45%,#0000 70%);animation-duration:.9s}
-.duel.hit.magic>.card:first-child{animation-name:cast}.duel.hit.magic.both>.card:first-child{animation-name:cast,fall}
+.duel.hit.magic>:first-child{animation-name:cast}.duel.hit.magic.both>:first-child{animation-name:cast,fall}
 @keyframes strike{0%{transform:none}25%{transform:translateX(-16%) rotate(-5deg)}52%{transform:translateX(64%) rotate(5deg)}100%{transform:none}}
 @keyframes cast{45%{transform:translateY(-12px) scale(1.06);filter:drop-shadow(0 0 22px #7a5cff)}100%{transform:none}}
 @keyframes shake{20%{transform:translateX(14px) rotate(3deg)}45%{transform:translateX(-10px) rotate(-2deg)}70%{transform:translateX(6px)}100%{transform:none}}

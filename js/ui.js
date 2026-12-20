@@ -484,15 +484,20 @@
   }
 
   // ------------------------------------------------------------ sheets
+  // a card in a battle, with the dice it had, and where its numbers come from
+  function fighter(id, u, rows) {
+    const line = ([name, n, kind]) => { const d = kind && kind !== 'hand' ? E.lineDice(u, [kind]).length : 0; return `<span><b>${name} ${n}</b>${kind === 'hand' ? ` = ${n} yellow hand${n > 1 ? 's' : ''}` : kind ? ` = 1 printed + ${count(d)}` : ''}</span>`; };
+    return `<figure class="fighter">${V.card(id, u ? { unit: u } : {})}<figcaption>${rows.filter(Boolean).map(line).join('')}</figcaption></figure>`;
+  }
   function reportSheet(r) {
     const [a, b] = G.players;
     if (r.type === 'battle') {
       const by = G.players[r.by], o = G.players[1 - r.by], verb = r.how === 'spell' ? 'cast a spell' : 'attacked';
-      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${V.card(r.from)}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
+      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack']])}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
       const A = esc(shortName(r.from)), T = esc(shortName(r.target)), kind = V.cn[r.line], how = r.how === 'spell' ? 'Spell' : 'Attack';
       const lost = [[T, r.dead, r.dice], [A, r.fell, r.worn]].filter((x) => !x[1] && x[2]).map((x) => `${x[0]} loses ${count(x[2])} of ${kind}. `).join('');
       const prize = [[r.dead, T, r.target, by], [r.fell, A, r.from, o]].filter((x) => x[0]).map((x) => `${x[1]} is now ${esc(x[3].name)}’s trophy, worth ${byId[x[2]].glory} Glory or more at the end. `).join('');
-      return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${V.card(r.from)}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${V.card(r.target)}</div>
+      return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack'], [kind, r.own, r.line]])}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${fighter(r.target, r.cards && r.cards.target, [[kind, r.guard, r.line], r.back ? (r.how === 'spell' ? ['Strikes back', r.back] : ['Attack', r.back, 'attack']) : null])}</div>
         <p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}.${r.back ? ' Both cards strike at once.' : ''} ${lost}${prize}${prize ? 'Time dice left on a defeated card return to its owner’s free pool; its other dice are discarded.' : ''}</p>`;
     }
     if (r.type === 'fall') return `<h2>${esc(G.players[r.by].name)} wins</h2><p>${esc(G.players[1 - r.by].name)} has no Strength left and loses the game at once. Glory is not compared.</p>`;

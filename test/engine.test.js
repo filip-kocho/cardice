@@ -606,7 +606,7 @@ test('Age Bonus lines: Edicts, Challenges and Achievements', () => {
 
 test('full games: no die is in two places, 48 turns, decks run out, save/load is exact', async () => {
   const { Worker } = require('node:worker_threads');
-  await Promise.all([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((from) => new Promise((ok, fail) => {
-    new Worker(path.join(__dirname, 'games.js'), { workerData: { from, to: from + 5 } }).on('error', fail).on('exit', ok);
+  await Promise.all(Array.from({ length: 20 }, (_, i) => i * 3).map((from) => new Promise((ok, fail) => { // 60 games, three on each thread
+    new Worker(path.join(__dirname, 'games.js'), { workerData: { from, to: from + 3 } }).on('error', fail).on('exit', ok);
   })));
 });
