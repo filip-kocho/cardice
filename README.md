@@ -70,6 +70,7 @@ node test/balance.js 20            # the computer plays itself, for balancing
 | `js/engine.js` | Rules engine |
 | `js/bot.js` | Computer player |
 | `js/ui.js`, `js/cardview.js` | Screens and card drawing |
+| `js/guide.js` | Card catalog and How to play |
 | `test/` | Engine tests and balance runs |
 
 ### Documentation

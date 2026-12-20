@@ -1,7 +1,7 @@
 /* Interface. Asks Engine.check whether something is legal; never decides by itself. */
 (function () {
   const E = window.Engine, Bot = window.Bot, V = window.View, CFG = window.CONFIG;
-  const { byId, FACTIONS, AGE_BONUSES, AGE_CARDS } = window.DATA;
+  const { byId, FACTIONS, AGE_BONUSES } = window.DATA;
   const { ic, esc, die } = V;
   const $ = (s) => document.querySelector(s);
   const SAVE = 'cardice-save-v8';
@@ -11,7 +11,8 @@
   let picked = [];              // dice ids, in the order clicked
   let trade = null;             // a free action waiting for a colour or a die
   let aim = null;               // rival card chosen for an attack or a spell strike
-  let sheet = null;             // 'rules' | 'log' | 'new'
+  let sheet = null;             // 'rules' | 'cards' | 'log' | 'new'
+  let page = 0, cat = { tab: 'knight', age: 0, pick: null }, listTop = 0; // what is open in How to play and in the catalog
   let undo = null;              // snapshot before the last action that rolled nothing
   let lastDice = {};            // for the roll animation
   let timer = null, doing = '';
@@ -162,15 +163,6 @@
       <div class="ages a${G.age}">${ages}</div></div></section>`;
   }
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
-  const svg = (d) => `<svg class="badge" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-  const BADGE = { // a seal, a banner and a laurel cup
-    Edict: svg('<path d="M12 2l2.4 2.1 3.2-.4 1 3 2.9 1.4-.7 3.1 1.7 2.7-2.4 2.1-.1 3.2-3.2.5-1.8 2.6-3-1.1-3 1.1-1.8-2.6-3.2-.5-.1-3.2L1.5 14l1.7-2.8-.7-3.1 2.9-1.4 1-3 3.2.4z"/><path fill="#fff" d="M8 8h8v1.8H8zm0 3.2h8V13H8zm0 3.2h5v1.8H8z"/>'),
-    Challenge: svg('<path d="M4 2h2v20H4z"/><path d="M7 3h14l-4 5 4 5H7z"/>'),
-    Achievement: svg('<path d="M7 3h10v2h4v3c0 2.6-1.8 4.6-4.4 5-.8 1.5-2 2.5-3.6 2.900V18h4v3H7v-3h4v-2.100c-1.600-.4-2.800-1.400-3.600-2.900C4.800 12.600 3 10.600 3 8V5h4zm-2 4v1c0 1.300.7 2.300 1.900 2.800L7 7zm14 0h-2l.1 3.800C18.300 10.300 19 9.300 19 8z"/>'),
-  };
-  // all three lines of an Age Bonus card; the slot on the board shows the one for this Age
-  const ageCard = (id) => `<div class="agecard"><h3>Age Bonus card</h3>${AGE_CARDS.find((x) => x.id === id).lines.map((l, i) => { const x = line(l); return `<div class="ln t-${x.type} ${i + 1 === G.age ? 'now' : ''}"><em>${'I'.repeat(i + 1)}</em><div><small>${BADGE[x.type]}${x.type}</small><b>${x.name}</b>${x.text}</div></div>`; }).join('')}<p>The slot shows one line in each Age.</p></div>`;
-
   // the free actions, printed on the player board
   const TRADES = [['strength', 'Glory', 'Strength'], ['die', 'Strength', 'a die in your free pool'], ['glory', 'die from your free pool', 'Glory'], ['reroll', 'Glory', 'a reroll in your active pool']];
   const anyDie = '<span class="die wait any"></span>';
@@ -191,6 +183,7 @@
     return `<h2>${{ die: 'Buy a die', glory: 'Give a die for Glory', reroll: 'Reroll a die' }[trade]}</h2>${body}<div class="acts"><button class="btn" data-act="close" data-key="close">Back</button></div>`;
   }
 
+  const { BADGE } = Guide;
   let marketSlots = [], marketKey = '';
   function trackMarket() { // keep cards in place when one is taken
     const key = `${G.age}.${G.round}`;
@@ -467,67 +460,27 @@
     return `<h2>${win}</h2><table><thead><tr><th>Scoring</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${names.map((n) => `<tr><td>${n}</td><td>${at(r.sides[0], n)}</td><td>${at(r.sides[1], n)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total Glory</td><td>${r.sides[0].total}</td><td>${r.sides[1].total}</td></tr></tfoot></table>${sources}`;
   }
 
-  const rulesSheet = () => `<h2>How to play</h2>
-    <p>Finish three Ages of eight rounds with the most Glory, or bring your rival to 0 Strength. You start with nine dice${CFG.prepareDice ? '' : ' and get no free ones'}, so every die counts.</p>
-    <h3>Each round</h3><p>${CFG.marketSize} cards are dealt and the first player takes a full turn. Then one more card is dealt and the second player takes a full turn. Cards left over are discarded, and the other player goes first in the next round.</p>
-    <h3>Your turn has six steps</h3><p>The coloured path on the right shows the step you are in and what to click next. Cards you can use have a coloured frame; the others are faded. ${CFG.recruitsPerTurn === 1 ? 'Recruit one card at most. In steps 2 to 4,' : 'In steps 1 to 4,'} do as much as you can afford, then go on. You cannot go back. Steps with nothing to do are skipped.</p><ol start="0">
-    <li><b>Prepare.</b> Your Workers <b>produce</b>: their dice join your free pool. Then roll the whole free pool into your active pool. It holds ${CFG.maxDicePerColor} dice of each colour; each die that does not fit is exchanged for 1 Glory.${CFG.prepareDice ? ` You also gain ${count(CFG.prepareDice)} of any colour.` : ''}</li>
-    <li><b>Recruit.</b> Pay the dice in a card’s white column, any values, to take it into your hand. Extra dice earn Glory. All of them go to the common pool. Or <b>reserve</b> a card: pay the lock dice and lose the printed Glory. Only you can recruit it later, and then you get the benefit under the lock.${CFG.recruitsPerTurn === 1 ? ' You may take <b>only one card</b> each turn, recruited or reserved.' : ''}</li>
-    <li><b>Summon.</b> Place dice in the black column of a card in your hand: colours first, reaching the number in the pentagon. Extra dice cost Strength. You get the grey bar’s benefit once for each matching card in play, the new one included.</li>
-    <li><b>Actions.</b> Place dice on your cards in play. Follow the signs and the sums between spaces. Dotted spaces are optional. Dice on a <b>Spell</b> give their benefits and also <b>attack at once</b>.</li>
-    <li><b>Attack.</b> Each warrior may attack once, even without dice on its Attack, one after another.</li>
-    <li><b>End Turn.</b> Dice on white spaces return to your free pool. Then every card of yours gives one time die back to your free pool. A card with no time die left retires under the current Age, and the dice still on it are discarded.</li></ol>
-    <h3>Where dice go</h3><ul>
-    <li><b>Time dice</b> are the dice you summoned a card with. The card spends one each turn, so more dice keep it in play longer. Each one spent returns to your free pool. The hourglass adds one more time die to a card of yours. Retired cards score at the end.</li>
-    <li><b>Free pool:</b> returned dice and all dice you gain wait here until your next Prepare step. Unused dice in your active pool keep their values.</li>
-    <li><b>White border:</b> the die returns to your free pool at the end of your turn.</li>
-    <li><b>Black border:</b> the die is spent. It stays on the card, and goes to the common pool when the card leaves play. Place all the dice you want there in one turn: <b>you cannot add more later</b>, even if an attack destroys them. Only a white sword, shield or hand can still add one.</li>
-    <li><b>Grey border:</b> a construction space. The die stays until you refresh that row or the card leaves play, and then goes to ${CFG.constructRefresh === 'pool' ? 'your free pool after a refresh, or the common pool' : 'the common pool'}.</li>
-    <li><b>Black and white border:</b> shared by both actions of a hybrid. The die is spent, like on black.</li></ul>
-    <h3>Cards</h3><ul>
-    <li><b>Workers</b> bring dice in your Prepare step.</li>
-    <li><b>Knights</b> attack and defend. Each already has 1 Attack and 1 Defense, and dice add more.</li>
-    <li><b>Engineers</b> repair for quick benefits, or build a construct over several turns. Refreshing a row empties it, so its benefits can be earned again.</li>
-    <li><b>Mages</b> cast spells: you get the benefits, and the spell attacks with one point for each die you place. Their lightning group is a quick action: once per round, on your own turn or on your rival’s, when they attack or before they end it. On your rival’s turn it only gives benefits.</li>
-    <li><b>Machines, Beasts and Alchemists</b> mix two of these. <b>Warlords</b> still await their final design.</li></ul>
-    <h3>Battle</h3><ul>
-    <li>Warriors attack warriors: Knights, Machines, Beasts and Warlords. Spells attack cards with Ward: Mages, Beasts and Alchemists.</li>
-    <li>A sword, shield or hand in a black box is printed value: the card already has <b>1</b> Attack, Defense or Ward. Each die on that line adds 1, whatever its number. In play, the box shows the total.</li>
-    <li>The coloured spaces show how much more the card can hold. You never have to fill them. Empty ones are free; the others cost what is printed.</li>
-    <li>Each point of attack destroys one Defense die (or Ward die, for spells). The printed value is never lost. Destroyed dice go to the common pool.</li>
-    <li>If the attack is higher than the Defense or Ward, the card is defeated. It becomes a trophy whose Glory goes to the attacker at the end. Its time dice return to their owner’s free pool, and the other dice on it go to the common pool. </li>
-    <li><b>With equal numbers both cards are defeated</b>, and each player takes the other’s card as a trophy.</li>
-    <li>If nobody can defend, the rival loses 1 Strength for each point of attack.</li>
-    <li><b>A player with 0 Strength loses the game at once.</b> Keep a warrior and a Mage in play to protect yourself.</li></ul>
-    <h3>Paying</h3><p>You start with ${CFG.startGlory} Glory and ${CFG.startStrength} Strength. If you cannot pay the Glory or Strength printed on a space, you cannot place a die there. You can never pay your last Strength.</p>
-    <h3>Free actions</h3><p>They are on your player board. Use them as often as you can pay, in any step of your turn: ${CFG.trade.strength} Glory for 1 Strength; ${CFG.trade.die} Strength for 1 die of any colour in your free pool; 1 die from your free pool for ${CFG.trade.glory} Glory; ${CFG.trade.reroll} Glory to reroll 1 die in your active pool. A die that does not fit in your active pool when you roll is exchanged for ${CFG.trade.glory} Glory automatically.</p>
-    <h3>Age Bonus cards</h3><p>One is dealt at the start of round ${CFG.ageCardRounds.join(' and one at the start of round ')}. Each card has three lines, and its slot shows one line in each Age. An <b>Edict</b> is a rule for both players. A <b>Challenge</b> rewards the first player to do it. An <b>Achievement</b> is scored when the Age ends; if you are equal, you both score.</p>
-    <h3>When an Age ends</h3><ol>
-    <li><b>Achievements.</b></li>
-    <li><b>Legacy Glory:</b> the Glory of each card that retired in this Age.</li>
-    <li><b>Veteran Glory:</b> for each card still in play, its Glory times the number of cards of the same type that retired in this Age.</li></ol>
-    <h3>How the game ends</h3><p>Bring your rival to 0 Strength, or have the most Glory after Age III. Then each Strength you have left gives ${CFG.gloryPerStrength} Glory, and <b>Battle Glory</b> is added: each trophy gives its Glory times the number of your trophies of the same type, itself included.</p>
-    <p><b>Same type:</b> a hybrid counts hybrids of its own type and both its commons, so a Machine counts Machines, Knights and Engineers. A Warlord counts Warlords and all hybrids.</p>
-    <h3>What each card does</h3><div class="legend">${[['knight', 'Knights', 'Attack, Defense'], ['mage', 'Mages', 'Spell, Ward'], ['engineer', 'Engineers', 'Repair, Construct'], ['worker', 'Workers', 'Rally, Produce']].map(([i, a, b]) => `<div>${ic(i)}<span><b>${a}:</b> ${b}</span></div>`).join('')}</div><p>Machines, Beasts and Alchemists combine the actions of two types.</p>
-    <h3>Symbols</h3><div class="legend">
-    ${[['antenna', 'Die needed to recruit'], ['lock', 'Reserve the card'], ['anchor', 'Summoning price'], ['hourglass', 'Gain Time: add a time die to one of your cards'], ['bolt', 'Quick action: once per round, on your turn or your rival’s'], ['laurel', 'Glory'], ['fist', 'Strength'], ['summon', 'Bonus when summoned'], ['attack', 'Attack'], ['defense', 'Defense'], ['ward', 'Ward'], ['construct', 'Construct'], ['spell', 'Spell'], ['tool', 'Repair'], ['rally', 'Rally'], ['income', 'Produce: dice in your Prepare step'], ['skull', 'Trophies']].map(([i, t]) => `<div>${ic(i)}${t}</div>`).join('')}
-    <div>${V.mini('B', '?')}Set a die to any value</div><div>${V.mini('R', ic('reroll'))}Reroll one die</div><div>${V.mini('R', ic('reroll'), 99)}Reroll every die of that colour (grey: one colour you choose)</div><div>${V.mini('*', '3')}Gain three dice of any colour, to your free pool</div><div>${V.mini('*')}<b>:</b>${V.mini('R')}<b>/</b>${ic('engineer')}Discard one die; gain one red die for each Engineer you have</div>
-    <div>${ic('ward', 'silver')}White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits</div><div>${ic('construct')}${ic('refresh')}Refresh: empty one of your Construct rows</div><div>${ic('ward', 'gold')}Yellow hand, sword or shield: remove one such die from a rival card</div></div>
-    <p>Age Bonuses and a few details are still provisional. They are listed in docs/RULES.md and can be changed in js/config.js.</p>`;
-
   const logSheet = () => `<h2>Game log</h2><div class="logl">${G.log.slice().reverse().map((l) => `<div style="${l.p !== null ? color(G.players[l.p]) : ''}">${'I'.repeat(l.age)}.${l.round} ${l.p !== null ? `<b>${esc(G.players[l.p].name)}</b> ` : ''}${esc(l.text)}</div>`).join('')}</div>`;
 
   function modal() {
-    const m = $('#modal');
-    let html = '', narrow = false, btn = '<button class="btn main" data-act="shut" data-key="shut">Close</button>';
+    const m = $('#modal'), old = m.querySelector('.bookbody'), bar = m.querySelector('.cattabs,.chapters');
+    const at = old ? [old.dataset.at, old.scrollTop, bar.scrollLeft] : ['', 0, 0], was = m.innerHTML !== '', key = m.contains(document.activeElement) && document.activeElement.dataset.key;
+    let html = '', size = '', btn = '<button class="btn main" data-act="shut" data-key="shut">Close</button>';
     if (G && G.reports.length) { html = reportSheet(G.reports[0]); btn = `<button class="btn main" data-act="report" data-key="rep">${G.reports[0].final ? 'See the board' : 'Continue'}</button>`; }
-    else if (sheet === 'rules') html = rulesSheet();
+    else if (sheet === 'rules' || sheet === 'cards') { size = 'wide'; btn = ''; html = sheet === 'rules' ? Guide.how(page) : Guide.catalog(cat); }
     else if (sheet === 'log') html = logSheet();
-    else if (sheet === 'new') { narrow = true; html = '<h2>Leave this game?</h2><p>Your saved game will be replaced when you start another.</p>'; btn = '<div class="acts"><button class="btn" data-act="shut">Keep playing</button><button class="btn main" data-act="home">Leave</button></div>'; }
-    const was = m.innerHTML !== '';
-    m.innerHTML = html ? `<div class="veil"><div class="sheet ${narrow ? 'narrow' : ''}" role="dialog" aria-modal="true">${html}${btn}</div></div>` : '';
+    else if (sheet === 'new') { size = 'narrow'; html = '<h2>Leave this game?</h2><p>Your saved game will be replaced when you start another.</p>'; btn = '<div class="acts"><button class="btn" data-act="shut">Keep playing</button><button class="btn main" data-act="home">Leave</button></div>'; }
+    m.innerHTML = html ? `<div class="veil"><div class="sheet ${size}" role="dialog" aria-modal="true">${html}${btn}</div></div>` : '';
     $('#app').inert = !!html;
-    if (html && !was) m.querySelector('.btn.main').focus({ preventScroll: true });
+    if (size === 'wide') { // same page drawn again: stay where the reader was
+      const body = m.querySelector('.bookbody');
+      if (body.dataset.at === at[0]) body.scrollTop = at[1];
+      m.querySelector('.cattabs,.chapters').scrollLeft = at[2];
+      Guide.pins(body);
+    }
+    const back = key && m.querySelector(`[data-key="${CSS.escape(key)}"]:not(:disabled)`);
+    if (back) back.focus({ preventScroll: true });
+    else if (html && (!was || key)) m.querySelector('.btn.main').focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------ the story, told on the painting
@@ -578,7 +531,7 @@
       <div class="seg" role="radiogroup" aria-label="Opponent"><label><input type="radio" name="mode" value="bot" checked>Play the computer</label><label><input type="radio" name="mode" value="two">Two players, one screen</label></div>
       <label class="field">Player 1<input name="a" maxlength="16" value="Player 1"></label>
       <label class="field" id="p2" hidden>Player 2<input name="b" maxlength="16" value="Player 2"></label>
-      <div class="acts">${can ? '<button type="button" class="btn" data-act="resume">Resume saved game</button>' : ''}<button type="button" class="btn" data-act="story">The story</button><button type="button" class="btn" data-act="rules">How to play</button><button class="btn main">Start game</button></div></form></main>`;
+      <div class="acts">${can ? '<button type="button" class="btn" data-act="resume">Resume saved game</button>' : ''}<button type="button" class="btn" data-act="story">The story</button><button type="button" class="btn" data-act="rules">How to play</button><button type="button" class="btn" data-act="cards">Card catalog</button><button class="btn main">Start game</button></div></form></main>`;
   }
 
   function render() {
@@ -590,7 +543,7 @@
     if (myTurn() && !G.pending.length && !aim) aim = sole();
     readyIds = findReady();
     $('#app').innerHTML = `<header class="top"><h1>${CFG.title}<small>${CFG.subtitle}</small></h1><span class="sp"></span>
-      <button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
+      <button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button><button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
       <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${rivalHTML(other)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
     const now = sel ? sel.id : '';
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
@@ -641,7 +594,15 @@
     next() { act({ type: 'nextPhase' }); },
     end() { act({ type: 'endTurn' }); },
     report() { G.reports.shift(); G.status === 'over' && !G.reports.length ? store.clear() : store.save(); render(); },
-    rules() { sheet = 'rules'; modal(); }, log() { sheet = 'log'; modal(); },
+    rules() { sheet = 'rules'; modal(); },
+    how(el) { page = +el.dataset.n; modal(); },
+    cards() { sheet = 'cards'; modal(); },
+    catTab(el) { cat = { tab: el.dataset.tab, age: 0, pick: null }; modal(); },
+    catAge(el) { cat.age = +el.dataset.n; modal(); },
+    catPick(el) { listTop = $('.bookbody').scrollTop; cat.pick = el.dataset.pick; modal(); $('[data-key=cback]').focus({ preventScroll: true }); },
+    catStep(el) { const l = Guide.shown(cat), x = l[l.findIndex((c) => c.id === cat.pick) + +el.dataset.n]; if (x) { cat.pick = x.id; modal(); } },
+    catBack() { const was = cat.pick; cat.pick = null; modal(); $('.bookbody').scrollTop = listTop; const el = $(`[data-pick="${was}"]`); if (el) el.focus({ preventScroll: true }); },
+    log() { sheet = 'log'; modal(); },
     new() { if (G.status === 'over') { home(); modal(); } else { sheet = 'new'; modal(); } },
     home() { sheet = null; home(); modal(); },
     shut() { sheet = null; modal(); runBot(); },
@@ -656,7 +617,10 @@
     if (beat >= 0 && e.key === 'ArrowRight') ON.beat();
     if (beat > 0 && e.key === 'ArrowLeft') { beat--; tell(); }
     if (beat >= 0 && e.key === 'Escape') { ON.leave(); return; }
-    if (e.key === 'Escape') { if (sheet) ON.shut(); else if (G && sel && !G.reports.length) ON.close(); }
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step && sheet === 'cards' && cat.pick) ON.catStep({ dataset: { n: step } });
+    if (step && sheet === 'rules' && page + step >= 0 && page + step < Guide.pages) { page += step; modal(); }
+    if (e.key === 'Escape') { if (sheet === 'cards' && cat.pick) ON.catBack(); else if (sheet) ON.shut(); else if (G && sel && !G.reports.length) ON.close(); }
   });
   document.addEventListener('change', (e) => { if (e.target.name === 'mode') $('#p2').hidden = e.target.value !== 'two'; });
   document.addEventListener('submit', (e) => {
@@ -677,7 +641,7 @@
     box.style.width = w + 'px';
     box.style.left = (right && (!left || r.left + r.right < W) ? r.right + gap : left ? r.left - gap - w : r.left + r.right < W ? W - w - gap : gap) + 'px';
     box.style.top = Math.max(gap, Math.min(H - h - gap, (r.top + r.bottom - h) / 2)) + 'px';
-    box.innerHTML = ages ? ageCard(id) : V.card(id, { unit });
+    box.innerHTML = ages ? Guide.ageCard(id, G.age) : V.card(id, { unit });
     if (ages) box.style.top = Math.max(gap, Math.min(H - box.offsetHeight - gap, (r.top + r.bottom - box.offsetHeight) / 2)) + 'px';
     box.className = 'on';
   }

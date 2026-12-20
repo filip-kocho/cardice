@@ -1,0 +1,197 @@
+/* The card catalog and the illustrated How to Play. Pictures are drawn from the real cards, and numbers
+   come from the config or the engine, so they always match the game. */
+(function (root) {
+  const { CARDS, FACTIONS, AGE_BONUSES, AGE_CARDS, byId } = root.DATA, E = root.Engine, V = root.View, CFG = root.CONFIG, { ic, esc } = V;
+  const I = (n) => 'I'.repeat(n), line = (id) => AGE_BONUSES.find((x) => x.id === id);
+  const svg = (d) => `<svg class="badge" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const BADGE = { // a seal, a banner and a laurel cup
+    Edict: svg('<path d="M12 2l2.4 2.1 3.2-.4 1 3 2.9 1.4-.7 3.1 1.7 2.7-2.4 2.1-.1 3.2-3.2.5-1.8 2.6-3-1.1-3 1.1-1.8-2.6-3.2-.5-.1-3.2L1.5 14l1.7-2.8-.7-3.1 2.9-1.4 1-3 3.2.4z"/><path fill="#fff" d="M8 8h8v1.8H8zm0 3.2h8V13H8zm0 3.2h5v1.8H8z"/>'),
+    Challenge: svg('<path d="M4 2h2v20H4z"/><path d="M7 3h14l-4 5 4 5H7z"/>'),
+    Achievement: svg('<path d="M7 3h10v2h4v3c0 2.6-1.8 4.6-4.4 5-.8 1.5-2 2.5-3.6 2.9V18h4v3H7v-3h4v-2.1c-1.6-.4-2.8-1.4-3.6-2.9C4.8 12.6 3 10.6 3 8V5h4zm-2 4v1c0 1.3.7 2.3 1.9 2.8L7 7zm14 0h-2l.1 3.8C18.3 10.3 19 9.3 19 8z"/>'),
+  };
+  // the three lines of an Age Bonus card; now: the Age whose line is lit; reward: show what each line is worth
+  const ageCard = (id, now, reward) => `<div class="agecard"><h3>Age Bonus card</h3>${AGE_CARDS.find((x) => x.id === id).lines.map((l, i) => {
+    const x = line(l);
+    return `<div class="ln t-${x.type} ${i + 1 === now ? 'now' : ''}"><em>${I(i + 1)}</em><div><small>${BADGE[x.type]}${x.type}${reward && x.type !== 'Edict' ? `<i>+${CFG.ageBonusReward[i + 1]} Glory</i>` : ''}</small><b>${x.name}</b>${x.text}</div></div>`;
+  }).join('')}${reward ? '' : '<p>The slot shows one line in each Age.</p>'}</div>`;
+
+  const head = (title, extra = '') => `<header class="bookhead"><h2>${title}</h2>${extra}<button class="btn main" data-act="shut" data-key="shut">Close</button></header>`;
+
+  // ------------------------------------------------------------ card catalog
+  const JOB = {
+    knight: 'Attack and defend.', mage: 'Cast spells, and protect you with Ward.', engineer: 'Repair for quick benefits, or construct over several turns.', worker: 'Rally, and produce dice in every Prepare step.',
+    machine: 'Knight and Engineer in one card.', beast: 'Knight and Mage in one card.', alchemist: 'Mage and Engineer in one card.', warlord: 'All three forces united.',
+  };
+  const shown = (c) => CARDS.filter((x) => x.faction === c.tab && (!c.age || x.age === c.age)).sort((a, b) => a.age - b.age || a.summonValue - b.summonValue);
+  const trackName = (t) => t.kind.map((k) => (k === 'tool' ? 'Repair' : k[0].toUpperCase() + k.slice(1))).join(' and ');
+
+  function detail(c) {
+    const x = byId[c.pick], list = shown(c), i = list.indexOf(x), inc = x.income;
+    const bonus = x.bonus.map((b) => `<li>${V.sayAll(b.fx).join(', ')} for each ${FACTIONS[b.per].one} in play</li>`).join('');
+    const part = (icon, name, body) => `<section>${ic(icon)}<div><h3>${name}</h3>${body}</div></section>`;
+    return `<div class="catone"><div class="catbig">${V.card(x.id)}<div class="acts"><button class="btn" data-act="catStep" data-n="-1" data-key="cprev" ${i ? '' : 'disabled'}>Previous</button><button class="btn" data-act="catStep" data-n="1" data-key="cnext" ${i < list.length - 1 ? '' : 'disabled'}>Next</button></div></div>
+      <div class="catwords"><button class="btn" data-act="catBack" data-key="cback">Back to all ${FACTIONS[c.tab].name}</button>
+      <h2>${esc(x.name)}</h2><p class="sub">${FACTIONS[x.faction].one}, Age ${I(x.age)}, worth ${x.glory} Glory. Card ${i + 1} of ${list.length}.</p>${x.placeholder ? '<p class="note">Placeholder: this card is waiting for its final design.</p>' : ''}
+      ${part('antenna', 'Recruit', `<p>${V.explain(x.id, 'recruit')}</p>`)}${x.reserve ? part('lock', 'Reserve', `<p>${V.explain(x.id, 'reserve')}</p>`) : ''}${part('anchor', 'Summon', `<p>${V.explain(x.id, 'summon')}</p>`)}
+      ${bonus ? part('summon', 'Bonus when summoned', `<ul>${bonus}</ul>`) : ''}
+      ${x.tracks.map((t, n) => (t ? part(t.kind[0], trackName(t), `<div>${V.explain(x.id, 'track' + n)}</div>`) : '')).join('')}
+      ${inc ? part('income', 'Produce', `<p>In each of your Prepare steps: ${[inc.glory ? `+${inc.glory} Glory` : '', inc.dice ? V.say({ t: 'gain', dice: inc.dice }) : ''].filter(Boolean).join(', ')}${inc.perWorker ? ' for each Worker you have in play' : ''}.</p>`) : ''}</div></div>`;
+  }
+
+  function catalog(c) {
+    const tabs = [...Object.keys(FACTIONS), 'ages'].map((f) => {
+      const a = f === 'ages', n = a ? AGE_CARDS.length : CARDS.filter((x) => x.faction === f).length;
+      return `<button role="tab" aria-selected="${c.tab === f}" data-act="catTab" data-tab="${f}" data-key="ct${f}" style="--f:${a ? '#a3671f' : FACTIONS[f].color}">${a ? BADGE.Edict : ic(f)}<span>${a ? 'Age Bonus' : FACTIONS[f].name}</span><small>${n}</small></button>`;
+    }).join('');
+    let body;
+    if (c.tab === 'ages') body = `<p class="sub">Each card has an Edict, a Challenge and an Achievement. Its slot on the board shows only the line of the current Age. These texts are placeholders until the final design.</p><div class="catages">${AGE_CARDS.map((x) => ageCard(x.id, 0, true)).join('')}</div>`;
+    else if (c.pick) body = detail(c);
+    else {
+      const ages = [...new Set(CARDS.filter((x) => x.faction === c.tab).map((x) => x.age))].sort();
+      body = `<div class="catbar"><p class="sub"><b>${FACTIONS[c.tab].name}.</b> ${JOB[c.tab]} Click a card to read it in words.</p>${ages.length > 1 ? `<div class="agepick" role="group" aria-label="Age">${[0, ...ages].map((a) => `<button class="btn" data-act="catAge" data-n="${a}" data-key="ca${a}" aria-pressed="${c.age === a}">${a ? 'Age ' + I(a) : 'All Ages'}</button>`).join('')}</div>` : ''}</div>
+        <div class="catgrid">${shown(c).map((x) => `<button class="catcard" data-act="catPick" data-pick="${x.id}" data-key="cp${x.id}" aria-label="${esc(x.name)}, Age ${I(x.age)}">${V.card(x.id)}</button>`).join('')}</div>`;
+    }
+    return `${head('Card catalog', `<span class="sub">${CARDS.length} cards and ${AGE_CARDS.length} Age Bonus cards</span>`)}<nav class="cattabs" role="tablist">${tabs}</nav><div class="bookbody" data-at="${c.tab}${c.age}${c.pick || ''}">${body}</div>`;
+  }
+
+  // ------------------------------------------------------------ pictures for How to Play
+  const named = (n) => CARDS.find((c) => c.name.startsWith(n)).id, die = (c, v) => V.die({ c, v });
+  const REL = { '<': (a, b) => a < b, '>': (a, b) => a > b, '=': (a, b) => a === b, '!=': (a, b) => a !== b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b };
+  function fill(id, t, n) { // n dice that follow the signs and sums of an action
+    const tr = byId[id].tracks[t], c = byId[id].abilityDice[0], out = [];
+    const go = (i) => {
+      if (i === n) return tr.groups.every((g) => g.to >= n || out.slice(g.from, g.to + 1).reduce((a, b) => a + b, 0) >= g.min);
+      for (const v of [3, 2, 4, 1, 5, 6]) {
+        if (i && tr.slots[i].rel && !REL[tr.slots[i].rel](out[i - 1], v)) continue;
+        out[i] = v; if (go(i + 1)) return true;
+      }
+      out.length = i; return false;
+    };
+    go(0);
+    return Array.from({ length: 6 }, (_, i) => (i < n && out[i] ? { id: 'g' + i, c, v: out[i] } : null));
+  }
+  const unit = (id, a, b) => ({ id, summon: [3, 5].map((v, i) => ({ id: 't' + i, c: FACTIONS[byId[id].faction].dice[0], v })), tracks: [fill(id, 0, a), byId[id].tracks[1] ? fill(id, 1, b) : []], attacks: 0 });
+  const tile = (icon, title, text, cls = '') => `<div class="tile ${cls}">${icon}<div><b>${title}</b><p>${text}</p></div></div>`;
+  const tip = (t) => `<p class="tipbox"><b>Tip</b> ${t}</p>`;
+  const fac = (f) => `<span class="fac" style="--f:${FACTIONS[f].color}">${ic(f)}</span>`;
+  const GO = named('Sir Godfrey'), AL = named('Sir Aldric'), MG = named('Aldwin');
+
+  function fight(a, d, result, text) { // numbers of Attack and Defense dice
+    const x = unit(GO, a, 0), y = unit(AL, 0, d);
+    return `<div class="fight"><div class="side3">${V.strip(GO, { unit: x })}</div><div class="vs"><span>${ic('attack')}<b>${E.valueOf(x, 'attack')}</b></span><i>against</i><span>${ic('defense')}<b>${E.valueOf(y, 'defense')}</b></span></div><div class="side3">${V.strip(AL, { unit: y })}</div><p><b>${result}</b> ${text}</p></div>`;
+  }
+  const first = (f, n) => CARDS.filter((c) => c.faction === f).slice(0, n).map((c) => c.id);
+  const sumLine = (parts, total) => `<div class="sumline">${parts}<b class="eq">= ${total} Glory</b></div>`;
+
+  const PAGES = [
+    ['The goal', () => `<div class="hero3"><p>Who will command the Ages of Power?</p></div>
+      <p class="lead">Lead your civilization through three Ages. Roll dice, recruit cards, summon them, and use them to build, cast spells and fight.</p>
+      <h3>Two ways to win</h3><div class="tiles two">${tile(ic('laurel'), 'Most Glory', 'Have the most Glory after Age III.')}${tile(ic('fist'), 'Defeat your rival', 'Bring your rival to 0 Strength. They lose at once, whatever the Glory.')}</div>
+      <h3>You start with</h3><div class="tiles three">${tile(ic('laurel'), `${CFG.startGlory} Glory`, 'It wins the game, and pays for some spaces.')}${tile(ic('fist'), `${CFG.startStrength} Strength`, 'Your life. It also pays for some spaces.')}${tile(`<span class="dice3">${die('R', 5)}${die('B', 3)}${die('Y', 4)}</span>`, 'Nine dice', 'Three red, three blue and three yellow.')}</div>
+      <h3>One game</h3><div class="ages3">${[1, 2, 3].map((a) => `<div><b>Age ${I(a)}</b><span>${[1, 2, 3, 4, 5, 6, 7, 8].map((r) => `<i class="${CFG.ageCardRounds.includes(r) ? 'deal' : ''}">${r}</i>`).join('')}</span><small>Then score the Age</small></div>`).join('')}</div>
+      <p>In each round ${CFG.marketSize} cards are dealt to the market. The first player takes a full turn, one more card is dealt, and the second player takes a full turn. Cards left over are discarded, and the other player goes first in the next round. An Age Bonus card is dealt in the golden rounds.</p>`],
+
+    ['Your turn', () => {
+      const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
+        ['Recruit', 'Pay dice to take a card from the market into your hand. Or reserve it, and recruit it later.', `${CFG.recruitsPerTurn === 1 ? 'Only one card each turn. ' : ''}The dice you pay go to the common pool.`],
+        ['Summon', 'Place dice on a card in your hand to bring it into play. You get its bonus for each matching card you have in play, the new one included.', 'Extra dice cost Strength, but the card stays in play longer.'],
+        ['Actions', 'Place dice on the actions of your cards in play.', 'Dice on a Spell give their benefits and also attack at once.'],
+        ['Attack', 'Each of your warriors may attack once, one after another.', 'They can attack even without dice, with their printed 1.'],
+        ['End Turn', 'Dice on white spaces return to your free pool. Then each of your cards gives one time die back.', 'A card with no time die left retires. It scores at the end of the Age.']];
+      return `<p class="lead">Every turn follows the same six steps. The coloured path on the right of the screen shows where you are and what to click.</p>
+      <ol class="turn6">${S.map(([a, b, c], i) => `<li class="st${i}"><b>${i}</b><div><h3>${a}</h3><p>${b}</p><small>${c}</small></div></li>`).join('')}</ol>
+      ${tip('Cards you can use now have a coloured frame. You cannot go back to an earlier step, so finish each one before you go on. Steps with nothing to do are skipped.')}`;
+    }],
+
+    ['Read a card', () => {
+      const P = [['.recruit', 'l', 'Recruit price', 'Dice to pay, any values. Each extra die earns the Glory printed on its space.'], ['.reserve', 'l', 'Reserve', 'Pay these dice and this Glory to keep the card for later.'],
+        ['.summon .sv', 'r', 'Summoning number', 'The dice you place must reach this total.'], ['.summon .slot:nth-of-type(4)', 'r', 'Summoning dice', 'Colours first, then extra dice that cost Strength. They become the card’s time dice.'],
+        ['.bonus', 'l', 'Bonus', 'You get it once, when you summon the card, for each matching card in play.'], ['.track:nth-child(1)', 'l', 'First action', 'Place dice here in the Actions step.'],
+        ['.track:nth-child(2)', 'l', 'Second action', 'A black box with a 1 is printed value: the card has it even without dice.'], ['.foot', 'r', 'Age, type and Glory', 'The Glory counts when the card retires, or for your rival if they defeat it.']];
+      return `<div class="anatomy"><figure class="pins" data-pins='${JSON.stringify(P.map((x) => [x[0], x[1]]))}'>${V.card(GO)}</figure><ol class="pinlist">${P.map((x, i) => `<li><b>${i + 1}</b><div><strong>${x[2]}</strong><p>${x[3]}</p></div></li>`).join('')}</ol></div>
+      <h3>The eight types</h3><div class="tiles two">${Object.keys(FACTIONS).map((f) => tile(fac(f), FACTIONS[f].name, `${JOB[f]}${FACTIONS[f].age > 1 ? ` From Age ${I(FACTIONS[f].age)}.` : ''}`)).join('')}</div>`;
+    }],
+
+    ['Your dice', () => {
+      const box = (cls, c, v) => `<span class="bspace ${cls}">${die(c, v)}</span>`;
+      return `<p class="lead">Dice are your money, your weapons and your time. Where you place one decides when you get it back.</p>
+      <div class="cycle"><div>${ic('reroll')}<b>Free pool</b><small>Dice wait here</small></div><i>roll</i><div>${die('B', 4)}<b>Active pool</b><small>Dice you can use</small></div><i>place</i><div>${ic('knight')}<b>Your cards</b><small>Dice at work</small></div><i>return</i><div>${ic('reroll')}<b>Free pool</b><small>Ready to roll again</small></div></div>
+      <h3>The border tells you when a die returns</h3><div class="tiles two">
+      ${tile(box('w', 'B', 5), 'White', 'Returns to your free pool at the end of your turn.')}
+      ${tile(box('k', 'R', 5), 'Black', 'Spent. It stays on the card, and is lost when the card leaves play. Place all the dice you want there in one turn: you cannot add more later.')}
+      ${tile(box('g', 'Y', 5), 'Grey', `Construction. It stays, and you can add more on later turns. When you refresh the row, its dice go to ${CFG.constructRefresh === 'pool' ? 'your free pool' : 'the common pool'} and you can build it again.`)}
+      ${tile(box('t', 'R', 2), 'Black and white', 'Shared by both actions of a hybrid. Spent, like black.')}</div>
+      <h3>Signs and sums</h3><div class="eg"><div class="side3">${V.strip(GO, { unit: unit(GO, 3, 2) })}</div><p>A sign compares each die with the one before it. On this Attack every die must be <b>higher</b> than the last. On this Defense every die must be <b>lower</b>. On other cards, a number between spaces is the least those dice must total. Spaces with a dotted border are optional.</p></div>
+      <h3>Time</h3><p>The dice you summon a card with are its time dice. The card gives one back at the end of each of your turns, and retires when none are left. Gain Time ${ic('hourglass')} adds one more.</p>
+      ${tip('If you cannot pay the Glory or Strength printed on a space, you cannot place a die there. You can never pay your last Strength.')}`;
+    }],
+
+    ['Battle', () => `<p class="lead">Compare the attacker’s Attack with the defender’s Defense. Each is the 1 printed on the card, plus 1 for each die on that line. The numbers on the dice do not matter. Knights, Machines, Beasts and Warlords are warriors.</p>
+      ${fight(2, 1, 'Attack is higher.', 'The defender is defeated and becomes your trophy.')}
+      ${fight(1, 1, 'They are equal.', 'Both cards are defeated, and each player takes the other’s card as a trophy.')}
+      ${fight(1, 2, 'Attack is lower.', 'The defender holds, but each point of attack destroys one of its Defense dice. The printed 1 is never lost.')}
+      <h3>Nobody to defend?</h3><p>If your rival has no warriors, they lose 1 Strength for each point of attack.</p>
+      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Dice on a <b>Spell</b> give their benefits, then attack at once with 1 point for each die you place. A spell attacks a card with <b>Ward</b>: a Mage, Beast or Alchemist. If your rival has none, it takes their Strength.</p></div>
+      <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. On your rival’s turn it gives only its benefits.</p>
+      ${tip('Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength.')}`],
+
+    ['Free actions', () => {
+      const t = CFG.trade, any = '<span class="die wait any"></span>', L = ic('laurel'), F = ic('fist');
+      const row = (a, x, b, y, text) => `<div class="swap"><span>${a}${x}</span><i>→</i><span>${b}${y}</span><p>${text}</p></div>`;
+      return `<p class="lead">Four exchanges are printed on your player board. Use them as often as you can pay, in any step of your turn.</p>
+      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row(1, any, t.glory, L, 'A die from your free pool for Glory')}${row(t.reroll, L, 1, ic('reroll'), 'Glory to reroll one die in your active pool')}</div>
+      ${tip('Buy dice in the Prepare step, before you roll. A die bought later waits in your free pool until your next turn.')}`;
+    }],
+
+    ['Age Bonus cards', () => `<p class="lead">In every Age, one card is dealt at the start of round ${CFG.ageCardRounds[0]} and one at the start of round ${CFG.ageCardRounds[1]}. They count for both players.</p>
+      <div class="eg"><div>${ageCard(AGE_CARDS[2].id, 2)}</div><div><p>Each card has three lines in a different order. The slot on the board shows only the line of the current Age. In this example it is Age II.</p>
+      ${[['Edict', 'A rule or bonus for both players until the Age ends.'], ['Challenge', 'The first player to do it gets the Glory.'], ['Achievement', 'Scored when the Age ends. If you are equal, you both score.']].map(([k, t]) => tile(BADGE[k], k, t, 't-' + k)).join('')}</div></div>
+      <p>A Challenge or an Achievement gives <b>${CFG.ageBonusReward.slice(1).map((n, i) => `${n} Glory in Age ${I(i + 1)}`).join(', ')}</b>.</p>${tip('Hover over an Age Bonus card on the board to see all three lines.')}`],
+
+    ['Scoring', () => {
+      const K = first('knight', 3), gone = [K[0], K[1], first('engineer', 1)[0]], M = first('machine', 1)[0], T = [K[0], K[2], M];
+      const gl = (id) => byId[id].glory, tot = (a) => a.reduce((x, y) => x + y, 0);
+      const li = (n, name, body) => `<li class="st${n}"><b>${n}</b><div><h3>${name}</h3>${body}</div></li>`;
+      return `<p class="lead">At the end of each Age, score these three in order.</p>
+      <ol class="turn6">${li(1, 'Achievements', '<p>The Achievement lines on the board.</p>')}
+      ${li(2, 'Legacy Glory', `<p>The Glory of each of your cards that retired in this Age.</p>${sumLine(gone.map(V.lower).join('<i>+</i>'), tot(gone.map(gl)))}`)}
+      ${li(3, 'Veteran Glory', `<p>Each card still in play gives its Glory times the number of your cards of the same type that retired in this Age. This Machine counts the two Knights and the Engineer above:</p>${sumLine(`${V.lower(M)}<i>×</i><span>${E.alike(M, gone)} retired</span>`, gl(M) * E.alike(M, gone))}`)}</ol>
+      <h3>After Age III, add two more</h3><ol class="turn6">${li(4, 'Strength', `<p>${CFG.gloryPerStrength} Glory for each Strength you have left.</p>`)}
+      ${li(5, 'Battle Glory', `<p>Each trophy gives its Glory times the number of your trophies of the same type, itself included.</p>${sumLine(T.map((id) => `<span class="pair">${V.lower(id)}× ${E.alike(id, T)}</span>`).join('<i>+</i>'), tot(T.map((id) => gl(id) * E.alike(id, T))))}`)}</ol>
+      <h3>What counts as the same type?</h3><div class="tiles two">${Object.entries(E.HYBRID).map(([h, cs]) => tile(fac(h), FACTIONS[h].name, `Count ${[h, ...cs].map((c) => FACTIONS[c].name).join(', ').replace(/, (\S+)$/, ' and $1')}.`)).join('')}${tile(fac('warlord'), 'Warlords', 'Count Warlords and all hybrids.')}</div><p>Knights, Mages, Engineers and Workers count only their own type.</p>
+      ${tip('The number beside your Glory shows what you would get if the Age ended now.')}`;
+    }],
+
+    ['Symbols', () => {
+      const m = V.mini, L = (rows) => `<div class="legend">${rows.map(([i, t]) => `<div><span class="sy">${/^[a-z]+$/.test(i) ? ic(i) : i}</span><span>${t}</span></div>`).join('')}</div>`;
+      return `<h3>Actions</h3>${L([['attack', 'Attack'], ['defense', 'Defense'], ['spell', 'Spell'], ['ward', 'Ward'], ['tool', 'Repair'], ['construct', 'Construct'], ['rally', 'Rally'], ['income', 'Produce: dice in your Prepare step']])}
+      <h3>On the cards and boards</h3>${L([['antenna', 'Die needed to recruit'], ['lock', 'Reserve the card'], ['anchor', 'Summoning price'], ['summon', 'Bonus when summoned'], ['laurel', 'Glory'], ['fist', 'Strength'], ['bolt', 'Quick action, once per round'], ['skull', 'Trophies']])}
+      <h3>Benefits</h3>${L([['hourglass', 'Gain Time: add a time die to one of your cards'], [m('B', '?'), 'Set a die to any value'], [m('R', ic('reroll')), 'Reroll one die'], [m('R', ic('reroll'), 99), 'Reroll every die of that colour (grey: one colour you choose)'], [m('*', '3'), 'Gain three dice of any colour, to your free pool'], [`${m('*')}<b>:</b>${m('R')}<b>/</b>${ic('engineer')}`, 'Discard one die; gain one red die for each Engineer you have'],
+        [ic('ward', 'silver'), 'White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits'], [ic('ward', 'gold'), 'Yellow hand, sword or shield: remove one such die from a rival card'], [ic('construct') + ic('refresh'), 'Refresh: empty one of your Construct rows, to build it again']])}
+      ${tip('Open the card catalog to read any card in words.')}`;
+    }],
+  ];
+
+  function how(n) {
+    return `${head('How to play')}<div class="book"><nav class="chapters" aria-label="Chapters">${PAGES.map(([t], i) => `<button data-act="how" data-n="${i}" data-key="h${i}" ${i === n ? 'aria-current="page"' : ''}><b>${i + 1}</b>${t}</button>`).join('')}</nav>
+      <div class="bookbody" data-at="h${n}"><article class="chapter"><h2>${PAGES[n][0]}</h2>${PAGES[n][1]()}</article>
+      <div class="acts turnpage">${n ? `<button class="btn" data-act="how" data-n="${n - 1}" data-key="hprev">Back: ${PAGES[n - 1][0]}</button>` : ''}${n < PAGES.length - 1 ? `<button class="btn main" data-act="how" data-n="${n + 1}" data-key="hnext">Next: ${PAGES[n + 1][0]}</button>` : '<button class="btn main" data-act="cards" data-key="hcards">Open the card catalog</button>'}</div></div></div>`;
+  }
+
+  function pins(box) { // numbers on the parts of a card, placed in percent so they follow its size
+    box.querySelectorAll('[data-pins]').forEach((fig) => {
+      const r = fig.getBoundingClientRect();
+      JSON.parse(fig.dataset.pins).forEach(([sel, side], i) => {
+        const part = fig.querySelector(sel);
+        if (!part) return;
+        const e = part.getBoundingClientRect(), b = document.createElement('b');
+        b.className = 'pin ' + side; b.textContent = i + 1;
+        b.style.left = ((side === 'l' ? e.left : e.right) - r.left) / r.width * 100 + '%';
+        b.style.top = ((e.top + e.bottom) / 2 - r.top) / r.height * 100 + '%';
+        fig.append(b);
+      });
+    });
+  }
+
+  root.Guide = { BADGE, ageCard, catalog, shown, how, pins, pages: PAGES.length };
+})(window);
