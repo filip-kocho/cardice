@@ -413,7 +413,7 @@
   function ready(st, id) {
     const p = st.players[st.current], card = byId[id], u = E.unitOf(p, id);
     if (st.phase === 1) return ((p.reserved.includes(id) || E.canRecruit(st)) && p.dice.length >= card.recruit.length && !!E.seat(p.dice, card.recruit))
-      || (st.market.includes(id) && E.canReserve(st) && !!card.reserve && p.dice.length >= card.reserve.dice && E.affords(p, 0, card.reserve.glory));
+      || (st.market.includes(id) && E.canReserve(st) && !!card.reserve && p.dice.length >= card.reserve.dice);
     if (st.phase === 2) return p.hand.includes(id) && !!bestSummon(st, p, id).length;
     if (!u || st.phase < 3 || st.phase > 4) return false;
     if (st.phase === 4) return E.attackOf(u) > 0 && u.attacks < CFG.attacksPerUnit;

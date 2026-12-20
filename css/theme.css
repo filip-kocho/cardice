@@ -252,8 +252,8 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 
 /* where to look in each step */
 .pickcard.ready{box-shadow:0 0 0 3px #fff,0 0 0 7px var(--st,#5fae57),0 5px 14px #7a4a1c66}
-.do1 .market .pickcard:not(.ready):not(.sel),.do2 .hand .pickcard:not(.ready):not(.sel),.do3 .seat .units .pickcard:not(.ready):not(.sel),.do3 .side .pickcard:not(.ready):not(.sel){filter:saturate(.45) opacity(.62)}
-.do2 .hand:first-child,.do0 .freepool{outline:4px solid var(--st);outline-offset:4px;border-radius:12px}
+.do1 .market .pickcard:not(.ready):not(.sel),.do2 .seat:not(.foe) .hand .pickcard:not(.ready):not(.sel),.do3 .seat:not(.foe) .units .pickcard:not(.ready):not(.sel),.do3 .seat:not(.foe) .side .pickcard:not(.ready):not(.sel){filter:saturate(.45) opacity(.62)}
+.do2 .seat:not(.foe) .hand:first-child,.do0 .seat:not(.foe) .freepool{outline:4px solid var(--st);outline-offset:4px;border-radius:12px}
 
 /* ---------- free pool, above the active pool it is rolled into ---------- */
 .freepool{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:52px;padding:8px 16px;background:#fffdf8;border:2px dashed #d9a659;border-radius:14px}
@@ -436,3 +436,18 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .vs.two{display:grid;gap:12px}.vs.two p{display:flex;align-items:center;justify-content:center;gap:6px;margin:0}.side3 h4{margin:0 0 6px;text-align:center;font:700 .95rem var(--text);color:#8a5216}
 .fight:has(.two){grid-template-columns:minmax(0,1fr) 138px minmax(0,1fr)}.vs.two span{font-size:1.45rem;gap:4px}.vs.two .ic{font-size:1.45rem}.msg.warn{background:#fff0c9;border:1px solid #dd9a2b;color:#5b3a0a}
 @media(max-width:760px){.fight:has(.two){grid-template-columns:minmax(0,1fr)}}
+
+/* the rival's hand, face down: a card back in the colours of its Age */
+.cardback{--cb:#7a3b22;--cg:#d9b25c;width:150px;aspect-ratio:5/7;border-radius:10px;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35em;
+  color:var(--cg);border:3px solid var(--cg);box-shadow:inset 0 0 0 5px color-mix(in srgb,var(--cb) 80%,#000),inset 0 0 0 6px color-mix(in srgb,var(--cg) 60%,transparent),var(--lift);
+  background:radial-gradient(circle at 50% 46%,color-mix(in srgb,var(--cb) 70%,#fff) 0,var(--cb) 45%,color-mix(in srgb,var(--cb) 55%,#000) 100%)}
+.cardback::before{content:"";position:absolute;inset:12px;border:1px solid color-mix(in srgb,var(--cg) 55%,transparent);border-radius:6px;
+  background:radial-gradient(circle,color-mix(in srgb,var(--cg) 28%,transparent) 1.6px,transparent 2px) 0 0/14px 14px}
+.cardback>*{position:relative;text-shadow:0 1px 2px #0008}
+.cardback b{font:700 1.05rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+.cardback small{font:600 .52rem/1 var(--display);letter-spacing:.22em;text-transform:uppercase;opacity:.85}
+.cardback i{font:700 1.45rem/1 var(--display);letter-spacing:.04em;background:color-mix(in srgb,var(--cb) 60%,#000);border:1px solid var(--cg);border-radius:50%;width:2.1em;height:2.1em;display:grid;place-items:center}
+.cardback i::before,.cardback i::after{content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:var(--cg);top:50%;margin-top:-2.5px}.cardback i::before{left:-12px}.cardback i::after{right:-12px}.cardback i{position:relative}
+.cardback.a2{--cb:#284c6e;--cg:#d6dde6}.cardback.a3{--cb:#4b2a63;--cg:#f0c75e}
+.hand.kept h3 small{font:400 .75rem var(--text);color:var(--ink-2,#7a6a55);letter-spacing:0;margin-left:4px}
+.seat.foe{margin-bottom:2px}

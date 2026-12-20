@@ -309,9 +309,9 @@
     if (!st.market.includes(card.id)) return no('Only a market card can be reserved.');
     if (!canReserve(st)) return takenError('reserve', CFG.reservesPerTurn);
     if (!card.reserve) return no('This card cannot be reserved.');
-    if (!affords(p, 0, card.reserve.glory)) return no(unpaid(p, 0, card.reserve.glory));
     if (dice.length !== card.reserve.dice) return no(`Needs ${needText(Array(card.reserve.dice).fill('*'))}.`);
-    return { ok: true, plan: { order: dice, glory: -card.reserve.glory, fx: card.reserveFx } };
+    // [ASSUMPTION] reserving is never blocked by Glory: a player short of Glory pays what they have
+    return { ok: true, plan: { order: dice, glory: -Math.min(card.reserve.glory, Math.max(0, p.glory)), fx: card.reserveFx } };
   }
 
   function checkSummon(st, p, card, dice) {
@@ -742,14 +742,16 @@
     if (a.type === 'recruit') { // all recruiting dice go to the common reserve
       st.market = st.market.filter((x) => x !== card.id);
       p.reserved = p.reserved.filter((x) => x !== card.id);
+      if (p.kept) delete p.kept[card.id]; // the dice that marked it go back to the common pool
       p.hand.push(card.id);
       glory(st, p, plan.glory, 'Recruiting');
       log(st, p, `recruits ${card.name}${plan.glory ? ` (+${plan.glory} Glory)` : ''}.`);
     } else if (a.type === 'reserve') {
       st.market = st.market.filter((x) => x !== card.id);
       p.reserved.push(card.id);
+      (p.kept = p.kept || {})[card.id] = plan.order; // the dice stay on its reserve spaces, face up, until it is recruited
       glory(st, p, plan.glory, 'Penalties');
-      log(st, p, `reserves ${card.name} (−${card.reserve.glory} Glory).`);
+      log(st, p, `reserves ${card.name}${plan.glory ? ` (${plan.glory} Glory)` : ''}.`);
       st.pending.push(...run(st, p, plan.fx, card.id)); // the benefit printed under the lock
     } else if (a.type === 'summon') {
       strength(p, plan.strength);

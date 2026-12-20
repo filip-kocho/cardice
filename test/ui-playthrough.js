@@ -22,7 +22,7 @@ window.playthrough = async function (mode) {
       if (a.type === 'endTurn') click('[data-act=end]', 'End turn');
       else if (a.type === 'nextPhase') { hit('next phase'); click('[data-act=next]', 'Next phase'); }
       else if (a.type === 'trade') {
-        hit('trade ' + a.kind); click(`[data-act=trade][data-kind=${a.kind}]`, 'trade ' + a.kind);
+        hit('trade ' + a.kind); click(`.seat:not(.foe) [data-act=trade][data-kind=${a.kind}]`, 'trade ' + a.kind);
         if (a.color) click(`[data-act=swap][data-c=${a.color}]`, 'colour'); if (a.die) click(`.panel button[data-die="${a.die}"]`, 'reroll');
       } else if (a.type === 'choose') {
         const t = G.pending[0].t; hit('choice ' + t);

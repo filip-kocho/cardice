@@ -111,9 +111,10 @@
     return [[], [...p.reserved, ...G.market], p.hand, p.units.map((u) => u.id), p.units.map((u) => u.id), []][G.phase].filter((id) => Bot.ready(G, id));
   }
 
+  const keptOf = (id) => { const p = G.players.find((q) => q.reserved.includes(id)); return p && p.kept ? p.kept[id] : undefined; };
   function cardBtn(id, o = {}) {
     const c = byId[id], can = o.unit && aimable().includes(id), lit = readyIds.includes(id);
-    return `<div class="pickcard ${sel && sel.id === id ? 'sel' : ''} ${can ? 'aim' : lit ? 'ready' : ''} ${aim === id ? 'aimed' : ''} ${o.cls || ''}" role="button" tabindex="0" data-act="card" data-id="${id}" data-key="c${id}" aria-label="${esc(c.name)}, ${FACTIONS[c.faction].one}${o.unit ? `, ${o.unit.summon.length} dice left` : `, summon value ${c.summonValue}`}">${o.unit ? V.strip(id, o) : V.card(id)}</div>`;
+    return `<div class="pickcard ${sel && sel.id === id ? 'sel' : ''} ${can ? 'aim' : lit ? 'ready' : ''} ${aim === id ? 'aimed' : ''} ${o.cls || ''}" role="button" tabindex="0" data-act="card" data-id="${id}" data-key="c${id}" aria-label="${esc(c.name)}, ${FACTIONS[c.faction].one}${o.unit ? `, ${o.unit.summon.length} dice left` : `, summon value ${c.summonValue}`}">${o.unit ? V.strip(id, o) : V.card(id, { kept: keptOf(id) })}</div>`;
   }
   const isBack = (u) => E.BACK.includes(byId[u.id].faction);
   const unitCards = (us) => us.map((u) => cardBtn(u.id, { unit: u })).join('');
@@ -124,16 +125,6 @@
   // dice in the free pool: blank until their owner's Prepare step
   const waiting = (p) => E.COLORS.map((c) => { const n = p.free.filter((d) => d.c === c).length; return n ? `<span>${`<span class="die d-${c} wait"></span>`.repeat(n)}</span>` : ''; }).join('');
   const freePool = (p) => `<div class="freepool" data-pool="${p.index}" title="Returned and gained dice wait here until the next Prepare step"><b>Free pool</b><span class="fdice">${waiting(p) || '<i>Empty</i>'}</span><small>${p.free.length ? `${count(p.free.length)}, rolled in ${G.phase === 0 && G.current === p.index ? 'this' : 'the next'} Prepare` : 'Returned and gained dice wait here'}</small></div>`;
-
-  function rivalHTML(p) {
-    const groups = E.COLORS.map((c) => `<span>${p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v).map((d) => die(d)).join('')}</span>`).join('');
-    const on = actor() === p && G.status === 'playing', front = p.units.filter((u) => !isBack(u)), back = p.units.filter(isBack);
-    return `<section class="rival ${on ? 'acting' : ''}" style="${color(p)}" aria-label="Rival">
-      <span class="who">${esc(p.name)}</span>${gloryStat(p)}${strengthStat(p)}<span class="dots" title="Active pool">${groups}</span><span class="dots rfree" data-pool="${p.index}"><small>Free pool</small>${waiting(p) || '<small>empty</small>'}</span>
-      ${p.hand.length + p.reserved.length ? `<span class="chips">${p.hand.map((id) => chip(id, 'in hand')).join('')}${p.reserved.map((id) => chip(id, 'reserved')).join('')}</span>` : ''}
-      ${p.units.length ? `<div class="lineup"><div class="units">${unitCards(front)}</div>${back.length ? `<div class="units back">${unitCards(back)}</div>` : ''}</div>` : ''}
-      ${p.retired.length + p.trophies.length ? `<div class="past">${p.retired.length ? `<span>Retired ${p.retired.map(V.lower).join('')}</span>` : ''}${p.trophies.length ? `<span>${ic('skull')}Trophies ${p.trophies.map(V.lower).join('')}</span>` : ''}</div>` : ''}</section>`;
-  }
 
   function mainBoard() {
     const cells = [];
@@ -176,10 +167,10 @@
     const rs = tries.map((o) => E.check(G, { type: 'trade', kind, ...o }));
     return rs.some((r) => r.ok) ? null : rs[0].error;
   }
-  function tradeRow(p) {
+  function tradeRow(p, k0 = 'tr') {
     const on = myTurn() && !G.pending.length && G.current === p.index, t = CFG.trade;
     const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), n(1, anyDie)], glory: [n(1, anyDie), n(t.glory, ic('laurel'))], reroll: [n(t.reroll, ic('laurel')), n(1, ic('reroll'))] };
-    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>each once per turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = `Pay ${k === 'glory' ? 1 : t[k]} ${a}, get ${k === 'strength' ? 1 : k === 'glory' ? t.glory : ''} ${b}`.replace(/ +/g, ' '); return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="tr${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${face[k][0]}<i>→</i>${face[k][1]}</button>`; }).join('')}</div>`;
+    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>each once per turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = `Pay ${k === 'glory' ? 1 : t[k]} ${a}, get ${k === 'strength' ? 1 : k === 'glory' ? t.glory : ''} ${b}`.replace(/ +/g, ' '); return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="${k0}${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${face[k][0]}<i>→</i>${face[k][1]}</button>`; }).join('')}</div>`;
   }
   function tradePanel(p) {
     const n = (c) => p.free.filter((d) => d.c === c).length;
@@ -219,32 +210,36 @@
   const tray = (p) => `<div class="tray" aria-label="Your dice">${E.COLORS.map((c) => `<span>${p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v || a.id - b.id).map((d) => poolDie(d).replace('data-key="', 'data-key="t')).join('')}</span>`).join('') || ''}${p.dice.length ? '' : 'You have no dice ready.'}</div>`;
 
   // laid out like PB.docx: fighters above, Workers and Engineers right, retired cards left, trophies below, hand underneath
-  function playerBoard(p) {
-    const mine = actor() === p;
+  // the hidden side of a card in hand: only its Age shows
+  const cardBack = (id) => `<div class="cardback a${byId[id].age}" role="img" aria-label="A card in hand, Age ${'I'.repeat(byId[id].age)}"><b>Cardice</b><i>${'I'.repeat(byId[id].age)}</i><small>Ages of Power</small></div>`;
+  // both players get the same board; the rival's (foe) shows its hand face down and its dice cannot be clicked
+  function playerBoard(p, foe = false) {
+    const mine = actor() === p && G.status === 'playing', you = !foe;
     const wells = E.COLORS.map((c) => {
       const all = p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v || a.id - b.id);
       const out = E.owned(p, c) - all.length - p.free.filter((d) => d.c === c).length;
-      return `<div class="well ${c}"><div class="row">${all.map(poolDie).join('')}</div><span class="cnt">${all.length} ready${out ? `, ${out} on cards` : ''}, max ${p.maxDice[c]}</span></div>`;
+      return `<div class="well ${c}"><div class="row">${all.map(foe ? (d) => die(d) : poolDie).join('')}</div><span class="cnt">${all.length} ready${out ? `, ${out} on cards` : ''}, max ${p.maxDice[c]}</span></div>`;
     }).join('');
     const track = Array.from({ length: CFG.maxStrength }, (_, i) => { const n = i + 1; return `<span class="${n === p.strength ? 'at' : n < p.strength ? 'fill' : ''} ${n % 10 ? '' : 'ten'}">${n % 5 === 0 || n === p.strength ? n : ''}</span>`; }).join('');
     const front = p.units.filter((u) => !isBack(u)), eng = p.units.filter((u) => byId[u.id].faction === 'engineer'), wor = p.units.filter((u) => byId[u.id].faction === 'worker');
     const side = (f, us, name) => `<div class="side"><h3>${ic(f)}${name}</h3>${unitCards(us) || '<p class="empty">None in play</p>'}</div>`;
+    const turnTag = !mine ? '' : G.current !== p.index ? (you ? 'You may react' : 'May react') : `${you ? 'Your' : 'Their'} turn, ${G.turnOfRound ? 'second' : 'first'} this round`;
     const ages = [1, 2, 3].map((a) => `<div class="agebox" title="Cards that retired in Age ${'I'.repeat(a)}"><em>${'I'.repeat(a)}</em>${retiredBy(p, a).map(V.lower).join('')}</div>`).join('');
     const cards = (ids) => ids.map((id) => cardBtn(id)).join('');
-    return `<section class="seat ${mine ? 'mine' : ''}" style="${color(p)}" aria-label="Your table">
-      <div class="front"><h3>${['knight', 'mage', 'beast', 'alchemist', 'machine', 'warlord'].map((f) => ic(f)).join('')}</h3><div class="units">${unitCards(front) || '<p class="empty">Knights, Mages, hybrids and Warlords you summon stand here.</p>'}</div></div>
+    return `<section class="seat ${mine ? 'mine' : ''} ${foe ? 'foe' : ''}" style="${color(p)}" aria-label="${you ? 'Your table' : `${esc(p.name)}’s table`}">
+      <div class="front"><h3>${['knight', 'mage', 'beast', 'alchemist', 'machine', 'warlord'].map((f) => ic(f)).join('')}</h3><div class="units">${unitCards(front) || `<p class="empty">Knights, Mages, hybrids and Warlords ${you ? 'you summon' : 'summoned'} stand here.</p>`}</div></div>
       <div class="retired" aria-label="Retired cards">${ages}</div>
       <div class="pb">
-        <div class="pbhead"><span class="who">${esc(p.name)}</span>${mine && G.status === 'playing' ? `<span class="tag">${G.current === p.index ? `Your turn, ${G.turnOfRound ? 'second' : 'first'} this round` : 'You may react'}</span>` : ''}${gloryStat(p)}${strengthStat(p)}</div>
+        <div class="pbhead"><span class="who">${esc(p.name)}</span>${turnTag ? `<span class="tag">${turnTag}</span>` : ''}${gloryStat(p)}${strengthStat(p)}</div>
         <div class="str" role="img" aria-label="Strength ${p.strength} of ${CFG.maxStrength}">${track}</div>
-        ${tradeRow(p)}
+        ${tradeRow(p, foe ? 'ftr' : 'tr')}
         ${freePool(p)}
         <div class="wellhead"><b>Active pool</b><small>Dice you can use now</small></div>
         <div class="wells">${wells}</div>
-        <div class="skulls">${ic('skull')}${p.trophies.map(V.lower).join('') || '<span>Cards you defeat are kept here</span>'}${ic('skull')}</div>
+        <div class="skulls">${ic('skull')}${p.trophies.map(V.lower).join('') || `<span>${you ? 'Cards you defeat' : 'Defeated cards'} are kept here</span>`}${ic('skull')}</div>
       </div>
       <div class="sides">${side('engineer', eng, 'Engineers')}${side('worker', wor, 'Workers')}</div>
-      <div class="handrow"><div class="hand"><h3>Hand</h3><div class="row">${cards(p.hand) || '<p class="empty">Cards you recruit come here until you summon them.</p>'}</div></div>${p.reserved.length ? `<div class="hand"><h3>Reserved</h3><div class="row">${cards(p.reserved)}</div></div>` : ''}</div>
+      <div class="handrow"><div class="hand"><h3>Hand</h3><div class="row">${(foe ? p.hand.map(cardBack).join('') : cards(p.hand)) || `<p class="empty">${you ? 'Cards you recruit come here until you summon them.' : 'Recruited cards wait here, face down, until summoned.'}</p>`}</div></div>${p.reserved.length ? `<div class="hand kept"><h3>Reserved <small>face up, its dice on it</small></h3><div class="row">${cards(p.reserved)}</div></div>` : ''}</div>
       </section>`;
   }
 
@@ -330,7 +325,7 @@
     const r = zones.length && myTurn() ? E.check(G, a) : null;
     const dice = picked.map((id) => p.dice.find((d) => d.id === id)).filter(Boolean);
     const owner = E.ownerOf(G, sel.id), unit = owner && E.unitOf(owner, sel.id);
-    const big = V.card(sel.id, { zone: zones.length ? sel.zone : null, assigned: r && r.ok && r.plan.order ? r.plan.order : dice, live: zones.length > 0, unit });
+    const big = V.card(sel.id, { zone: zones.length ? sel.zone : null, assigned: r && r.ok && r.plan.order ? r.plan.order : dice, live: zones.length > 0, unit, kept: keptOf(sel.id) });
     let body = '', why = '';
     if (zones.length) {
       const tabs = zones.length > 1 ? `<div class="tabs">${zones.map((z) => `<button class="btn" data-act="zone" data-zone="${z}" data-key="z${z}" aria-pressed="${z === sel.zone}">${zoneName(sel.id, z)}</button>`).join('')}</div>` : '';
@@ -349,7 +344,10 @@
   function later(p, id) { // when can a card outside the current step be used?
     const at = G.market.includes(id) || p.reserved.includes(id) ? 1 : p.hand.includes(id) ? 2 : E.unitOf(p, id) ? 3 : -1;
     if (at < 0 || !myTurn()) return '';
-    if (at === 1 && G.phase === 1) return E.canReserve(G) ? 'You have already recruited a market card this turn, and this one cannot be reserved.' : 'You have already recruited and reserved this turn.';
+    if (at === 1 && G.phase === 1) {
+      const held = p.reserved.includes(id), c = byId[id], take = held || E.canRecruit(G) ? 'Your dice cannot pay to recruit it' : 'You have already recruited a market card this turn';
+      return take + (held || !c.reserve ? '.' : !E.canReserve(G) ? ', and you have already reserved one.' : `, and reserving it needs ${c.reserve.dice > 1 ? `${c.reserve.dice} dice` : 'a die'}.`);
+    }
     return at > G.phase ? `You can use it in the ${E.PHASES[at]} step.` : at === 3 && G.phase === 4 ? 'It has nothing to attack with.' : `The ${E.PHASES[at]} step is over for this turn.`;
   }
 
@@ -606,7 +604,7 @@
     readyIds = findReady();
     $('#app').innerHTML = `<header class="top"><h1>${CFG.title}<small>${CFG.subtitle}</small></h1><span class="sp"></span>
       <button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
-      <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${rivalHTML(other)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
+      <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${playerBoard(other, true)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
     const now = sel ? sel.id : '';
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
     if (key) { const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) el.focus({ preventScroll: true }); }
@@ -715,7 +713,7 @@
     box.style.width = w + 'px';
     box.style.left = (right && (!left || r.left + r.right < W) ? r.right + gap : left ? r.left - gap - w : r.left + r.right < W ? W - w - gap : gap) + 'px';
     box.style.top = Math.max(gap, Math.min(H - h - gap, (r.top + r.bottom - h) / 2)) + 'px';
-    box.innerHTML = ages ? Guide.ageCard(id, G.age) : V.card(id, { unit });
+    box.innerHTML = ages ? Guide.ageCard(id, G.age) : V.card(id, { unit, kept: keptOf(id) });
     if (ages) box.style.top = Math.max(gap, Math.min(H - box.offsetHeight - gap, (r.top + r.bottom - box.offsetHeight) / 2)) + 'px';
     box.className = 'on';
   }

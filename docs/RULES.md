@@ -82,7 +82,8 @@ Attacks can happen in every round.
 ## Paying
 
 - Each player starts with 30 Strength (a full track) and 0 Glory.
-- A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, reserving, quick actions and gained dice. Glory never goes below 0.
+- A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, quick actions and gained dice. Glory never goes below 0.
+- Reserving is the one exception **[ASSUMPTION]**: a player short of Glory may still reserve and pays only the Glory they have. The reserved card stays face up beside its owner, with the paid dice on its lock spaces, so both players can see it. When it is recruited, those dice go back to the common pool.
 - A player cannot pay their last Strength, because 0 Strength loses the game **[P]** (`keepStrength` in `js/config.js`).
 
 ## Symbols

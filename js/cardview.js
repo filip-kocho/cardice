@@ -95,10 +95,10 @@
   // how a card is dressed: the frame of its Age
   root.DATA.CARDS.forEach((c) => { c.look = `a${c.age}`; });
 
-  /* o: zone, assigned (dice in order), unit (its dice in play), live (zones clickable) */
+  /* o: zone, assigned (dice in order), unit (its dice in play), kept (dice on the reserve spaces of a reserved card), live (zones clickable) */
   function card(id, o = {}) {
     const c = byId[id], f = FACTIONS[c.faction];
-    const put = (z, i) => (z === 'summon' && o.unit ? (o.unit.summon[i] ? die(o.unit.summon[i]) : null) : o.zone === z && o.assigned && o.assigned[i] ? die(o.assigned[i]) : null);
+    const put = (z, i) => (z === 'summon' && o.unit ? (o.unit.summon[i] ? die(o.unit.summon[i]) : null) : z === 'reserve' && o.kept ? (o.kept[i] ? die(o.kept[i]) : null) : o.zone === z && o.assigned && o.assigned[i] ? die(o.assigned[i]) : null);
     const zone = (z) => (o.live ? `data-act="zone" data-zone="${z}"` : '');
     const on = (z) => (o.zone === z ? 'on' : '');
     const nr = c.recruit.length, ns = c.summon.length;

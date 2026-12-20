@@ -351,8 +351,12 @@ test('prices: an action is refused when its Glory or Strength cannot be paid', (
   g.p.glory = 1; assert.ok(on(0, g.ids.slice(0, 2)).ok); assert.match(on(0, g.ids.slice(0, 3)).error, /Costs 3 Glory/);
   g.p.strength = 1; assert.ok(on(1, g.ids.slice(3, 5)).ok, 'free spaces'); assert.match(on(1, g.ids.slice(3)).error, /with none left you lose/);
   g.p.strength = 2; assert.ok(on(1, g.ids.slice(3)).ok);
-  const r = rig({ dice: 'R1 B1', market: ['Sir Aldric'] }); r.p.glory = 0;
-  assert.match(chk(r.st, { type: 'reserve', id: r.st.market[0], dice: [r.ids[0]] }).error, /Costs 1 Glory/);
+  const r = rig({ dice: 'B1 R1', market: ['Sir Aldric'] }); r.p.glory = 0;
+  // reserving is never blocked by Glory: short of Glory, you pay what you have; the dice stay on the card until it is recruited
+  const kid = r.st.market[0]; assert.ok(act(r.st, 'reserve', kid, { type: 'reserve', id: kid, dice: [r.ids[0]] }).ok); assert.equal(r.p.glory, 0);
+  assert.deepEqual(r.p.kept[kid].map((d) => d.id), [r.ids[0]], 'its die lies on its reserve space');
+  r.st.taken = 1; assert.ok(act(r.st, 'recruit', kid, { type: 'recruit', id: kid, dice: [r.ids[1]] }).ok, 'a reserved card is recruited even after a market recruit');
+  assert.ok(!(kid in r.p.kept), 'the die leaves the card when it is recruited');
   const m = rig({ rivalDice: 'B5 B5', rival: ['Aldwin: B1', 'Sir Baldwin: R1 / R1'] }); m.q.glory = 0;
   assert.equal(E.reactions(m.st, m.q).length, 0, 'a quick action has its price too');
 });
