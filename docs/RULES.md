@@ -28,7 +28,7 @@ Your turn has six steps, always in this order. In step 1 you may recruit one mar
 1. **Recruit.** Pay the required colours, any values, to take one card from the market into your hand. Extra dice of any colour earn the printed Glory. All of these dice go to the common pool.
    You may also **reserve** a card **[P: in this step]**: pay any die per lock and the printed Glory, and get the benefit under the lock at once: set a die to any value (Worker), gain Time (Knight), +1 Strength (Mage), reroll one die (Engineer). Hybrids have none printed. Only you can recruit the card later, for its normal price.
 2. **Summon.** Put the required colours on a card from your hand with a total of **exactly** its number. Extra dice of any colour cost the printed Strength. You then get the grey bar's benefit once for each card of that type in play, the new one included.
-3. **Actions.** Place dice on your cards in play, following the signs and sums. Dotted spaces are optional. Attack, Defense and Ward dice are placed here, and spells are cast here: they give their benefits and attack at once.
+3. **Actions.** Place dice on your cards in play, following the signs and sums. Dotted spaces are optional. Attack, Defense and Ward dice are placed here, and spells are cast here: they give their benefits, and each yellow hand attacks at once.
 4. **Attack.** Attack with your warriors, one by one.
 5. **End Turn.** All dice on white-bordered spaces return to your free pool. Then one time die on each of your cards returns to your free pool too. A card with no time die left retires under the current Age, and the dice still on it are discarded.
 
@@ -56,7 +56,7 @@ The red spaces on your hybrid sheets are construction spaces, so they now use th
 - **Worker:** Rally and Produce. Produce adds dice to your free pool at the start of your Prepare step. Rally takes any dice.
 - **Knight:** Attack and Defense. Red dice on Attack (rising) and Defense (falling). Extra Attack dice cost Glory, extra Defense dice cost Strength.
 - **Engineer:** yellow dice. Repair gives benefits for sums. Construct is filled over several turns. The gears with an arrow refresh any one Construct row you have, on hybrids too **[P]**; you may decline.
-- **Mage:** blue dice. Dice on the Spell give their benefits and attack a rival Mage, or the rival's Strength if there is none. Ward protects the Mage.
+- **Mage:** blue dice. Dice on the Spell give their benefits; each yellow hand attacks a rival Mage with 1, or the rival's Strength if there is none. Ward protects the Mage.
 - **Machine, Beast, Alchemist:** combine two of these lines.
 - **Warlord:** uses all three colours. Placeholder until you design them.
 
@@ -75,13 +75,13 @@ Attacks can happen in every round.
 - If the rival has no warrior, they lose 1 Strength for each point of attack. A spell does the same when they have no card with Ward.
 - **A player with 0 Strength loses the game at once.** Glory is not compared.
 - Warriors are the cards with a Defense line: Knights, Machines, Beasts and Warlords. Common cards and hybrids can attack each other.
-- Mages work the same way. Placing dice on a Spell always attacks, right after its benefits are taken. The player gets both. Its strength is the number of dice placed in it; the printed Ward and Ward dice protect. It can attack cards with a Ward line: Mages, Beasts and Alchemists. The defending card strikes back with 1, against the caster's Ward (`spellStrikeBack` in `js/config.js`).
+- Mages work the same way. Each yellow hand completed on a Spell attacks with 1, right after the other benefits. The target loses one Ward die; with no Ward dice it is defeated; with no such card the rival loses 1 Strength. The number of dice placed does not matter. Two yellow hands completed together attack one target with 2 **[P]**. A spell can attack cards with a Ward line: Mages, Beasts and Alchemists. The defending card strikes back with 1, against the caster's Ward (`spellStrikeBack` in `js/config.js`).
 - Workers and Engineers are never attacked.
-- A Mage's lightning group is a quick action for any turn. It works once per round: on your own turn, after the groups before it, or on the rival's turn. There you are asked when they attack, or else once before they end the turn **[P]**. On the rival's turn it gives benefits only and does not attack **[P]**.
+- A Mage's lightning group is a quick action for any turn. It works once per round: on your own turn, after the groups before it, or on the rival's turn. There you are asked when they attack, or else once before they end the turn **[P]**. A yellow hand in it attacks with 1 on that turn too **[P]**.
 
 ## Paying
 
-- Each player starts with 10 Glory and 10 Strength.
+- Each player starts with 30 Strength (a full track) and 0 Glory.
 - A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, reserving, quick actions and gained dice. Glory never goes below 0.
 - A player cannot pay their last Strength, because 0 Strength loses the game **[P]** (`keepStrength` in `js/config.js`).
 
@@ -100,7 +100,8 @@ Attacks can happen in every round.
 | Circular arrow in the first summoning space (Dara, Nia, Derrik) | Reroll one die of that colour when you summon the card **[P]** |
 | Die with ? | Set one die of that colour (grey: any) to any value |
 | White hand / sword / shield | Add one Ward (blue) / Attack (red) / Defense (red) die from the common pool to the next space of that line on one of your cards, with a value that fits. The space's penalty is paid and its benefit earned, as for any other die. For Ward you choose the value if several fit. |
-| Yellow hand / sword / shield | Remove one Ward / Attack / Defense die from a rival card you choose **[P: you choose]**. The printed 1 cannot be removed. |
+| Yellow hand | Attack with 1: a rival card loses one Ward die, or is defeated if it has none; with no such card the rival loses 1 Strength. |
+| Yellow sword / shield | Remove one Attack / Defense die from a rival card you choose **[P: you choose]**. The printed 1 cannot be removed. |
 | White gears | Add one yellow die to the next Construct space of one of your cards, with a value that fits. The space's penalty is paid and its benefit earned. |
 | Gears with an arrow | Refresh: empty one Construct row on one of your cards |
 | Hourglass | Gain Time, see above |
@@ -108,7 +109,7 @@ Attacks can happen in every round.
 
 ## Free actions
 
-They are on the player board. A player may use them as often as they can pay, in any step of their own turn, also before rolling. They wait while another effect is being resolved **[P]**.
+They are on the player board. A player may use each of them once per turn, in any step of their own turn, also before rolling. They wait while another effect is being resolved **[P]**.
 
 | Pay | Get |
 |---|---|
@@ -117,7 +118,7 @@ They are on the player board. A player may use them as often as they can pay, in
 | 1 die from the free pool | 1 Glory |
 | 1 Glory | Reroll 1 die in the active pool |
 
-When the free pool is rolled, each die over the limit of its colour is exchanged for 1 Glory automatically. Prices are in `trade` in `js/config.js`; `tradesPerTurn` can limit them.
+When the free pool is rolled, each die over the limit of its colour is exchanged for 1 Glory automatically. Prices are in `trade` in `js/config.js`; `tradesPerTurn` sets how often each may be used (1).
 
 ## Age Bonus cards
 

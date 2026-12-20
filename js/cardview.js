@@ -145,7 +145,7 @@
       case 'glory': return `${signed(f.n * n)} Glory`;
       case 'strength': return `${signed(f.n * n)} Strength`;
       case 'add': return `add ${n} ${cn[f.c]} ${n > 1 ? 'dice' : 'die'} to your cards`;
-      case 'break': return `remove 1 ${cn[f.c]} die from a rival card`;
+      case 'break': return f.c === 'ward' ? 'attack with 1' : `remove 1 ${cn[f.c]} die from a rival card`;
       case 'time': return `gain ${f.n * n} Time (${f.n * n > 1 ? 'dice' : 'a die'} on your cards’ summon spaces)`;
       case 'payTime': return `discard a die to gain ${n} Time`;
       case 'set': return `set a ${colorWord(f.c)}die to any value`;
@@ -177,7 +177,7 @@
     const white = bs.every((b) => b === 'w'), black = bs.every((b) => b === 'k'), build = bs.includes('g');
     const stay = white ? 'These dice return to your free pool at the end of your turn.' : build ? (bs.includes('k') ? 'These dice stay. You can go on building on later turns, but fill neighbouring black spaces in one turn: you cannot add more to them later. The gears' : 'These dice stay; add more on later turns. The gears') + ' with an arrow let you empty a Construct row, so its benefits can be earned again.' : black ? 'These dice are spent: they stay on the card and go to the common pool when it leaves play. Place them all in one turn: you cannot add more later.' : 'Dice on black spaces are spent: they stay until the card leaves play, then go to the common pool. Fill neighbouring black spaces in one turn: you cannot add more later. Dice on white spaces return at the end of your turn. A black and white space belongs to both actions and its die is spent.';
     const k = track.kind, what = k.includes('attack') ? ' The card already has 1 Attack; each die here adds 1. You may leave spaces empty.' : k.includes('defense') || k.includes('ward') ? ` The card already has 1 ${k.filter((x) => x !== 'construct').map((x) => cn[x]).join(' and 1 ')}; each die here${bs.includes('g') ? ' on a black space' : ''} adds 1. You may leave spaces empty.` : '';
-    const bolt = k.includes('spell') ? ` The spell also attacks at once, with 1 point for each die placed${black || k.length > 1 ? ' on its white spaces' : ''}: a rival card with Ward, or your rival’s Strength if there is none. A rival Mage, Beast or Alchemist strikes back with ${root.CONFIG.spellStrikeBack} against this card’s Ward.` : '';
+    const bolt = k.includes('spell') ? ` Each yellow hand you complete attacks with 1. The rival card you choose loses one Ward die; with no Ward dice it is defeated. If your rival has no card with Ward, they lose 1 Strength. A rival Mage, Beast or Alchemist strikes back with ${root.CONFIG.spellStrikeBack} against this card’s Ward.` : '';
     return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 

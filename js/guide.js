@@ -95,7 +95,7 @@
       const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
         ['Recruit', 'Recruit one card: pay dice to take it from the market into your hand. You may also reserve one card: pay dice and Glory, and get the benefit printed under the lock at once.', 'You may also recruit any of your reserved cards, on this turn or later. The dice you pay go to the common pool.'],
         ['Summon', 'Place dice on a card in your hand to bring it into play. You get its bonus for each matching card you have in play, the new one included.', 'Extra dice cost Strength, but the card stays in play longer.'],
-        ['Actions', 'Place dice on the actions of your cards in play.', 'Dice on a Spell give their benefits and also attack at once.'],
+        ['Actions', 'Place dice on the actions of your cards in play.', 'A yellow hand on a Spell attacks at once, with 1.'],
         ['Attack', 'Each of your warriors may attack once, one after another.', 'They can attack even without dice, with their printed 1. The defender strikes back.'],
         ['End Turn', 'Dice on white spaces return to your free pool. Then each of your cards gives one time die back.', 'A card with no time die left retires. It scores at the end of the Age.']];
       return `<p class="lead">Every turn follows the same six steps. The coloured path on the right of the screen shows where you are and what to click.</p>
@@ -132,14 +132,14 @@
       ${fight([2, 1], [1, 3], 'Only the attacker is defeated.', 'The attacker: 1 − 1 = 0. The defender: 3 − 2 = 1, so it loses two dice and survives as 1/1.')}
       ${fight([3, 3], [2, 1], 'Only the defender is defeated.', 'The defender: 1 − 3 = −2. The attacker: 3 − 2 = 1, so it loses two dice and survives as 3/1.')}
       <h3>Nobody to defend?</h3><p>If your rival has no warriors, they lose 1 Strength for each point of attack.</p>
-      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Dice on a <b>Spell</b> give their benefits, then attack at once with 1 point for each die you place. A spell attacks a card with <b>Ward</b>: a Mage, Beast or Alchemist. That card strikes back with ${CFG.spellStrikeBack} against your card’s Ward. If your rival has none, the spell takes their Strength.</p></div>
-      <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. On your rival’s turn it gives only its benefits.</p>
+      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Each <b>yellow hand</b> ${ic('ward', 'gold')} you complete on a Spell attacks with 1, right after the other benefits. Choose a rival Mage, Beast or Alchemist: it loses one <b>Ward</b> die, and with no Ward dice it is defeated. If your rival has no such card, they lose 1 Strength. Two yellow hands attack the same target with 2. The card you attack strikes back with ${CFG.spellStrikeBack} against your card’s Ward.</p></div>
+      <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. A yellow hand in it attacks then too.</p>
       ${tip('Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength.')}`],
 
     ['Free actions', () => {
       const t = CFG.trade, any = '<span class="die wait any"></span>', L = ic('laurel'), F = ic('fist');
       const row = (a, x, b, y, text) => `<div class="swap"><span>${a}${x}</span><i>→</i><span>${b}${y}</span><p>${text}</p></div>`;
-      return `<p class="lead">Four exchanges are printed on your player board. Use them as often as you can pay, in any step of your turn.</p>
+      return `<p class="lead">Four exchanges are printed on your player board. Use each one once per turn, in any step of your turn.</p>
       <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row(1, any, t.glory, L, 'A die from your free pool for Glory')}${row(t.reroll, L, 1, ic('reroll'), 'Glory to reroll one die in your active pool')}</div>
       ${tip('Buy dice in the Prepare step, before you roll. A die bought later waits in your free pool until your next turn.')}`;
     }],
@@ -168,7 +168,7 @@
       return `<h3>Actions</h3>${L([['attack', 'Attack'], ['defense', 'Defense'], ['spell', 'Spell'], ['ward', 'Ward'], ['tool', 'Repair'], ['construct', 'Construct'], ['rally', 'Rally'], ['income', 'Produce: dice in your Prepare step']])}
       <h3>On the cards and boards</h3>${L([['antenna', 'Die needed to recruit'], ['lock', 'Reserve the card'], ['anchor', 'Summoning price'], ['summon', 'Bonus when summoned'], ['laurel', 'Glory'], ['fist', 'Strength'], ['bolt', 'Quick action, once per round'], ['skull', 'Trophies']])}
       <h3>Benefits</h3>${L([['hourglass', 'Gain Time: add a time die to one of your cards'], [m('B', '?'), 'Set a die to any value'], [m('R', ic('reroll')), 'Reroll one die'], [m('R', ic('reroll'), 99), 'Reroll every die of that colour (grey: one colour you choose)'], [m('*', '3'), 'Gain three dice of any colour, to your free pool'], [`${m('*')}<b>:</b>${m('R')}<b>/</b>${ic('engineer')}`, 'Discard one die; gain one red die for each Engineer you have'],
-        [ic('ward', 'silver'), 'White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits'], [ic('ward', 'gold'), 'Yellow hand, sword or shield: remove one such die from a rival card'], [ic('construct') + ic('refresh'), 'Refresh: empty one of your Construct rows, to build it again']])}
+        [ic('ward', 'silver'), 'White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits'], [ic('ward', 'gold'), 'Yellow hand: attack with 1. A rival card loses a Ward die, or is defeated if it has none. With no such card, your rival loses 1 Strength'], [ic('attack', 'gold') + ic('defense', 'gold'), 'Yellow sword or shield: remove one such die from a rival card'], [ic('construct') + ic('refresh'), 'Refresh: empty one of your Construct rows, to build it again']])}
       ${tip('Open the card catalog to read any card in words.')}`;
     }],
   ];

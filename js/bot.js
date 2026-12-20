@@ -291,12 +291,14 @@
       case 'break': {
         const front = st.pending.find((x) => x.battle || x.t === 'battle'), from = front && (front.from || (front.battle && front.battle.from));
         const us = E.breakable(st, p, q.c);
+        if (q.c === 'ward') { const b = bestTarget(st, p, 1, 'spell', E.unitOf(p, q.src)); return b.v > 0 ? { type: 'choose', id: b.t.id } : skip; }
         const u = us.find((x) => x.id === from) || us.sort((a, b) => E.lineDice(b, [q.c]).pop().v - E.lineDice(a, [q.c]).pop().v)[0];
         return { type: 'choose', id: u.id };
       }
       case 'set': {
         let best = { v: outlook(st, p) + 0.05, a: skip }; const seen = new Set();
-        p.dice.filter((x) => E.fits(q.c, x) && !seen.has(x.c + x.v) && seen.add(x.c + x.v)).forEach((d) => [1, 2, 3, 4, 5, 6].forEach((v) => {
+        const ends = E.COLORS.flatMap((c) => { const ds = p.dice.filter((x) => x.c === c && E.fits(q.c, x)).sort((x, y) => x.v - y.v); return ds.length ? [ds[0], ds[ds.length - 1]] : []; }); // the lowest and highest die of each colour: fast enough to keep the game moving
+        ends.filter((x) => !seen.has(x.c + x.v) && seen.add(x.c + x.v)).forEach((d) => [1, 2, 3, 4, 5, 6].forEach((v) => {
           if (v === d.v) return;
           const w = outlook(st, { ...p, dice: p.dice.map((x) => (x === d ? { ...d, v } : x)) });
           if (w > best.v) best = { v: w, a: { type: 'choose', die: d.id, value: v } };
@@ -338,7 +340,9 @@
   function quick(st, p) { // these dice come back before the next own turn
     for (const r of E.reactions(st, p)) {
       const { from, to } = r.t.thunder, sl = r.t.slots.slice(from, to + 1);
-      if (fxTotal(st, p, sl.flatMap((s) => s.fx)) - sum(sl.map((s) => s.g || 0)) < 0.5) continue;
+      const fx = sl.flatMap((s) => s.fx), hand = (f) => f.t === 'break' && f.c === 'ward';
+      const hits = fx.some(hand) ? bestTarget(st, p, 1, 'spell', r.unit).v : 0; // a yellow hand attacks with 1
+      if (hits + fxTotal(st, p, fx.filter((f) => !hand(f))) - sum(sl.map((s) => s.g || 0)) < 0.5) continue;
       for (const ds of bolts(p, r)) {
         const c = { type: 'choose', id: r.unit.id, dice: ds.map((d) => d.id) };
         if (E.check(st, c).ok) return c;

@@ -17,9 +17,9 @@
     raisedMaxDice: 9,                    // [CARD] "MAX 9" on the last three Engineers
     // [RULE] unused dice keep their values; dice in the free pool are rolled in their owner's Prepare step
 
-    startStrength: 10,                   // [SPEC]
+    startStrength: 30,                   // [RULE] a full track
     maxStrength: 30,                     // [CARD]
-    startGlory: 10,                      // [RULE]
+    startGlory: 0,                       // [RULE]
     // [RULE] a price in Glory or Strength must be paid in full, or the action is not possible
     keepStrength: 1,                     // [PROV] paying must leave you this much Strength, because 0 Strength loses the game [RULE]
     spaceNumbers: 'each',                // [RULE] every covered space pays its number ('last' = only the highest one)
@@ -28,7 +28,7 @@
     // warriors fight warriors, Mages fight Mages; with none to defend, the rival loses Strength
     printedValue: 1,                     // [RULE] the black box on Attack, Defense and Ward: every such card already has 1, without dice
     blackOnce: true,                     // [RULE] neighbouring black spaces are filled in one go; nothing can be added to them later (false = add more on later turns)
-    spellStrikeBack: 1,                  // [RULE] a defending card with a Spell line strikes back at a spell with this much, against the caster's Ward
+    spellStrikeBack: 1,                  // [RULE] each yellow hand attacks with 1; a defending card with a Spell line strikes back at a spell with this much, against the caster's Ward
     attacksPerUnit: 1,                   // [PROV] per turn
     timeDice: 'pool',                    // [RULE] time dice lie on white spaces: each one spent returns to its owner's free pool
                                          // ('supply' = time dice, and every die on a card that leaves play, are lost)
@@ -41,7 +41,7 @@
     gloryPerStrength: 2,                 // [RULE] at the end of the game
     // [RULE] free actions, any time in your turn: pay -> get
     trade: { strength: 2, die: 1, glory: 1, reroll: 1 }, // 2 Glory -> 1 Strength; 1 Strength -> 1 die; 1 free die -> 1 Glory; 1 Glory -> 1 reroll
-    tradesPerTurn: 0,                    // [RULE] how often each free action may be used in a turn (0 = no limit)
+    tradesPerTurn: 1,                    // [RULE] once per turn since 30 Strength; how often each free action may be used in a turn (0 = no limit)
   };
   if (typeof module !== 'undefined') module.exports = CONFIG; else root.CONFIG = CONFIG;
 })(typeof window !== 'undefined' ? window : globalThis);

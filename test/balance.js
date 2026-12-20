@@ -1,14 +1,14 @@
-// node test/balance.js [games]    computer-vs-computer statistics for tuning js/config.js
+// node test/balance.js [games] [first seed]    computer-vs-computer statistics for tuning js/config.js
 const E = require('../js/engine.js'), Bot = require('../js/bot.js');
 Object.assign(E.CFG, JSON.parse(process.env.RULES || '{}')); // try other rules without editing config.js
 Object.assign(Bot.TUNE, JSON.parse(process.env.TUNE || '{}'));
-const N = +process.argv[2] || 100, { byId } = E.DATA;
+const N = +process.argv[2] || 100, S0 = +process.argv[3] || 0, { byId } = E.DATA;
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), r = (x) => Math.round(x * 10) / 10;
 const per = () => ({ 1: [], 2: [], 3: [] });
 const win = [], lose = [], from = {}, owned = per(), pool = per(), inPlay = per(), str = per(), summoned = {}, acts = {}, battles = { attack: [0, 0], spell: [0, 0] };
 let fallen = [], first = 0, draws = 0, idle = 0, turns = 0, broke = 0, steps = 0;
 for (let s = 0; s < N; s++) {
-  const st = E.newGame({ seed: s * 7 + 1, first: 0 });
+  const st = E.newGame({ seed: (S0 + s) * 7 + 1, first: 0 });
   let did = 0;
   while (st.status === 'playing') {
     const p = st.players[st.current], a = Bot.next(st), n = st.pending.length && st.pending[0].t;

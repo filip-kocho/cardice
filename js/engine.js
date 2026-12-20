@@ -389,6 +389,7 @@
     };
     return go() ? out : null;
   }
+  const isHand = (f) => f.t === 'break' && f.c === 'ward'; // the yellow hand: a spell attack of 1
   function trackPlan(track, spaces, start, order) {
     const n = order.length, fx = [];
     const done = track.groups.filter((g) => completes(g, start, n));
@@ -396,11 +397,11 @@
       const g = track.groups.find((x) => i >= x.from && i <= x.to);
       if (g ? done.includes(g) : i >= start && i < start + n) fx.push(...sl.fx); // a linked group pays out once it is complete
     });
-    const power = track.slots.filter((sl, i) => { // dice in the spell: completed groups and single spaces just covered
+    const cast = track.slots.some((sl, i) => { // dice in the spell: completed groups and single spaces just covered
       const g = track.groups.find((x) => i >= x.from && i <= x.to);
       return g ? done.includes(g) : sl.b === 'w' && i >= start && i < start + n;
-    }).length;
-    return { order, start, glory: -price(track.slots.map((s) => s.g), start, start + n), strength: -price(track.slots.map((s) => s.s), start, start + n), fx, power };
+    });
+    return { order, start, glory: -price(track.slots.map((s) => s.g), start, start + n), strength: -price(track.slots.map((s) => s.s), start, start + n), fx: fx.filter((f) => !isHand(f)), power: fx.filter(isHand).length, cast }; // each yellow hand attacks with 1
   }
   const REL_TEXT = { '<': 'each die higher than the last', '>': 'each die lower than the last', '=': 'matching dice', '!=': 'neighbours that differ', '>=': 'each die equal or lower', '<=': 'each die equal or higher' };
 
@@ -423,7 +424,7 @@
     }
     const plan = trackPlan(track, spaces, start, order);
     if (!affords(p, -plan.strength, -plan.glory)) return no(unpaid(p, -plan.strength, -plan.glory));
-    if (track.kind.includes('spell') && plan.power) { // dice on a spell give their benefits and attack: a rival with Ward, or else the rival's Strength
+    if (track.kind.includes('spell') && plan.power) { // the yellow hands attack a rival card with Ward, or else the rival's Strength
       const ts = targets(st, p, 'spell'), strike = a.strike || (ts.length > 1 ? null : ts.length ? ts[0].id : 'player'), e = aimError(st, p, 'spell', strike);
       if (e) return no(e);
       plan.strike = strike; Object.assign(plan, clash(unit, strike === 'player' ? null : unitOf(rival(st, p), strike), 'spell'));
@@ -505,7 +506,7 @@
   const buildDice = (u) => { const i = lineOf(byId[u.id], ['construct']); return i < 0 ? [] : u.tracks[i].filter(Boolean); };
   const refreshable = (p) => p.units.filter((u) => buildDice(u).length);
 
-  const breakable = (st, p, c) => rival(st, p).units.filter((u) => lineDice(u, [c]).length);
+  const breakable = (st, p, c) => (c === 'ward' ? targets(st, p, 'spell') : rival(st, p).units.filter((u) => lineDice(u, [c]).length)); // a yellow hand also hits a Mage without Ward dice
   const boltCost = (t) => price(t.slots.map((s) => s.g), t.thunder.from, t.thunder.to + 1);
   const reactions = (st, p) => p.units.flatMap((u) => byId[u.id].tracks.map((t, i) => ({ unit: u, i, t })))
     .filter(({ unit, i, t }) => t.thunder && unit.quick !== roundNo(st) && unit.tracks[i].slice(t.thunder.from).every((d) => d === null) && affords(p, 0, boltCost(t)))
@@ -575,7 +576,7 @@
       case 'value': return q.vals.includes(a.value) ? yes : no(`Choose ${q.vals.join(', ')}.`);
       case 'refresh': return refreshable(p).some((u) => u.id === a.id) ? yes : no('Choose one of your cards with dice on Construct.');
       case 'payTime': return die ? yes : no('Choose a die to give up.');
-      case 'break': return breakable(st, p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose a rival card with ${cap(q.c)} dice.`);
+      case 'break': return breakable(st, p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose a rival card with ${cap(q.c)}${q.c === 'ward' ? '' : ' dice'}.`);
       case 'set':
         if (!die || !fits(q.c, die)) return no(`Choose a ${q.c === '*' ? '' : COLOR_NAME[q.c] + ' '}die from your pool.`);
         return Number.isInteger(a.value) && a.value >= 1 && a.value <= 6 ? yes : no('Choose a value from 1 to 6.');
@@ -605,6 +606,7 @@
     return no('Unknown effect.');
   }
 
+  const handAt = (p, from, target) => ({ t: 'battle', p: p.index, by: p.index, how: 'spell', from, target, power: 1 }); // a yellow hand of a quick action
   function applyChoice(st, a, plan) {
     const q = st.pending.shift(), p = st.players[q.p];
     if (a.skip) { settle(st); return; }
@@ -632,6 +634,7 @@
         break;
       }
       case 'break': {
+        if (q.c === 'ward') { st.pending.unshift(handAt(p, q.src, a.id)); break; }
         const o = rival(st, p), u = unitOf(o, a.id), i = lineOf(byId[u.id], [q.c]), d = lineDice(u, [q.c]).pop();
         u.tracks[i][u.tracks[i].indexOf(d)] = null; // lost to the general supply
         log(st, p, `knocks a die off the ${cap(q.c)} of ${byId[u.id].name}.`);
@@ -652,7 +655,8 @@
         plan.order.forEach((d, i) => { u.tracks[plan.track][plan.start + i] = d; });
         glory(st, p, plan.glory, 'Penalties');
         log(st, p, `reacts with ${byId[a.id].name}.`);
-        st.pending.unshift(...run(st, p, plan.fx, a.id), q); // another Mage may react too
+        const ts = targets(st, p, 'spell'), hands = plan.fx.filter(isHand).map(() => (ts.length > 1 ? { t: 'break', c: 'ward', p: p.index, src: a.id } : handAt(p, a.id, ts.length ? ts[0].id : 'player')));
+        st.pending.unshift(...run(st, p, plan.fx.filter((f) => !isHand(f)), a.id), ...hands, q); // another Mage may react too
         break;
       }
     }
@@ -771,7 +775,7 @@
       const n = plan.order.length;
       log(st, p, `places ${n} ${n === 1 ? 'die' : 'dice'} on ${track.kind.map(kindName).join(' + ')} of ${card.name}.`);
       if (edict(st, 'forge') && plan.order.some((d, i) => track.slots[plan.start + i].b === 'g')) strength(p, 1);
-      if (edict(st, 'sorcery') && plan.strike) strength(p, 1);
+      if (edict(st, 'sorcery') && plan.cast && track.kind.includes('spell')) strength(p, 1);
       challenges(st); // before a refresh can empty the line
       st.pending.push(...run(st, p, plan.fx, card.id));
       if (plan.strike) declare(st, p, { how: 'spell', from: card.id, target: plan.strike, power: plan.power }); // after the benefits

@@ -32,7 +32,11 @@
   const color = (p) => `--pc:var(--p${p.index})`;
   const clear = () => { picked = []; aim = null; trade = null; hint = null; };
 
-  const casting = () => !!sel && G.phase === 3 && sel.zone.startsWith('track') && byId[sel.id].tracks[+sel.zone.slice(-1)].kind.includes('spell'); // these dice attack too
+  const casting = () => !!sel && G.phase === 3 && sel.zone.startsWith('track') && hands(sel.id, +sel.zone.slice(-1)); // this spell attacks
+  const hands = (id, k) => { // a yellow hand is still free on this action
+    const u = E.unitOf(actor(), id), at = u ? E.firstFree(u.tracks[k]) : 0;
+    return byId[id].tracks[k].slots.some((s, i) => i >= at && s.fx.some((f) => f.t === 'break' && f.c === 'ward'));
+  };
 
   // the only possible target of an attack or a spell, if there is just one
   function sole() {
@@ -175,7 +179,7 @@
   function tradeRow(p) {
     const on = myTurn() && !G.pending.length && G.current === p.index, t = CFG.trade;
     const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), n(1, anyDie)], glory: [n(1, anyDie), n(t.glory, ic('laurel'))], reroll: [n(t.reroll, ic('laurel')), n(1, ic('reroll'))] };
-    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>any time in your turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = `Pay ${k === 'glory' ? 1 : t[k]} ${a}, get ${k === 'strength' ? 1 : k === 'glory' ? t.glory : ''} ${b}`.replace(/ +/g, ' '); return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="tr${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${face[k][0]}<i>→</i>${face[k][1]}</button>`; }).join('')}</div>`;
+    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>each once per turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = `Pay ${k === 'glory' ? 1 : t[k]} ${a}, get ${k === 'strength' ? 1 : k === 'glory' ? t.glory : ''} ${b}`.replace(/ +/g, ' '); return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="tr${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${face[k][0]}<i>→</i>${face[k][1]}</button>`; }).join('')}</div>`;
   }
   function tradePanel(p) {
     const n = (c) => p.free.filter((d) => d.c === c).length;
@@ -393,8 +397,7 @@
     const text = out.join(', ');
     const rest = text && text.charAt(0).toUpperCase() + text.slice(1) + '.';
     if (!blow) return rest;
-    const shifts = aimed !== 'player' && plan.fx.some((f) => f.t === 'break' && f.c === 'ward'); // the benefit comes first and may change the numbers
-    return `${rest ? `${rest} Then the` : 'The'} spell attacks${shifts ? `. Before that benefit it is ${blow.charAt(0).toLowerCase() + blow.slice(1)}` : `: ${blow}`}`;
+    return `${rest ? `${rest} Then the` : 'The'} spell attacks: ${blow}`;
   }
 
   const count = (n) => `${n} ${n === 1 ? 'die' : 'dice'}`;
@@ -444,7 +447,7 @@
     add: (q) => [`Gain one ${V.cn[q.c]}`, `Choose one of your cards. A die from the common pool goes on its next ${V.cn[q.c]} space, with a value that fits. A penalty printed on that space is paid.`],
     value: (q) => [`Choose the ${V.cn[q.c]} value`, `This die goes on ${esc(shortName(q.id))}. The next dice must fit with it.`],
     refresh: () => ['Refresh a Construct', `Choose one of your cards. Its Construct row is emptied, so you can earn its benefits again. The dice go to ${CFG.constructRefresh === 'pool' ? 'your free pool' : 'the common pool'}.`],
-    break: (q) => [`Remove one rival ${V.cn[q.c]}`, 'Choose a rival card. The last die of that line goes to the common pool.'],
+    break: (q) => q.c === 'ward' ? ['The yellow hand attacks', 'Choose a rival card. It loses one Ward die; with no Ward dice it is defeated.'] : [`Remove one rival ${V.cn[q.c]}`, 'Choose a rival card. The last die of that line goes to the common pool.'],
     set: (q) => [`Set a ${q.c === '*' ? '' : E.COLOR_NAME[q.c] + ' '}die`, 'Click a die in your pool, then its new value.'],
     reroll: (q) => q.n > 18 ? ['Reroll a whole colour', q.c === '*' ? 'Choose one colour. Every die of that colour in your pool is rerolled.' : `Every ${E.COLOR_NAME[q.c]} die in your pool is rerolled.`] : ['Reroll dice', `Click up to ${q.n} ${q.c === '*' ? '' : E.COLOR_NAME[q.c] + ' '}${q.n === 1 ? 'die' : 'dice'}.`],
     exchange: (q) => ['Exchange dice', `${V.say(q).replace(/^d/, 'D')}. Click what you discard. Gained dice go to your free pool.`],
