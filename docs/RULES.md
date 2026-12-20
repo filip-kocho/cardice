@@ -16,18 +16,18 @@ Where all three are silent I made a provisional call, marked **[P]**. Most of th
 Eight rounds per Age, three Ages, both players take one turn per round. Each round goes like this:
 
 1. Five cards are dealt.
-2. The first player takes a full turn and may take **only one** card.
-3. One more card is dealt. The second player takes a full turn and may also take only one card.
-4. Cards left over are discarded and the other player goes first in the next round.
+2. The first player takes a full turn and may recruit **one** market card and also reserve **one**.
+3. One more card is dealt. The second player takes a full turn with the same limits.
+4. Cards left over are discarded and the player with the most Glory goes first in the next round. If both have the same, the order swaps **[P]**. Round 1 of the game is drawn by lot.
 
-The one-card limit is **on trial**. Reserving a card, or recruiting one you reserved earlier, counts as your one card **[P]**. Set `recruitsPerTurn` to 0 in `js/config.js` to remove the limit.
+Recruiting your own reserved cards does not count toward the limit: you may recruit any number of them, also one reserved this turn **[P]**. The limits are `recruitsPerTurn` and `reservesPerTurn` in `js/config.js`.
 
-Your turn has six steps, always in this order. You may take one card in step 1. In steps 2 to 4 you may do as much as you can pay for. You cannot go back, and steps with nothing to do are skipped.
+Your turn has six steps, always in this order. In step 1 you may recruit one market card, reserve one, and recruit any of your reserved cards. In steps 2 to 4 you may do as much as you can pay for. You cannot go back, and steps with nothing to do are skipped.
 
 0. **Prepare.** Your Workers produce dice into your free pool. Then roll the whole free pool into your active pool.
 1. **Recruit.** Pay the required colours, any values, to take one card from the market into your hand. Extra dice of any colour earn the printed Glory. All of these dice go to the common pool.
-   You may also **reserve** a card **[P: in this step]**: pay any die per lock and lose the printed Glory. Only you can recruit it. When you do, you get the benefit under the lock: set a die to any value (Worker), gain Time (Knight), +1 Strength (Mage), reroll one die (Engineer).
-2. **Summon.** Put the required colours on a card from your hand and reach its number. Extra dice of any colour cost the printed Strength. You then get the grey bar's benefit once for each card of that type in play, the new one included.
+   You may also **reserve** a card **[P: in this step]**: pay any die per lock and the printed Glory, and get the benefit under the lock at once: set a die to any value (Worker), gain Time (Knight), +1 Strength (Mage), reroll one die (Engineer). Hybrids have none printed. Only you can recruit the card later, for its normal price.
+2. **Summon.** Put the required colours on a card from your hand with a total of **exactly** its number. Extra dice of any colour cost the printed Strength. You then get the grey bar's benefit once for each card of that type in play, the new one included.
 3. **Actions.** Place dice on your cards in play, following the signs and sums. Dotted spaces are optional. Attack, Defense and Ward dice are placed here, and spells are cast here: they give their benefits and attack at once.
 4. **Attack.** Attack with your warriors, one by one.
 5. **End Turn.** All dice on white-bordered spaces return to your free pool. Then one time die on each of your cards returns to your free pool too. A card with no time die left retires under the current Age, and the dice still on it are discarded.
@@ -69,12 +69,13 @@ Attacks can happen in every round.
 - Attack, Defense and Ward are 1 plus the **number** of dice on that line, not their total. Attack dice stay on the card.
 - The coloured spaces are capacity. Nobody has to fill them. Empty spaces are free; the others cost the printed penalty (Strength on Defense and Ward, Glory on Attack).
 - The wand and tool icons boxed on hybrids add nothing to a spell or repair **[P]**.
+- **Both cards strike at once:** the attacker's Attack against the defender's Defense, and the defender's Attack against the attacker's Defense.
 - Each point of attack destroys one Defense die, starting from the end of the line. Destroyed dice go to the common pool. The printed 1 is never lost **[P]**.
-- If the attack is higher than the Defense, the card is defeated and becomes a trophy. If the numbers are equal, both cards are defeated and each player takes the other's card as a trophy. The same holds for a spell against Ward **[P]**. Time dice left on a defeated card return to their owner's free pool, as do any other dice on white spaces; the rest go to the common pool **[P]**.
+- A card whose Defense is not higher than the blow it takes (0 or less is left) is defeated and becomes the other player's trophy. One card, both or neither may fall. Example: 3/2 attacks 2/1, and both are defeated. Example: 2/1 attacks 1/3; the attacker is defeated and the defender survives as 1/1. Time dice left on a defeated card return to their owner's free pool, as do any other dice on white spaces; the rest go to the common pool **[P]**.
 - If the rival has no warrior, they lose 1 Strength for each point of attack. A spell does the same when they have no card with Ward.
 - **A player with 0 Strength loses the game at once.** Glory is not compared.
 - Warriors are the cards with a Defense line: Knights, Machines, Beasts and Warlords. Common cards and hybrids can attack each other.
-- Mages work the same way. Placing dice on a Spell always attacks, right after its benefits are taken. The player gets both. Its strength is the number of dice placed in it; the printed Ward and Ward dice protect. It can attack cards with a Ward line: Mages, Beasts and Alchemists.
+- Mages work the same way. Placing dice on a Spell always attacks, right after its benefits are taken. The player gets both. Its strength is the number of dice placed in it; the printed Ward and Ward dice protect. It can attack cards with a Ward line: Mages, Beasts and Alchemists. The defending card strikes back with 1, against the caster's Ward (`spellStrikeBack` in `js/config.js`).
 - Workers and Engineers are never attacked.
 - A Mage's lightning group is a quick action for any turn. It works once per round: on your own turn, after the groups before it, or on the rival's turn. There you are asked when they attack, or else once before they end the turn **[P]**. On the rival's turn it gives benefits only and does not attack **[P]**.
 
@@ -91,7 +92,7 @@ Attacks can happen in every round.
 | X / faction | X for each card of that faction in play, counting the new one. A hybrid's two parts pay separately. |
 | A : B / faction | Discard A once, then gain B for each card of that faction in play |
 | `<` `>` `=` `≠` between spaces | How each die compares with the one before it |
-| Number in a circle | The linked spaces must total at least this |
+| Number in a circle | The linked spaces must total **exactly** this. On five hybrids the signs make the printed number impossible, so the lowest possible total is used **[P]**: Warlord-Null and Godframe Titan 6 (printed 5), Bragthorn 8 (6), Zyrax and Ulgrak 8 (5). |
 | Penalties on several covered spaces | Each one is paid |
 | One die with a circular arrow | Reroll one die of that colour (grey: any colour). Two or three separate dice: reroll up to that many. |
 | Stacked dice with a circular arrow | Reroll every die of that colour (grey: choose one colour) |

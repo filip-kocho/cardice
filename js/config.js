@@ -7,8 +7,9 @@
     ages: 3, roundsPerAge: 8,            // [SPEC]
     marketSize: 5,                       // [SPEC]
     secondPlayerExtraCard: 1,            // [SPEC] 5+1 cards x 8 rounds = exactly 48
-    recruitsPerTurn: 1,                  // [RULE, on trial] cards a player may take per turn; reserving counts too [PROV] (0 = no limit)
-    alternateFirstPlayer: true,          // [RULE]
+    recruitsPerTurn: 1,                  // [RULE] market cards a player may recruit per turn (0 = no limit); reserved cards do not count
+    reservesPerTurn: 1,                  // [RULE] market cards a player may also reserve per turn (0 = no limit)
+    firstPlayer: 'glory',                // [RULE] the player with the most Glory goes first in each round; when equal, the order swaps [PROV] ('swap' = always swaps)
 
     startDice: { R: 3, B: 3, Y: 3 },     // [RULE] in the free pool, rolled in your first Prepare step; no free dice each turn
     prepareDice: 0,                      // [RULE] dice of any colour each player gains in Prepare (0 = none; try 1 to 3)
@@ -23,10 +24,11 @@
     keepStrength: 1,                     // [PROV] paying must leave you this much Strength, because 0 Strength loses the game [RULE]
     spaceNumbers: 'each',                // [RULE] every covered space pays its number ('last' = only the highest one)
 
-    // battle [RULE]: strength = printed value + NUMBER of dice; lost protecting dice go to the general supply;
+    // battle [RULE]: both cards strike at once, each Attack against the other card's Defense; strength = printed value + NUMBER of dice; lost protecting dice go to the general supply;
     // warriors fight warriors, Mages fight Mages; with none to defend, the rival loses Strength
     printedValue: 1,                     // [RULE] the black box on Attack, Defense and Ward: every such card already has 1, without dice
     blackOnce: true,                     // [RULE] neighbouring black spaces are filled in one go; nothing can be added to them later (false = add more on later turns)
+    spellStrikeBack: 1,                  // [RULE] a defending card with a Spell line strikes back at a spell with this much, against the caster's Ward
     attacksPerUnit: 1,                   // [PROV] per turn
     timeDice: 'pool',                    // [RULE] time dice lie on white spaces: each one spent returns to its owner's free pool
                                          // ('supply' = time dice, and every die on a card that leaves play, are lost)

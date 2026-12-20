@@ -38,7 +38,7 @@ window.playthrough = async function (mode) {
         click(`[data-act=card][data-id="${a.id}"]`, 'card ' + a.id);
         const zone = a.type === 'activate' ? 'track' + a.track : a.type;
         if (a.strike) hit('strike'); if ((a.strike || a.target) === 'player') hit('hit Strength');
-        if (zone !== 'attack' || q('.panel [data-zone=attack]')) click(`.panel [data-act=zone][data-zone=${zone}]`, 'zone ' + zone); // a lone Attack has no tab
+        if (q('.panel .tabs')) click(`.panel [data-act=zone][data-zone=${zone}]`, 'zone ' + zone); // a lone choice has no tab
         if (q('[data-act=clear]')) click('[data-act=clear]');
         (a.dice || []).forEach((d) => click(`button[data-die="${d}"]`, 'die ' + d));
         if (a.target || a.strike) click(`[data-act=target][data-id="${a.target || a.strike}"]`, 'target');

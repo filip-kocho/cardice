@@ -1,0 +1,58 @@
+Sounds and music in Cardice
+All files are Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
+They are unchanged; only the file names are new. Original names are in brackets.
+
+Kenney (www.kenney.nl): Casino Audio, RPG Sounds, Interface Sounds, Short Music Jingles
+https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+https://opengameart.org/content/50-rpg-sound-effects
+https://opengameart.org/content/interface-sounds
+https://opengameart.org/content/85-short-music-jingles
+  roll-1.ogg  (dice-throw-1.ogg)
+  roll-2.ogg  (dice-throw-2.ogg)
+  roll-3.ogg  (dice-throw-3.ogg)
+  die-1.ogg  (die-throw-2.ogg)
+  die-2.ogg  (die-throw-3.ogg)
+  pick-1.ogg  (chip-lay-1.ogg)
+  pick-2.ogg  (chip-lay-2.ogg)
+  deal-1.ogg  (card-slide-2.ogg)
+  deal-2.ogg  (card-slide-3.ogg)
+  deal-3.ogg  (card-slide-4.ogg)
+  shuffle.ogg  (card-shuffle.ogg)
+  take.ogg  (cards-pack-take-out-1.ogg)
+  summon-1.ogg  (card-place-2.ogg)
+  summon-2.ogg  (card-place-1.ogg)
+  page.ogg  (bookFlip3.ogg)
+  retire.ogg  (bookClose.ogg)
+  build.ogg  (metalLatch.ogg)
+  defeat.ogg  (chop.ogg)
+  error.ogg  (error_008.ogg)
+  challenge.ogg  (jingles_PIZZA08.ogg)
+  age.ogg  (jingles_PIZZA10.ogg)
+  win.ogg  (jingles_PIZZA02.ogg)
+  lose.ogg  (jingles_PIZZA01.ogg)
+
+StarNinjas (https://opengameart.org/users/starninjas): 20 Sword Sound Effects
+https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+  sword-1.ogg  (sword_clash.2.ogg)
+  sword-2.ogg  (sword_clash.3.ogg)
+  sword-3.ogg  (sword_clash.4.ogg)
+
+rubberduck (https://opengameart.org/users/rubberduck): 80 CC0 RPG SFX
+https://opengameart.org/content/80-cc0-rpg-sfx
+  coins-1.ogg  (item_coins_01.ogg)
+  coins-2.ogg  (item_coins_03.ogg)
+  block.ogg  (metal_02.ogg)
+  spell-2.ogg  (spell_01.ogg)
+
+JaggedStone (https://opengameart.org/users/jaggedstone): Magic Spell SFX
+https://opengameart.org/content/magic-spell-sfx
+  spell-1.ogg  (magical_3.ogg)
+
+Music
+Kistol: Etirwer, nylon-string guitar
+https://opengameart.org/content/etirwer
+  music-1.ogg  (Etirwer (Looped).ogg)
+
+RandomMind (https://opengameart.org/users/randommind): Medieval: The Bard's Tale
+https://opengameart.org/content/medieval-the-bards-tale
+  music-2.ogg  (The_Bards_Tale_1.mp3.ogg)

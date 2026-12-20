@@ -9,7 +9,7 @@
 
   const roundsLeft = (st) => (CFG.ages - st.age) * CFG.roundsPerAge + CFG.roundsPerAge - st.round;
   // what owning one more die is worth, and what tying one up for `turns` turns costs
-  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 90, guard: 2, spell: 0.5, str: 0.8, buy: 0.6 }; // found by playing the computer against itself
+  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 90, guard: 2, spell: 1.2, str: 0.8, buy: 0.6, look: 6, keep: 0.9 }; // found by playing the computer against itself
   const dieWorth = (st) => Math.min(CFG.timeDice === 'supply' ? TUNE.die : 3.6, TUNE.rise * roundsLeft(st));
   const spend = () => CFG.timeDice === 'supply'; // summoning dice never come back
   const useCost = (st, d, turns) => (roundsLeft(st) ? Math.min(turns, roundsLeft(st)) * 0.16 + 0.05 * d.v + 0.05 : 0.02);
@@ -51,9 +51,8 @@
     const o = st.players[1 - p.index];
     if (t.id === 'player') return might(st, o.strength) - might(st, o.strength - power);
     const g = E.guardOf(t, how), prize = (x, by) => (2 + E.alike(x.id, by.trophies)) * byId[x.id].glory + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
-    if (power > g) return prize(t, p);
-    if (power === g) return prize(t, p) - prize(u, o); // both fall
-    return 0.4 * Math.min(power, g - CFG.printedValue);
+    const back = E.backOf(t, how), own = E.guardOf(u, how); // both strike at once
+    return (power >= g ? prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));
   }
   const foes = (st, p, how) => { const ts = E.targets(st, p, how); return ts.length ? ts : [{ id: 'player' }]; };
   const bestTarget = (st, p, power, how, u) => foes(st, p, how).map((t) => ({ t, v: hitValue(st, p, t, power, how, u) })).sort((a, b) => b.v - a.v)[0];
@@ -65,11 +64,15 @@
     const go = () => {
       if (stops.includes(seq.length) && E.trackFits(track, spaces, start, seq.map((d) => d.v))) out.push(seq.slice());
       if (seq.length >= max || out.length > 1500) return;
-      const at = start + seq.length, sl = track.slots[at], prev = seq.length ? seq[seq.length - 1] : at ? spaces[at - 1] : null, seen = new Set();
+      const at = start + seq.length, g = track.groups.find((x) => at >= x.from && at <= x.to);
+      let left = 0; // what the linked spaces still need: values that overshoot it, or cannot reach it, are not tried
+      if (g) { left = g.sum; for (let i = g.from; i < at; i++) left -= (i < start ? spaces[i] : seq[i - start]).v; }
+      const sl = track.slots[at], prev = seq.length ? seq[seq.length - 1] : at ? spaces[at - 1] : null, seen = new Set();
       for (const d of dice) {
         const k = d.c + d.v;
         if (used.has(d) || seen.has(k)) continue;
         if (prev && sl.rel && !E.REL[sl.rel](prev.v, d.v)) continue;
+        if (g && g.to < start + max && !stops.some((s) => start + s > at && start + s <= g.to) && (left - d.v < g.to - at || left - d.v > 6 * (g.to - at))) continue;
         if (seq.length && !sl.rel && track.groups.some((g) => at > g.from && at <= g.to) && d.v < prev.v) continue;
         seen.add(k); used.add(d); seq.push(d); go(); seq.pop(); used.delete(d);
       }
@@ -78,13 +81,21 @@
     return out;
   }
 
-  function bestActivate(st, p, id, t) {
+  // the best few of a list of plans, all of them legal
+  function top(st, list, k) {
+    const out = [];
+    list.sort((a, b) => b.net - a.net);
+    for (const x of list) { if (out.length >= k) break; if (E.check(st, x.action, true).ok) out.push(x); }
+    return out;
+  }
+
+  function bestActivate(st, p, id, t, k = 1) {
     const card = byId[id], track = card.tracks[t], u = E.unitOf(p, id), spaces = u.tracks[t];
     const dice = p.dice.filter((d) => E.fits(card.abilityDice, d)).sort((a, b) => a.v - b.v);
     const o = st.players[1 - p.index], turns = life(u), danger = Math.max(maxAttack(st, o), o.units.some((x) => E.hasLine(x.id, ['attack', 'spell'])) ? 2 : 1) + 1; // equal numbers defeat the card too
     const guard = CFG.printedValue + E.lineDice(u, ['defense', 'ward']).length;
     const front = !E.BACK.includes(card.faction);
-    let best = null;
+    const list = [];
     options(st, u, t, dice).forEach((seq) => {
       const start = E.firstFree(spaces), plan = E.trackPlan(track, spaces, start, seq);
       if (!E.affords(p, -plan.strength, -plan.glory)) return;
@@ -110,21 +121,19 @@
       }
       v += plan.glory - pay(st, p, -plan.strength);
       const net = v - sum(seq.map((d) => (solid.includes(d) ? 0.8 * dieWorth(st) : spend() && stay.includes(d) && turns < 3 ? 0.6 * dieWorth(st) : useCost(st, d, stay.includes(d) ? turns : 1))));
-      if (!best || net > best.net) best = { net, n: seq.length, action: { type: 'activate', id, track: t, dice: seq.map((d) => d.id), ...(strike ? { strike } : {}) } };
+      list.push({ net, n: seq.length, action: { type: 'activate', id, track: t, dice: seq.map((d) => d.id), ...(strike ? { strike } : {}) } });
     });
-    return best && E.check(st, best.action, true).ok ? best : null;
+    return top(st, list, k);
   }
 
-  function bestAttack(st, p, u) {
-    if (u.attacks >= CFG.attacksPerUnit || !E.hasLine(u.id, ['attack'])) return null;
+  function bestAttack(st, p, u, k = 1) {
+    if (u.attacks >= CFG.attacksPerUnit || !E.hasLine(u.id, ['attack'])) return [];
     const base = E.attackOf(u);
-    if (!base) return null;
-    let best = null;
-    foes(st, p, 'attack').forEach((t) => {
-      const hit = hitValue(st, p, t, base, 'attack', u), net = hit ? hit + 0.1 : 0; // do not bother a card that simply holds
-      if (!best || net > best.net) best = { net, n: 1, action: { type: 'attack', id: u.id, target: t.id } };
-    });
-    return best;
+    if (!base) return [];
+    return top(st, foes(st, p, 'attack').map((t) => {
+      const hit = hitValue(st, p, t, base, 'attack', u); // do not bother a card that simply holds
+      return { net: hit ? hit + 0.1 : 0, n: 1, action: { type: 'attack', id: u.id, target: t.id } };
+    }), k);
   }
 
   function unitValue(st, p, card, turns) { // value of having the card in play for that many turns
@@ -144,56 +153,83 @@
     return v;
   }
 
-  // cheapest dice that reach the Summon Value
-  function bestSummon(st, p, id) {
-    const card = byId[id], need = card.summon, m = need.length, dice = p.dice.slice().sort((a, b) => b.v - a.v);
-    const target = card.summonValue - (st.bonuses.some((b) => b.id === 'masonry') ? 1 : 0);
-    let best = null;
-    for (let extra = 0; extra <= card.summonPenalty.length; extra++) {
-      const seated = E.seat(dice, need);
-      if (!seated || dice.length < m + extra) break;
-      const set = [...seated.slice(0, m), ...seated.slice(m).sort((a, b) => b.v - a.v).slice(0, extra)];
-      if (sum(set.map((d) => d.v)) < target) continue;
-      for (let i = 0; i < set.length; i++) { // trade down to smaller dice while the total still holds
-        const slack = sum(set.map((d) => d.v)) - Math.max(target, card.summonValue - 2);
-        const d = dice.filter((x) => !set.includes(x) && (i >= m || E.fits(need[i], x)) && x.v < set[i].v && set[i].v - x.v <= slack).sort((a, b) => a.v - b.v)[0];
-        if (d) set[i] = d;
-      }
-      const action = { type: 'summon', id, dice: set.map((d) => d.id) }, c = E.check(st, action, true);
+  // every total a summon may have: exactly its number, or one less under the Edict of Masonry
+  const aims = (st, card) => [card.summonValue, ...(st.bonuses.some((b) => b.id === 'masonry') ? [card.summonValue - 1] : [])];
+  const seats = (need, set) => !!E.seat(set, need);
+
+  function bestSummon(st, p, id, k = 1) {
+    const card = byId[id], m = card.summon.length, list = [];
+    for (let extra = 0; extra <= card.summonPenalty.length && m + extra <= p.dice.length; extra++) {
+      const ok = E.sets(p.dice, m + extra, aims(st, card), (out) => out.length > 400).filter((s) => seats(card.summon, s));
+      if (!ok.length) continue;
+      const c = E.check(st, { type: 'summon', id, dice: ok[0].map((d) => d.id) }, true);
       if (!c.ok) continue;
-      const value = unitValue(st, p, card, set.length + 1) + fxTotal(st, p, c.plan.bonus) - pay(st, p, -c.plan.strength);
-      const net = value - sum(set.map((d, i) => (spend() ? dieWorth(st) + 0.05 * d.v : useCost(st, d, set.length - i))));
-      if (!best || net > best.net) best = { net, n: set.length, action };
+      const value = unitValue(st, p, card, m + extra + 1) + fxTotal(st, p, c.plan.bonus) - pay(st, p, -c.plan.strength);
+      ok.forEach((set) => {
+        const cost = sum(set.map((d, i) => (spend() ? dieWorth(st) + 0.05 * d.v : useCost(st, d, set.length - i)) + 0.04 * wantOf(p, d.c)));
+        list.push({ net: value - cost, n: set.length, action: { type: 'summon', id, dice: set.map((d) => d.id) } });
+      });
     }
-    return best;
+    return top(st, list, k);
   }
 
-  function bestRecruit(st, p, id, greedy) {
-    const card = byId[id], need = card.recruit, dice = p.dice.slice().sort((a, b) => a.v - b.v);
-    const seated = E.seat(dice, need);
-    if (!seated || dice.length < need.length) return null;
-    const base = seated.slice(0, need.length), rest = seated.slice(need.length).sort((a, b) => a.v - b.v);
-    const left = roundsLeft(st), all = E.COLORS.map((c) => E.owned(p, c));
-    const ownNow = sum(all), fit = sum(E.COLORS.filter((c) => E.fits(card.summon[0], { c })).map((c) => E.owned(p, c))) - need.length;
-    const now = canSummonAfter(p, card, rest);
-    const odds = now ? 1 : !left ? 0 : fit < card.summon.length ? 0.05 : Math.min(0.75, Math.max(0, (Math.min(fit, 6) * 3.5 + 2) / card.summonValue - 0.4));
-    const hold = p.hand.length >= 3 ? 0.2 : p.hand.length === 2 ? 0.6 : 1;
-    const value = odds * hold * (unitValue(st, p, card, card.summon.length + 1) + fxTotal(st, p, E.bonusFx(p, card)) - (spend() ? card.summon.length * dieWorth(st) : 1));
-    const scarce = ownNow <= 5 && !spend() ? 1.6 : 1; // a small pool is dangerous
-    let best = null;
-    for (let x = 0; x <= Math.min(card.recruitGlory.length, rest.length); x++) {
-      if (x && !greedy) break;
-      const set = [...base, ...rest.slice(0, x)], g = E.price(card.recruitGlory, 0, x);
-      const net = value + g - set.length * dieWorth(st) * scarce - 0.02 * set.length;
-      if (!best || net > best.net) best = { net, n: set.length, action: { type: 'recruit', id, dice: set.map((d) => d.id) } };
+  // chance that a fresh roll of `fit` dice of the right colour and `more` others can make the exact number with at most two extra dice
+  const luck = {};
+  function chance(m, spare, fit, more, want) {
+    if (fit < m) return 0;
+    const key = [m, spare, fit, more, want].join();
+    if (luck[key] !== undefined) return luck[key];
+    let seed = 7, hits = 0; const N = 60, die = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return 1 + Math.floor(seed / 2147483648 * 6); };
+    for (let t = 0; t < N; t++) {
+      const a = Array(m + spare + 1).fill(0), c = Array(spare + 1).fill(0); a[0] = c[0] = 1; // bit s of a[k]: k fitting dice can total s
+      for (let i = 0; i < fit; i++) { const v = die(); for (let k = a.length - 1; k; k--) a[k] |= a[k - 1] << v; }
+      for (let i = 0; i < more; i++) { const v = die(); for (let k = c.length - 1; k; k--) c[k] |= c[k - 1] << v; }
+      let ok = false;
+      for (let k = m; k <= m + spare && !ok; k++) for (let j = 0; j + k <= m + spare && !ok; j++) for (let s = 0; s <= Math.min(want, 30); s++) if (c[j] >> s & 1 && want - s <= 30 && a[k] >> (want - s) & 1) { ok = true; break; }
+      if (ok) hits++;
     }
-    return best;
+    return (luck[key] = hits / N);
   }
-  function canSummonAfter(p, card, rest) {
-    const s = E.seat(rest.slice().sort((a, b) => b.v - a.v), card.summon);
-    if (!s || rest.length < card.summon.length) return false;
-    const m = card.summon.length, more = s.slice(m).slice(0, Math.min(2, card.summonPenalty.length));
-    return E.pips([...s.slice(0, m), ...more]) >= card.summonValue;
+
+  function bestRecruit(st, p, id, greedy, k = 1) {
+    const card = byId[id], need = card.recruit, m = card.summon.length, spare = Math.min(2, card.summonPenalty.length);
+    if (p.dice.length < need.length) return [];
+    const bases = E.sets(p.dice, need.length, null, (out) => out.length >= 60).filter((s) => seats(need, s));
+    if (!bases.length) return [];
+    const left = roundsLeft(st), all = E.COLORS.map((c) => E.owned(p, c)), ownNow = sum(all);
+    const fit = sum(E.COLORS.filter((c) => E.fits(card.summon[0], { c })).map((c) => E.owned(p, c))) - need.length;
+    const odds = !left ? 0 : 0.85 * chance(m, spare, Math.min(9, Math.max(0, fit)), Math.min(9, ownNow - need.length - Math.max(0, fit)), card.summonValue);
+    const hold = p.hand.length >= 3 ? 0.2 : p.hand.length === 2 ? 0.6 : 1;
+    const worth = hold * (unitValue(st, p, card, m + 1) + fxTotal(st, p, E.bonusFx(p, card)) - (spend() ? m * dieWorth(st) : 1));
+    const scarce = ownNow <= 5 && !spend() ? 1.6 : 1; // a small pool is dangerous
+    const list = [];
+    bases.forEach((base) => {
+      const rest = p.dice.filter((d) => !base.includes(d)), value = worth * (canSummon(st, card, rest, spare) ? 1 : odds);
+      for (let x = 0; x <= (greedy ? Math.min(card.recruitGlory.length, rest.length) : 0); x++) {
+        const set = [...base, ...rest.slice().sort((a, b) => a.v - b.v).slice(0, x)], g = E.price(card.recruitGlory, 0, x);
+        list.push({ net: value + g - set.length * dieWorth(st) * scarce - 0.02 * set.length - 0.01 * E.pips(set), n: set.length, action: { type: 'recruit', id, dice: set.map((d) => d.id) } });
+      }
+    });
+    return top(st, list, k);
+  }
+  // reserving: the printed benefit now, and a card that waits for the player alone
+  function bestReserve(st, p, id, k = 1) {
+    const card = byId[id], c = card.reserve, n = p.hand.length + p.reserved.length;
+    if (!c || p.dice.length < c.dice || !E.affords(p, 0, c.glory)) return [];
+    const m = card.summon.length, own = sum(E.COLORS.map((x) => E.owned(p, x))) - c.dice - card.recruit.length, fit = sum(E.COLORS.filter((x) => E.fits(card.summon[0], { c: x })).map((x) => E.owned(p, x))) - card.recruit.length;
+    const odds = roundsLeft(st) < 2 ? 0 : 0.85 * chance(m, Math.min(2, card.summonPenalty.length), Math.min(9, Math.max(0, fit)), Math.min(9, Math.max(0, own - fit)), card.summonValue);
+    const later = odds * (unitValue(st, p, card, m + 1) + fxTotal(st, p, E.bonusFx(p, card)) - 1) - card.recruit.length * dieWorth(st);
+    const value = fxTotal(st, p, card.reserveFx) + TUNE.keep * (n > 2 ? 0.2 : n === 2 ? 0.6 : 1) * Math.max(0, later) - c.glory - c.dice * dieWorth(st);
+    return top(st, E.sets(p.dice, c.dice, null, (out) => out.length >= 30).map((set) => ({ net: value - 0.04 * sum(set.map((d) => wantOf(p, d.c))), n: c.dice, action: { type: 'reserve', id, dice: set.map((d) => d.id) } })), k);
+  }
+  function canSummon(st, card, dice, spare) {
+    const m = card.summon.length;
+    for (let x = 0; x <= spare; x++) {
+      let found = false;
+      E.sets(dice, m + x, aims(st, card), (out) => (found = seats(card.summon, out.pop())));
+      if (found) return true;
+    }
+    return false;
   }
 
   function wantOf(p, c) { // how useful is one more die of this colour?
@@ -212,19 +248,22 @@
       if (c && dieWorth(st) - pay(st, p, CFG.trade.die) > TUNE.buy) { const a = can({ kind: 'die', color: c }); if (a) return a; }
     }
     if (st.phase && !roundsLeft(st) && p.free.length) return can({ kind: 'glory', color: p.free[0].c }); // no more use for them
-    if (st.phase === 2 && p.glory > 4) { // a low die keeps a card from being summoned
-      for (const id of p.hand) {
-        const need = byId[id].summon, ds = E.seat(p.dice.slice().sort((a, b) => b.v - a.v), need);
-        if (!ds || ds.length < need.length || bestSummon(st, p, id)) continue;
-        const low = ds.slice(0, need.length).sort((a, b) => a.v - b.v)[0];
-        if (low.v <= 2 && E.pips(ds.slice(0, need.length)) + 6 - low.v >= byId[id].summonValue) return can({ kind: 'reroll', die: low.id });
-      }
+    if (st.phase === 2 && p.glory > 4) { // is there a die whose reroll is likely to make a card's exact number?
+      let best = null; const seen = new Set();
+      p.hand.filter((id) => !bestSummon(st, p, id).length).forEach((id) => p.dice.forEach((d) => {
+        if (seen.has(id + d.c + d.v)) return; seen.add(id + d.c + d.v);
+        let hits = 0, net = 0;
+        for (let v = 1; v <= 6; v++) { const x = bestSummon(st, { ...p, dice: p.dice.map((y) => (y === d ? { ...d, v } : y)) }, id)[0]; if (x && x.net > 0) { hits++; net += x.net / 6; } }
+        if (hits > 1 && net > CFG.trade.glory + 0.5 && (!best || net > best.net)) best = { net, die: d.id };
+      }));
+      if (best) return can({ kind: 'reroll', die: best.die });
     }
     return null;
   }
 
   // ---------------------------------------------------------------- choices
   function choose(st) {
+    memo = new Map();
     const q = st.pending[0], p = st.players[q.p], o = st.players[1 - q.p], skip = { type: 'choose', skip: true };
     const want = (c) => wantOf(p, c);
     switch (q.t) {
@@ -255,11 +294,19 @@
         const u = us.find((x) => x.id === from) || us.sort((a, b) => E.lineDice(b, [q.c]).pop().v - E.lineDice(a, [q.c]).pop().v)[0];
         return { type: 'choose', id: u.id };
       }
-      case 'set': { const d = p.dice.filter((x) => E.fits(q.c, x)).sort((a, b) => a.v - b.v)[0]; return d.v < 6 ? { type: 'choose', die: d.id, value: 6 } : skip; }
-      case 'reroll': if (q.n > 18) { // a whole colour
-        const bad = E.COLORS.filter((c) => E.fits(q.c, { c })).map((c) => { const ds = p.dice.filter((d) => d.c === c); return { c, gain: 3.5 * ds.length - E.pips(ds) }; }).sort((a, b) => b.gain - a.gain)[0];
-        return bad.gain > 0.5 ? { type: 'choose', color: bad.c } : skip;
-      } else { const ds = p.dice.filter((x) => E.fits(q.c, x) && x.v <= 3).sort((a, b) => a.v - b.v).slice(0, q.n); return ds.length ? { type: 'choose', dice: ds.map((d) => d.id) } : skip; }
+      case 'set': {
+        let best = { v: outlook(st, p) + 0.05, a: skip }; const seen = new Set();
+        p.dice.filter((x) => E.fits(q.c, x) && !seen.has(x.c + x.v) && seen.add(x.c + x.v)).forEach((d) => [1, 2, 3, 4, 5, 6].forEach((v) => {
+          if (v === d.v) return;
+          const w = outlook(st, { ...p, dice: p.dice.map((x) => (x === d ? { ...d, v } : x)) });
+          if (w > best.v) best = { v: w, a: { type: 'choose', die: d.id, value: v } };
+        }));
+        return best.a;
+      }
+      case 'reroll': { const kept = used(st, p); if (q.n > 18) { // a whole colour
+        const bad = E.COLORS.filter((c) => E.fits(q.c, { c })).map((c) => { const ds = p.dice.filter((d) => d.c === c); return { c, gain: ds.filter((d) => !kept.has(d.id)).length - 3 * ds.filter((d) => kept.has(d.id)).length }; }).sort((a, b) => b.gain - a.gain)[0];
+        return bad.gain > 0 ? { type: 'choose', color: bad.c } : skip;
+      } else { const ds = p.dice.filter((x) => E.fits(q.c, x) && !kept.has(x.id)).slice(0, q.n); return ds.length ? { type: 'choose', dice: ds.map((d) => d.id) } : skip; } }
       case 'exchange': {
         const ds = p.dice.slice().sort((a, b) => want(a.c) - want(b.c) || a.v - b.v), s = E.seat(ds, [...q.give]).slice(0, q.give.length);
         const worth = (q.get.length * (q.times || 1) > q.give.length && space(p) > 0) || E.pips(s) < 3 * s.length;
@@ -269,6 +316,7 @@
     }
     return skip;
   }
+  const bolts = (p, r) => { const { from, to, sum: want } = r.t.thunder; return E.sets(p.dice.filter((d) => E.fits(byId[r.unit.id].abilityDice, d)), to - from + 1, want ? [want] : null); };
   function react(st, p, q) { // save a card, or use a quick action that is worth its Glory
     if (!q.battle) return quick(st, p);
     const b = q.battle, t = E.unitOf(p, b.target), a = E.unitOf(st.players[1 - p.index], b.from), spell = b.how === 'spell';
@@ -279,9 +327,8 @@
       const fx = r.t.slots.slice(r.t.thunder.from).flatMap((s) => s.fx);
       const helps = fx.some((f) => (f.t === 'add' && f.c === line && short <= 1 && E.addable(p, line).includes(t)) || (f.t === 'break' && f.c === 'attack' && !spell && short <= 1 && E.lineDice(a, ['attack']).length));
       if (!helps) continue;
-      const n = r.t.thunder.to - r.t.thunder.from + 1, ds = p.dice.filter((d) => E.fits(byId[r.unit.id].abilityDice, d)).sort((x, y) => x.v - y.v);
-      for (let i = 0; i + n <= ds.length; i++) {
-        const c = { type: 'choose', id: r.unit.id, dice: ds.slice(i, i + n).map((d) => d.id) };
+      for (const ds of bolts(p, r)) {
+        const c = { type: 'choose', id: r.unit.id, dice: ds.map((d) => d.id) };
         if (E.check(st, c).ok) return c;
       }
     }
@@ -290,41 +337,70 @@
 
   function quick(st, p) { // these dice come back before the next own turn
     for (const r of E.reactions(st, p)) {
-      const { from, to } = r.t.thunder, sl = r.t.slots.slice(from, to + 1), n = to - from + 1;
+      const { from, to } = r.t.thunder, sl = r.t.slots.slice(from, to + 1);
       if (fxTotal(st, p, sl.flatMap((s) => s.fx)) - sum(sl.map((s) => s.g || 0)) < 0.5) continue;
-      const ds = p.dice.filter((d) => E.fits(byId[r.unit.id].abilityDice, d)).sort((x, y) => x.v - y.v);
-      for (let i = 0; i + n <= ds.length; i++) {
-        const c = { type: 'choose', id: r.unit.id, dice: ds.slice(i, i + n).map((d) => d.id) };
+      for (const ds of bolts(p, r)) {
+        const c = { type: 'choose', id: r.unit.id, dice: ds.map((d) => d.id) };
         if (E.check(st, c).ok) return c;
       }
     }
     return null;
   }
 
-  function next(st) {
+  // ---------------------------------------------------------------- the whole turn
+  // everything the player could still do this turn, best first; k = how many ways for each card
+  let memo = new Map(); // emptied for every new question
+  function gather(st, p, done, k) {
+    const out = [], add = (phase, key, f) => { if (phase >= st.phase && !done.has(key)) f().forEach((x) => { if (x.net > 0.05) out.push({ ...x, phase, key }); }); };
+    if (E.canRecruit(st)) st.market.forEach((id) => add(1, 'take', () => bestRecruit(st, p, id, roundsLeft(st) < 3, k)));
+    p.reserved.forEach((id) => add(1, 'take' + id, () => bestRecruit(st, p, id, false, k)));
+    if (E.canReserve(st)) st.market.forEach((id) => add(1, 'keep', () => bestReserve(st, p, id, k)));
+    p.hand.forEach((id) => add(2, id, () => bestSummon(st, p, id, k)));
+    p.units.forEach((u) => {
+      add(4, 'attack' + u.id, () => bestAttack(st, p, u, k));
+      byId[u.id].tracks.forEach((t, i) => add(3, u.id + i, () => { // the same dice give the same answer, whatever the others are used for
+        const key = [u.id, i, k, ...p.dice.filter((d) => E.fits(byId[u.id].abilityDice, d)).map((d) => d.id + '.' + d.v)].join();
+        if (!memo.has(key)) memo.set(key, bestActivate(st, p, u.id, i, k));
+        return memo.get(key);
+      }));
+    });
+    return out.sort((a, b) => rate(b) - rate(a));
+  }
+  const rate = (x) => x.net / Math.sqrt(x.n);
+  const without = (p, ids) => { const held = p.dice.filter((d) => (ids || []).includes(d.id)); return { ...p, dice: p.dice.filter((d) => !held.includes(d)), free: [...p.free, ...held] }; };
+  function pack(list) { // plans that do not need the same dice
+    const taken = new Set(), keys = new Set(), out = [];
+    list.forEach((x) => { const ds = x.action.dice || []; if (keys.has(x.key) || ds.some((d) => taken.has(d))) return; keys.add(x.key); ds.forEach((d) => taken.add(d)); out.push(x); });
+    return out;
+  }
+  const outlook = (st, p) => sum(pack(gather(st, p, new Set(), 2)).map((x) => x.net));
+  const used = (st, p) => new Set(pack(gather(st, p, new Set(), 2)).flatMap((x) => x.action.dice || []));
+
+  // the moves worth considering, each judged together with what the remaining dice can still do
+  function weigh(st, p, done, look) {
+    const list = gather(st, p, done, look ? 4 : 1);
+    if (!look || list.length < 2) return list.map((x) => ({ ...x, score: rate(x) }));
+    return list.slice(0, look).map((x) => {
+      const later = pack(gather(st, without(p, x.action.dice), new Set([...done, x.key]), 2));
+      return { ...x, score: rate(x) + sum(later.map(rate)) };
+    }).sort((a, b) => b.score - a.score);
+  }
+
+  // the best move now; `plan` collects what the dice are being kept for
+  function next(st, plan = []) {
+    memo = new Map();
     if (st.pending.length) return choose(st);
     const deal = trade(st, st.players[st.current]);
     if (deal) return deal;
     if (!st.phase) return { type: 'nextPhase' };
-    const real = st.players[st.current], done = new Set();
-    let p = real;
-    // take the best plan of the whole turn; if it belongs to a later phase, set its dice aside and look again
-    for (let i = 0; i < 8; i++) {
-      const opts = [], add = (phase, key, f) => { if (phase >= st.phase && !done.has(key)) { const x = f(); if (x && x.net > 0.05) opts.push({ ...x, phase, key }); } };
-      if (E.canTake(st)) [...st.market, ...p.reserved].forEach((id) => add(1, id, () => bestRecruit(st, p, id, roundsLeft(st) < 3)));
-      p.hand.forEach((id) => add(2, id, () => bestSummon(st, p, id)));
-      p.units.forEach((u) => {
-        add(4, 'attack' + u.id, () => bestAttack(st, p, u));
-        byId[u.id].tracks.forEach((t, k) => {
-          add(3, u.id + k, () => bestActivate(st, p, u.id, k));
-        });
-      });
-      const go = opts.sort((a, b) => b.net / Math.sqrt(b.n) - a.net / Math.sqrt(a.n))[0];
+    const done = new Set();
+    let p = st.players[st.current];
+    for (let i = 0; i < 8; i++) { // if the best plan belongs to a later step, set its dice aside and look again
+      const go = weigh(st, p, done, TUNE.look)[0];
       if (!go) break;
       if (go.phase === st.phase) { if (E.check(st, go.action).ok) return go.action; break; }
-      done.add(go.key);
-      const held = p.dice.filter((d) => (go.action.dice || []).includes(d.id));
-      p = { ...p, dice: p.dice.filter((d) => !held.includes(d)), free: [...p.free, ...held] };
+      done.add(go.key); plan.push(go);
+      p = without(p, go.action.dice);
     }
     return { type: E.nextPhase(st) === null ? 'endTurn' : 'nextPhase' };
   }
@@ -332,8 +408,9 @@
   // can this card do anything in the current phase? used to light cards up
   function ready(st, id) {
     const p = st.players[st.current], card = byId[id], u = E.unitOf(p, id);
-    if (st.phase === 1) return E.canTake(st) && p.dice.length >= card.recruit.length && !!E.seat(p.dice, card.recruit);
-    if (st.phase === 2) return p.hand.includes(id) && !!bestSummon(st, p, id);
+    if (st.phase === 1) return ((p.reserved.includes(id) || E.canRecruit(st)) && p.dice.length >= card.recruit.length && !!E.seat(p.dice, card.recruit))
+      || (st.market.includes(id) && E.canReserve(st) && !!card.reserve && p.dice.length >= card.reserve.dice && E.affords(p, 0, card.reserve.glory));
+    if (st.phase === 2) return p.hand.includes(id) && !!bestSummon(st, p, id).length;
     if (!u || st.phase < 3 || st.phase > 4) return false;
     if (st.phase === 4) return E.attackOf(u) > 0 && u.attacks < CFG.attacksPerUnit;
     const dice = p.dice.filter((d) => E.fits(card.abilityDice, d));
@@ -343,14 +420,24 @@
     }));
   }
 
-  // one specific action, used by the interface
+  // ---------------------------------------------------------------- the Suggest button
+  // up to four different ways to use one card: [{ action, net }]
   function suggest(st, type, id, track) {
-    const p = st.players[st.current], r = { summon: () => bestSummon(st, p, id), activate: () => bestActivate(st, p, id, track), recruit: () => bestRecruit(st, p, id, false),
-      attack: () => bestAttack(st, p, E.unitOf(p, id)),
-      reserve: () => { const c = byId[id].reserve, ds = p.dice.slice().sort((a, b) => a.v - b.v); return c && ds.length >= c.dice ? { action: { dice: ds.slice(0, c.dice).map((d) => d.id) } } : null; } }[type]();
-    return r && r.action;
+    memo = new Map();
+    const p = st.players[st.current];
+    const list = { summon: () => bestSummon(st, p, id, 8), activate: () => bestActivate(st, p, id, track, 8), recruit: () => bestRecruit(st, p, id, false, 8), reserve: () => bestReserve(st, p, id, 30), attack: () => bestAttack(st, p, E.unitOf(p, id), 8) }[type]();
+    const rest = (x) => sum(pack(gather(st, without(p, x.action.dice), new Set([{ recruit: st.market.includes(id) ? 'take' : 'take' + id, reserve: 'keep', summon: id, activate: id + track, attack: 'attack' + id }[type]]), 2)).map((y) => y.net));
+    return list.map((x) => ({ ...x, score: x.net + rest(x) })).sort((a, b) => b.score - a.score).slice(0, 4);
+  }
+  // the whole turn: the best move first, then other good moves of this step; `plan` says what the dice are kept for
+  function ideas(st) {
+    const plan = [], first = next(st, plan), out = [{ action: first, plan }];
+    if (st.pending.length) return out;
+    const same = (a, b) => a.type === b.type && a.id === b.id && a.track === b.track, p = st.players[st.current];
+    if (st.phase) weigh(st, p, new Set(), 12).filter((x) => x.phase === st.phase).forEach((x) => { if (out.length < 4 && !out.some((y) => same(y.action, x.action))) out.push({ action: x.action, plan: [] }); });
+    return out;
   }
 
-  const api = { TUNE, next, suggest, choose, ready };
+  const api = { TUNE, next, suggest, ideas, choose, ready };
   if (node) module.exports = api; else root.Bot = api;
 })(typeof window !== 'undefined' ? window : globalThis);

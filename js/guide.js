@@ -60,7 +60,7 @@
   function fill(id, t, n) { // n dice that follow the signs and sums of an action
     const tr = byId[id].tracks[t], c = byId[id].abilityDice[0], out = [];
     const go = (i) => {
-      if (i === n) return tr.groups.every((g) => g.to >= n || out.slice(g.from, g.to + 1).reduce((a, b) => a + b, 0) >= g.min);
+      if (i === n) return tr.groups.every((g) => g.to >= n || out.slice(g.from, g.to + 1).reduce((a, b) => a + b, 0) === g.sum);
       for (const v of [3, 2, 4, 1, 5, 6]) {
         if (i && tr.slots[i].rel && !REL[tr.slots[i].rel](out[i - 1], v)) continue;
         out[i] = v; if (go(i + 1)) return true;
@@ -76,9 +76,9 @@
   const fac = (f) => `<span class="fac" style="--f:${FACTIONS[f].color}">${ic(f)}</span>`;
   const GO = named('Sir Godfrey'), AL = named('Sir Aldric'), MG = named('Aldwin');
 
-  function fight(a, d, result, text) { // numbers of Attack and Defense dice
-    const x = unit(GO, a, 0), y = unit(AL, 0, d);
-    return `<div class="fight"><div class="side3">${V.strip(GO, { unit: x })}</div><div class="vs"><span>${ic('attack')}<b>${E.valueOf(x, 'attack')}</b></span><i>against</i><span>${ic('defense')}<b>${E.valueOf(y, 'defense')}</b></span></div><div class="side3">${V.strip(AL, { unit: y })}</div><p><b>${result}</b> ${text}</p></div>`;
+  function fight([a, b], [c, d], result, text) { // two cards, each as Attack/Defense
+    const x = unit(GO, a - 1, b - 1), y = unit(AL, c - 1, d - 1), n = (u, k) => `<span>${ic(k)}<b>${E.valueOf(u, k)}</b></span>`;
+    return `<div class="fight"><div class="side3"><h4>Attacker ${a}/${b}</h4>${V.strip(GO, { unit: x })}</div><div class="vs two"><p>${n(x, 'attack')}<i>→</i>${n(y, 'defense')}</p><p>${n(x, 'defense')}<i>←</i>${n(y, 'attack')}</p></div><div class="side3"><h4>Defender ${c}/${d}</h4>${V.strip(AL, { unit: y })}</div><p><b>${result}</b> ${text}</p></div>`;
   }
   const first = (f, n) => CARDS.filter((c) => c.faction === f).slice(0, n).map((c) => c.id);
   const sumLine = (parts, total) => `<div class="sumline">${parts}<b class="eq">= ${total} Glory</b></div>`;
@@ -89,14 +89,14 @@
       <h3>Two ways to win</h3><div class="tiles two">${tile(ic('laurel'), 'Most Glory', 'Have the most Glory after Age III.')}${tile(ic('fist'), 'Defeat your rival', 'Bring your rival to 0 Strength. They lose at once, whatever the Glory.')}</div>
       <h3>You start with</h3><div class="tiles three">${tile(ic('laurel'), `${CFG.startGlory} Glory`, 'It wins the game, and pays for some spaces.')}${tile(ic('fist'), `${CFG.startStrength} Strength`, 'Your life. It also pays for some spaces.')}${tile(`<span class="dice3">${die('R', 5)}${die('B', 3)}${die('Y', 4)}</span>`, 'Nine dice', 'Three red, three blue and three yellow.')}</div>
       <h3>One game</h3><div class="ages3">${[1, 2, 3].map((a) => `<div><b>Age ${I(a)}</b><span>${[1, 2, 3, 4, 5, 6, 7, 8].map((r) => `<i class="${CFG.ageCardRounds.includes(r) ? 'deal' : ''}">${r}</i>`).join('')}</span><small>Then score the Age</small></div>`).join('')}</div>
-      <p>In each round ${CFG.marketSize} cards are dealt to the market. The first player takes a full turn, one more card is dealt, and the second player takes a full turn. Cards left over are discarded, and the other player goes first in the next round. An Age Bonus card is dealt in the golden rounds.</p>`],
+      <p>In each round ${CFG.marketSize} cards are dealt to the market. The first player takes a full turn, one more card is dealt, and the second player takes a full turn. Cards left over are discarded, and the player with the most Glory goes first in the next round (if you are equal, the order swaps). An Age Bonus card is dealt in the golden rounds.</p>`],
 
     ['Your turn', () => {
       const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
-        ['Recruit', 'Pay dice to take a card from the market into your hand. Or reserve it, and recruit it later.', `${CFG.recruitsPerTurn === 1 ? 'Only one card each turn. ' : ''}The dice you pay go to the common pool.`],
+        ['Recruit', 'Recruit one card: pay dice to take it from the market into your hand. You may also reserve one card: pay dice and Glory, and get the benefit printed under the lock at once.', 'You may also recruit any of your reserved cards, on this turn or later. The dice you pay go to the common pool.'],
         ['Summon', 'Place dice on a card in your hand to bring it into play. You get its bonus for each matching card you have in play, the new one included.', 'Extra dice cost Strength, but the card stays in play longer.'],
         ['Actions', 'Place dice on the actions of your cards in play.', 'Dice on a Spell give their benefits and also attack at once.'],
-        ['Attack', 'Each of your warriors may attack once, one after another.', 'They can attack even without dice, with their printed 1.'],
+        ['Attack', 'Each of your warriors may attack once, one after another.', 'They can attack even without dice, with their printed 1. The defender strikes back.'],
         ['End Turn', 'Dice on white spaces return to your free pool. Then each of your cards gives one time die back.', 'A card with no time die left retires. It scores at the end of the Age.']];
       return `<p class="lead">Every turn follows the same six steps. The coloured path on the right of the screen shows where you are and what to click.</p>
       <ol class="turn6">${S.map(([a, b, c], i) => `<li class="st${i}"><b>${i}</b><div><h3>${a}</h3><p>${b}</p><small>${c}</small></div></li>`).join('')}</ol>
@@ -104,8 +104,8 @@
     }],
 
     ['Read a card', () => {
-      const P = [['.recruit', 'l', 'Recruit price', 'Dice to pay, any values. Each extra die earns the Glory printed on its space.'], ['.reserve', 'l', 'Reserve', 'Pay these dice and this Glory to keep the card for later.'],
-        ['.summon .sv', 'r', 'Summoning number', 'The dice you place must reach this total.'], ['.summon .slot:nth-of-type(4)', 'r', 'Summoning dice', 'Colours first, then extra dice that cost Strength. They become the card’s time dice.'],
+      const P = [['.recruit', 'l', 'Recruit price', 'Dice to pay, any values. Each extra die earns the Glory printed on its space.'], ['.reserve', 'l', 'Reserve', 'Pay these dice and this Glory to keep the card for later. You get the benefit below at once.'],
+        ['.summon .sv', 'r', 'Summoning number', 'The dice you place must make exactly this total.'], ['.summon .slot:nth-of-type(4)', 'r', 'Summoning dice', 'Colours first, then extra dice that cost Strength. They become the card’s time dice.'],
         ['.bonus', 'l', 'Bonus', 'You get it once, when you summon the card, for each matching card in play.'], ['.track:nth-child(1)', 'l', 'First action', 'Place dice here in the Actions step.'],
         ['.track:nth-child(2)', 'l', 'Second action', 'A black box with a 1 is printed value: the card has it even without dice.'], ['.foot', 'r', 'Age, type and Glory', 'The Glory counts when the card retires, or for your rival if they defeat it.']];
       return `<div class="anatomy"><figure class="pins" data-pins='${JSON.stringify(P.map((x) => [x[0], x[1]]))}'>${V.card(GO)}</figure><ol class="pinlist">${P.map((x, i) => `<li><b>${i + 1}</b><div><strong>${x[2]}</strong><p>${x[3]}</p></div></li>`).join('')}</ol></div>
@@ -121,17 +121,18 @@
       ${tile(box('k', 'R', 5), 'Black', 'Spent. It stays on the card, and is lost when the card leaves play. Place all the dice you want there in one turn: you cannot add more later.')}
       ${tile(box('g', 'Y', 5), 'Grey', `Construction. It stays, and you can add more on later turns. When you refresh the row, its dice go to ${CFG.constructRefresh === 'pool' ? 'your free pool' : 'the common pool'} and you can build it again.`)}
       ${tile(box('t', 'R', 2), 'Black and white', 'Shared by both actions of a hybrid. Spent, like black.')}</div>
-      <h3>Signs and sums</h3><div class="eg"><div class="side3">${V.strip(GO, { unit: unit(GO, 3, 2) })}</div><p>A sign compares each die with the one before it. On this Attack every die must be <b>higher</b> than the last. On this Defense every die must be <b>lower</b>. On other cards, a number between spaces is the least those dice must total. Spaces with a dotted border are optional.</p></div>
+      <h3>Signs and sums</h3><div class="eg"><div class="side3">${V.strip(GO, { unit: unit(GO, 3, 2) })}</div><p>A sign compares each die with the one before it. On this Attack every die must be <b>higher</b> than the last. On this Defense every die must be <b>lower</b>. On other cards, a number between spaces is the <b>exact</b> total those dice must make: not less, and not more. Spaces with a dotted border are optional.</p></div>
       <h3>Time</h3><p>The dice you summon a card with are its time dice. The card gives one back at the end of each of your turns, and retires when none are left. Gain Time ${ic('hourglass')} adds one more.</p>
       ${tip('If you cannot pay the Glory or Strength printed on a space, you cannot place a die there. You can never pay your last Strength.')}`;
     }],
 
-    ['Battle', () => `<p class="lead">Compare the attacker’s Attack with the defender’s Defense. Each is the 1 printed on the card, plus 1 for each die on that line. The numbers on the dice do not matter. Knights, Machines, Beasts and Warlords are warriors.</p>
-      ${fight(2, 1, 'Attack is higher.', 'The defender is defeated and becomes your trophy.')}
-      ${fight(1, 1, 'They are equal.', 'Both cards are defeated, and each player takes the other’s card as a trophy.')}
-      ${fight(1, 2, 'Attack is lower.', 'The defender holds, but each point of attack destroys one of its Defense dice. The printed 1 is never lost.')}
+    ['Battle', () => `<p class="lead">Both cards strike at once: the attacker’s Attack against the defender’s Defense, and the defender’s Attack against the attacker’s Defense. Each value is the 1 printed on the card, plus 1 for each die on that line. The numbers on the dice do not matter.</p>
+      <p>Each point destroys one Defense die. A card with 0 or less Defense left is defeated and becomes the other player’s trophy. Attack dice stay.</p>
+      ${fight([3, 2], [2, 1], 'Both are defeated.', 'The defender: 1 − 3 = −2. The attacker: 2 − 2 = 0.')}
+      ${fight([2, 1], [1, 3], 'Only the attacker is defeated.', 'The attacker: 1 − 1 = 0. The defender: 3 − 2 = 1, so it loses two dice and survives as 1/1.')}
+      ${fight([3, 3], [2, 1], 'Only the defender is defeated.', 'The defender: 1 − 3 = −2. The attacker: 3 − 2 = 1, so it loses two dice and survives as 3/1.')}
       <h3>Nobody to defend?</h3><p>If your rival has no warriors, they lose 1 Strength for each point of attack.</p>
-      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Dice on a <b>Spell</b> give their benefits, then attack at once with 1 point for each die you place. A spell attacks a card with <b>Ward</b>: a Mage, Beast or Alchemist. If your rival has none, it takes their Strength.</p></div>
+      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Dice on a <b>Spell</b> give their benefits, then attack at once with 1 point for each die you place. A spell attacks a card with <b>Ward</b>: a Mage, Beast or Alchemist. That card strikes back with ${CFG.spellStrikeBack} against your card’s Ward. If your rival has none, the spell takes their Strength.</p></div>
       <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. On your rival’s turn it gives only its benefits.</p>
       ${tip('Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength.')}`],
 

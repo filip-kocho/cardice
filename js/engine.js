@@ -78,7 +78,13 @@
   }
 
   function startRound(st) {
-    st.round++; st.turnOfRound = 0; st.current = st.first;
+    st.round++; st.turnOfRound = 0;
+    if (st.round > 1 || st.age > 1) { // the first round of the game is drawn by lot
+      const [a, b] = st.players.map((p) => p.glory), lead = CFG.firstPlayer === 'glory' && a !== b;
+      st.first = lead ? (a > b ? 0 : 1) : 1 - st.first;
+      log(st, st.players[st.first], lead ? 'has the most Glory and goes first.' : 'goes first this round.');
+    }
+    st.current = st.first;
     st.market = st.deck.splice(0, CFG.marketSize);
     if (CFG.ageCardRounds.includes(st.round)) dealAgeCard(st);
     startTurn(st);
@@ -94,7 +100,7 @@
 
   function startTurn(st) {
     const p = st.players[st.current];
-    st.phase = 0; st.taken = 0; st.quick = false; st.traded = {};
+    st.phase = 0; st.taken = 0; st.kept = 0; st.quick = false; st.traded = {};
     if (st.turnOfRound === 1) {
       const extra = st.deck.splice(0, CFG.secondPlayerExtraCard);
       st.market.push(...extra);
@@ -184,6 +190,8 @@
   const valueOf = (u, kind) => (hasLine(u.id, [kind]) ? CFG.printedValue + lineDice(u, [kind]).length : 0); // printed value + number of dice
   const attackOf = (u) => valueOf(u, 'attack');
   const guardOf = (u, how) => valueOf(u, GUARD[how]);
+  const backOf = (u, how) => (how === 'attack' ? attackOf(u) : hasLine(u.id, ['spell']) ? CFG.spellStrikeBack : 0); // what a defending card strikes back with
+  const clash = (u, t, how) => (t ? { guard: guardOf(t, how), back: backOf(t, how), own: guardOf(u, how) } : { guard: 0, back: 0, own: 0 });
   // warriors fight warriors, Mages fight Mages; nobody there: the blow lands on the rival's Strength
   const targets = (st, p, how) => rival(st, p).units.filter((u) => hasLine(u.id, [GUARD[how]]));
   function aimError(st, p, how, target) {
@@ -220,13 +228,14 @@
     return Object.entries(n).map(([k, v]) => `${v} ${colorText(k)}`).join(', ') + (needs.length === 1 ? ' die' : ' dice');
   };
 
-  // may the current player still take a card this turn? recruiting and reserving both count
-  const canTake = (st) => !CFG.recruitsPerTurn || (st.taken || 0) < CFG.recruitsPerTurn;
-  const takenError = () => no(`You may take only ${CFG.recruitsPerTurn === 1 ? 'one card' : `${CFG.recruitsPerTurn} cards`} each turn.`);
+  // one market card may be recruited and one more reserved each turn; the player's own reserved cards are free to recruit at any time in this step
+  const canRecruit = (st) => !CFG.recruitsPerTurn || (st.taken || 0) < CFG.recruitsPerTurn;
+  const canReserve = (st) => !CFG.reservesPerTurn || (st.kept || 0) < CFG.reservesPerTurn;
+  const takenError = (what, n) => no(`You may ${what} only ${n === 1 ? 'one market card' : `${n} market cards`} each turn.`);
 
   // is there anything left to do in this phase? (a rough test: cards and enough dice)
   function work(st, p, phase) {
-    if (phase === 1) return canTake(st) && st.market.length + p.reserved.length > 0;
+    if (phase === 1) return p.reserved.length > 0 || st.market.some((id) => canRecruit(st) || (canReserve(st) && byId[id].reserve));
     if (phase === 2) return p.hand.length > 0;
     if (phase === 5) return p.units.length > 0;
     return p.units.some((u) => {
@@ -285,7 +294,7 @@
   function checkRecruit(st, p, card, dice) {
     const held = p.reserved.includes(card.id);
     if (!st.market.includes(card.id) && !held) return no('This card is not available to recruit.');
-    if (!canTake(st)) return takenError();
+    if (!held && !canRecruit(st)) return takenError('recruit', CFG.recruitsPerTurn);
     const need = card.recruit, max = need.length + card.recruitGlory.length;
     if (dice.length < need.length) return no(`Needs ${needText(need)}.`);
     if (dice.length > max) return no(`Takes at most ${max} dice.`);
@@ -293,16 +302,16 @@
     if (!order) return no(`Needs ${needText(need)}.`);
     const extra = dice.length - need.length;
     const g = price(card.recruitGlory, 0, extra) + (extra && edict(st, 'plenty') ? 1 : 0);
-    return { ok: true, plan: { order, glory: g, fx: held ? card.reserveFx : [] } };
+    return { ok: true, plan: { order, glory: g, fx: [] } };
   }
 
   function checkReserve(st, p, card, dice) {
     if (!st.market.includes(card.id)) return no('Only a market card can be reserved.');
-    if (!canTake(st)) return takenError();
+    if (!canReserve(st)) return takenError('reserve', CFG.reservesPerTurn);
     if (!card.reserve) return no('This card cannot be reserved.');
     if (!affords(p, 0, card.reserve.glory)) return no(unpaid(p, 0, card.reserve.glory));
     if (dice.length !== card.reserve.dice) return no(`Needs ${needText(Array(card.reserve.dice).fill('*'))}.`);
-    return { ok: true, plan: { order: dice, glory: -card.reserve.glory } };
+    return { ok: true, plan: { order: dice, glory: -card.reserve.glory, fx: card.reserveFx } };
   }
 
   function checkSummon(st, p, card, dice) {
@@ -313,8 +322,8 @@
     if (dice.length > max) return no(`Takes at most ${max} dice.`);
     const order = seat(dice, need);
     if (!order) return no(needs);
-    const total = pips(dice) + (edict(st, 'masonry') ? 1 : 0);
-    if (total < card.summonValue) return no(`Total ${total} of ${card.summonValue}. Add dice.`);
+    const sum = pips(dice), total = sum + (edict(st, 'masonry') && sum === card.summonValue - 1 ? 1 : 0); // the Edict may add 1
+    if (total !== card.summonValue) return no(`Total ${total} of ${card.summonValue}. The total must be exact${total > card.summonValue ? '' : ': add or change dice'}.`);
     const n = dice.length - need.length, covered = card.summonPenalty.slice(0, n);
     const s = Math.max(0, price(card.summonPenalty.map((x) => x.s), 0, n) - (n && edict(st, 'mercy') ? 1 : 0));
     if (!affords(p, s, 0)) return no(unpaid(p, s, 0));
@@ -336,7 +345,7 @@
     const v = spaces.map((d) => d && d.v);
     vals.forEach((x, i) => { v[start + i] = x; });
     for (let i = start; i < start + vals.length; i++) { const r = track.slots[i].rel; if (r && i && v[i - 1] && !REL[r](v[i - 1], v[i])) return false; }
-    return track.groups.every((g) => !completes(g, start, vals.length) || sum(v.slice(g.from, g.to + 1)) >= g.min);
+    return track.groups.every((g) => !completes(g, start, vals.length) || sum(v.slice(g.from, g.to + 1)) === g.sum);
   }
   const completes = (g, start, n) => start <= g.to && start + n > g.to;
   const firstFree = (spaces) => { const i = spaces.indexOf(null); return i < 0 ? 6 : i; };
@@ -410,14 +419,14 @@
     if (!order) {
       const rels = [...new Set(track.slots.slice(start, start + dice.length).map((s, i) => (start + i ? s.rel : null)).filter(Boolean))];
       const g = track.groups.filter((x) => completes(x, start, dice.length));
-      return no('Needs ' + [rels.map((r) => REL_TEXT[r]).join(', then '), g.length ? `linked spaces totalling at least ${g.map((x) => x.min).join(' / ')}` : ''].filter(Boolean).join('; ') + '.');
+      return no('Needs ' + [rels.map((r) => REL_TEXT[r]).join(', then '), g.length ? `linked spaces totalling exactly ${g.map((x) => x.sum).join(' / ')}` : ''].filter(Boolean).join('; ') + '.');
     }
     const plan = trackPlan(track, spaces, start, order);
     if (!affords(p, -plan.strength, -plan.glory)) return no(unpaid(p, -plan.strength, -plan.glory));
     if (track.kind.includes('spell') && plan.power) { // dice on a spell give their benefits and attack: a rival with Ward, or else the rival's Strength
       const ts = targets(st, p, 'spell'), strike = a.strike || (ts.length > 1 ? null : ts.length ? ts[0].id : 'player'), e = aimError(st, p, 'spell', strike);
       if (e) return no(e);
-      plan.strike = strike; plan.guard = strike === 'player' ? 0 : guardOf(unitOf(rival(st, p), strike), 'spell');
+      plan.strike = strike; Object.assign(plan, clash(unit, strike === 'player' ? null : unitOf(rival(st, p), strike), 'spell'));
     } else if (a.strike && !track.kind.includes('spell')) return no('Only a Spell can attack a Mage.');
     return { ok: true, plan };
   }
@@ -430,7 +439,7 @@
     if (!base) return no('Place dice on its Attack first.');
     const e = aimError(st, p, 'attack', a.target);
     if (e) return no(e);
-    return { ok: true, plan: { power: base, guard: a.target === 'player' ? 0 : guardOf(unitOf(rival(st, p), a.target), 'attack') } };
+    return { ok: true, plan: { power: base, ...clash(unit, a.target === 'player' ? null : unitOf(rival(st, p), a.target), 'attack') } };
   }
 
   // ---------------------------------------------------------------- effects
@@ -471,10 +480,15 @@
     if (i < 0) return null;
     const t = card.tracks[i], spaces = u.tracks[i], k = firstFree(spaces), sl = t.slots[k];
     if (!sl || !stopsFrom(t, spaces).includes(1) || (kind !== 'construct' && sl.b !== 'k' && sl.b !== 't')) return null;
-    const vals = [1, 2, 3, 4, 5, 6].filter((v) => !sl.rel || !k || !spaces[k - 1] || REL[sl.rel](spaces[k - 1].v, v));
+    let vals = [1, 2, 3, 4, 5, 6].filter((v) => !sl.rel || !k || !spaces[k - 1] || REL[sl.rel](spaces[k - 1].v, v));
+    const g = t.groups.find((x) => k >= x.from && k <= x.to), ends = (i, last, left) => (i > g.to ? left === 0 : left > 0 && [1, 2, 3, 4, 5, 6].some((v) => (!t.slots[i].rel || REL[t.slots[i].rel](last, v)) && ends(i + 1, v, left - v)));
+    if (g) { // the linked spaces must still be able to reach their exact total
+      const left = g.sum - sum(spaces.slice(g.from, k).map((d) => (d ? d.v : 0))), good = vals.filter((v) => ends(k + 1, v, left - v));
+      if (good.length || k === g.to) vals = good;
+    }
     if (!vals.length) return null;
     const next = t.slots[k + 1] && t.slots[k + 1].rel;
-    const ask = vals.length > 1 && (next === '=' || t.groups.some((g) => k >= g.from && k <= g.to)); // the value matters later: the player decides
+    const ask = vals.length > 1 && (next === '=' || !!g); // the value matters later: the player decides
     return { track: i, k, vals, ask, s: sl.s || 0, g: sl.g || 0, best: next === '<' || next === '<=' ? vals[0] : vals[vals.length - 1] }; // otherwise leave the most room for the next die
   }
   const addable = (p, kind) => p.units.filter((u) => { const x = spot(u, kind); return x && affords(p, x.s, x.g); });
@@ -496,9 +510,25 @@
   const reactions = (st, p) => p.units.flatMap((u) => byId[u.id].tracks.map((t, i) => ({ unit: u, i, t })))
     .filter(({ unit, i, t }) => t.thunder && unit.quick !== roundNo(st) && unit.tracks[i].slice(t.thunder.from).every((d) => d === null) && affords(p, 0, boltCost(t)))
     .filter(({ unit, t }) => {
-      const n = t.thunder.to - t.thunder.from + 1, ds = p.dice.filter((d) => fits(byId[unit.id].abilityDice, d)).sort((a, b) => b.v - a.v).slice(0, n);
-      return ds.length === n && pips(ds) >= t.thunder.min;
+      return sets(p.dice.filter((d) => fits(byId[unit.id].abilityDice, d)), t.thunder.to - t.thunder.from + 1, t.thunder.sum ? [t.thunder.sum] : null, () => true).length > 0;
     });
+
+  // different sets of n dice with one of these exact totals (null = any); stops as soon as `enough` says so
+  function sets(dice, n, totals, enough) {
+    const ds = dice.slice().sort((a, b) => b.v - a.v || (a.c < b.c ? -1 : a.c > b.c ? 1 : 0)), out = [], cur = [];
+    const go = (i, left, sum) => {
+      if (!left) { if (totals && !totals.includes(sum)) return false; out.push(cur.slice()); return !!enough && enough(out); }
+      for (let k = i; k + left <= ds.length; k++) {
+        if (k > i && ds[k].v === ds[k - 1].v && ds[k].c === ds[k - 1].c) continue;
+        if (totals && !totals.some((t) => sum + ds[k].v + left - 1 <= t && sum + ds[k].v * left >= t)) continue;
+        cur.push(ds[k]); const stop = go(k + 1, left - 1, sum + ds[k].v); cur.pop();
+        if (stop) return true;
+      }
+      return false;
+    };
+    go(0, n, 0);
+    return out;
+  }
 
   // can the player do anything with this pending effect?
   function possible(st, q) {
@@ -564,10 +594,10 @@
       case 'react': {
         const r = reactions(st, p).find((x) => x.unit.id === a.id), ds = pick(p, a.dice || []);
         if (!r) return no('Choose a Mage that can react.');
-        const { from, to, min } = r.t.thunder;
+        const { from, to, sum: want } = r.t.thunder;
         if (!ds || ds.length !== to - from + 1) return no(`Place ${to - from + 1} blue ${to > from ? 'dice' : 'die'}.`);
         if (!ds.every((d) => fits(byId[a.id].abilityDice, d))) return no('Uses blue dice only.');
-        if (pips(ds) < min) return no(`Needs a total of ${min}.`);
+        if (want && pips(ds) !== want) return no(`Needs a total of exactly ${want}.`);
         const sl = r.t.slots.slice(from, to + 1);
         return { ok: true, plan: { order: ds, start: from, track: r.i, fx: sl.flatMap((s) => s.fx), glory: -price(r.t.slots.map((s) => s.g), from, to + 1), strength: 0 } };
       }
@@ -665,23 +695,19 @@
       if (!o.strength) fall(st, p, o);
       return;
     }
-    const c = GUARD[q.how], i = lineOf(byId[t.id], [c]), line = lineDice(t, [c]), guard = guardOf(t, q.how);
-    line.slice(Math.max(0, line.length - power)).forEach((d) => { t.tracks[i][t.tracks[i].indexOf(d)] = null; }); // one die each, from the end, to the supply
-    const dead = power >= guard, both = power === guard; // equal numbers: the two cards defeat each other
-    if (dead) {
-      o.units = o.units.filter((u) => u !== t);
-      emptyCard(o, t);
-      p.trophies.push(t.id);
-      spoils(st, p);
-    }
-    if (both) {
-      p.units = p.units.filter((u) => u !== a);
-      emptyCard(p, a);
-      o.trophies.push(a.id);
-      spoils(st, o);
-    }
-    log(st, p, `${verb} ${byId[t.id].name} with ${byId[a.id].name}, ${power} against ${guard}: ${both ? 'both are defeated' : dead ? 'defeated' : 'it holds'}.`);
-    st.reports.push({ ...rep, guard, line: c, dice: Math.min(power, line.length), dead, both });
+    // both cards strike at once: everything is read before anything is lost
+    const { guard, back, own } = clash(a, t, q.how), c = GUARD[q.how], dead = power >= guard, fell = back > 0 && back >= own;
+    const wear = (u, n) => { // one protecting die for each point, from the end of the line, to the supply
+      const i = lineOf(byId[u.id], [c]), hit = lineDice(u, [c]).slice(n ? -n : Infinity);
+      hit.forEach((d) => { u.tracks[i][u.tracks[i].indexOf(d)] = null; });
+      return hit.length;
+    };
+    const dice = wear(t, power), worn = back ? wear(a, back) : 0;
+    const beaten = (loser, u, winner) => { loser.units = loser.units.filter((x) => x !== u); emptyCard(loser, u); winner.trophies.push(u.id); spoils(st, winner); };
+    if (dead) beaten(o, t, p);
+    if (fell) beaten(p, a, o);
+    log(st, p, `${verb} ${byId[t.id].name} with ${byId[a.id].name}, ${power} against ${guard}${back ? `, struck back ${back} against ${own}` : ''}: ${dead && fell ? 'both are defeated' : dead ? 'the defender is defeated' : fell ? 'the attacker is defeated' : 'both hold'}.`);
+    st.reports.push({ ...rep, guard, back, own, line: c, dice, worn, dead, fell });
   }
 
   const spoils = (st, p) => glory(st, p, (edict(st, 'war') ? 2 : 0) + (edict(st, 'lastwar') ? 4 : 0), 'Age Bonuses');
@@ -706,7 +732,8 @@
     if (a.type === 'nextPhase') { if (st.phase) st.phase = nextPhase(st); else prepare(st); return r; }
     if (a.type === 'trade') { applyTrade(st, p, a); settle(st); return r; }
     if (plan.order) take(p, plan.order);
-    if (a.type === 'recruit' || a.type === 'reserve') st.taken = (st.taken || 0) + 1;
+    if (a.type === 'recruit' && st.market.includes(card.id)) st.taken = (st.taken || 0) + 1;
+    if (a.type === 'reserve') st.kept = (st.kept || 0) + 1;
 
     if (a.type === 'recruit') { // all recruiting dice go to the common reserve
       st.market = st.market.filter((x) => x !== card.id);
@@ -714,12 +741,12 @@
       p.hand.push(card.id);
       glory(st, p, plan.glory, 'Recruiting');
       log(st, p, `recruits ${card.name}${plan.glory ? ` (+${plan.glory} Glory)` : ''}.`);
-      st.pending.push(...run(st, p, plan.fx, card.id));
     } else if (a.type === 'reserve') {
       st.market = st.market.filter((x) => x !== card.id);
       p.reserved.push(card.id);
       glory(st, p, plan.glory, 'Penalties');
       log(st, p, `reserves ${card.name} (−${card.reserve.glory} Glory).`);
+      st.pending.push(...run(st, p, plan.fx, card.id)); // the benefit printed under the lock
     } else if (a.type === 'summon') {
       strength(p, plan.strength);
       const mixed = HYBRID[card.faction] || card.faction === 'warlord';
@@ -807,7 +834,6 @@
     p.units.map((u) => u.id).forEach((id) => exhaust(st, p, id));
     if (st.turnOfRound === 0) { st.turnOfRound = 1; st.current = 1 - st.current; startTurn(st); return; }
     st.market = [];
-    if (CFG.alternateFirstPlayer) st.first = 1 - st.first;
     if (st.round < CFG.roundsPerAge) { startRound(st); return; }
     endAge(st);
   }
@@ -844,7 +870,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { PHASES, nextPhase, canTake, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, firstFree, stopsFrom, closed, isBlack, bonusFx, seat, room, owned, kindName, price,
-    attackOf, guardOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
+  const api = { PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, bonusFx, seat, room, owned, kindName, price,
+    attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,328 @@
+Card pictures in Cardice
+
+All 144 pictures are free works by other artists. They are not covered by the
+copyright notice of the game itself. They come without any warranty.
+Changes: cropped, resized, put on a plain background where needed, and saved as JPG.
+You may reuse these pictures, changed or not, under the license given for each.
+
+
+1. GNU General Public License, version 2 or any later version
+   https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+   Portraits from Battle for Wesnoth (https://www.wesnoth.org/) and its add-ons
+   War of Legends and Bob's RPG Era. Copyright (C) the Battle for Wesnoth
+   contributors and the add-on artists (https://wiki.wesnoth.org/Credits).
+
+knight-01.jpg  Sir Aldric the Bold
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/swordsman.webp
+knight-02.jpg  Dame Evelyne of the Silver Crest
+    https://github.com/FallenPhoenix/wesnoth-Bobs_RPG_Era/blob/HEAD/images/portraits/dark-elves/transparent/astreya.png
+knight-03.jpg  Sir Baldwin the Steadfast
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/heavy-infantry.webp
+knight-04.jpg  Sir Cedric Dawnblade
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/aethyr-first.webp
+knight-05.jpg  Dame Rosalind the Just
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Heir_To_The_Throne/images/portraits/lisar.webp
+knight-06.jpg  Sir Godfrey the Lion’s Fang
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/grand-knight.webp
+knight-08.jpg  Dame Isolde the Resolute
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Heir_To_The_Throne/images/portraits/isolde-old.png
+knight-09.jpg  Sir Percival Strongarm
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/iron-mauler.webp
+knight-10.jpg  Sir Alistair Ironhelm
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/halberdier.webp
+knight-12.jpg  Sir Tiberius the Unshaken
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/royal-guard.webp
+knight-14.jpg  Dame Seraphina the Bloodied Oath
+    https://github.com/knyghtmare/War_of_Legends/blob/HEAD/images/portraits/vampire-duchess.webp
+knight-15.jpg  Sir Garren Duskbane
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_South_Guard/images/portraits/sir-gerrick.webp
+knight-16.jpg  Sir Kaelith the Forsaken Blade
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Eastern_Invasion/images/portraits/disguise.webp
+knight-19.jpg  Sir Zephar the Windborne Knight
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/cavalier.webp
+knight-20.jpg  Sir Orion Starforged
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Eastern_Invasion/images/portraits/terraent.webp
+knight-21.jpg  Lord Thalion Skybreaker
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/royal-warrior.webp
+knight-23.jpg  Sir Mortain the Black Blade
+    https://github.com/knyghtmare/War_of_Legends/blob/HEAD/images/portraits/human-warmaster.webp
+knight-25.jpg  Sir Veylan of the Hollow Order
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/undead/revenant.webp
+mage-01.jpg  Aldwin the Emberhand
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-red.webp
+mage-02.jpg  Selene of the Whispering Winds
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-white+female.webp
+mage-03.jpg  Thalos the Starborn
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Eastern_Invasion/images/portraits/dacyn.webp
+mage-04.jpg  Lyra Dawnweaver
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-light+female.webp
+mage-05.jpg  Eldric Runecaller
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage.webp
+mage-06.jpg  Vaelin the Frostbrand
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_South_Guard/images/portraits/hylas.webp
+mage-07.jpg  Isara Moonpetal
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Descent_Into_Darkness/images/portraits/karae.webp
+mage-08.jpg  Orwin the Sparkcaster
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Descent_Into_Darkness/images/portraits/malin_old.webp
+mage-09.jpg  Cyril the Arcane Novice
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/dark-adept.webp
+mage-10.jpg  Mira of the Shifting Veil
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/dark-adept+female.webp
+mage-11.jpg  Talon the Stormtouched
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/edmond.webp
+mage-12.jpg  Veyla the Mirage Weaver
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage+female.webp
+mage-13.jpg  Xandor the Mindshaper
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Descent_Into_Darkness/images/portraits/darken_volk.webp
+mage-14.jpg  Seraphis the Flamebinder
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Under_the_Burning_Suns/images/portraits/quenoth/sun_singer.webp
+mage-15.jpg  Eldora the Echoing Song
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Eryssa.webp
+mage-16.jpg  Kaedrin Voidtouched
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Arthian.webp
+mage-17.jpg  Nyssa the Spellforged
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-red+female.webp
+mage-18.jpg  Varian the Chronomancer
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-light.webp
+mage-19.jpg  Orris the Phantom Sage
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Dusk_of_Dawn/images/portraits/crelanu.webp
+mage-20.jpg  Zyrris Keeper of the Everspark
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-silver.webp
+mage-21.jpg  Malzareth the Eternal
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/necromancer.webp
+mage-22.jpg  Sylvaris the Starlit Ascendant
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/mage-silver+female.webp
+mage-23.jpg  Itharion Master of the Veil
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_South_Guard/images/portraits/mal-mbrin.webp
+mage-24.jpg  Velmora the Arcane Titan
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/necromancer+female.webp
+mage-25.jpg  Dravios the Planesbreaker
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Heir_To_The_Throne/images/portraits/delfador.webp
+mage-26.jpg  Zareth Herald of the Unseen
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Camerin.webp
+engineer-01.jpg  Garrik the Gearhand
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/scout.webp
+engineer-02.jpg  Elwin Sparksmith
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Hammer_of_Thursagan/images/portraits/grenadier.webp
+engineer-03.jpg  Tessa the Ironwright
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/footpad+female.webp
+engineer-04.jpg  Voren Cogwhistle
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/explorer.webp
+engineer-05.jpg  Rurik the Brass-Touched
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/fighter-2.webp
+engineer-06.jpg  Milo the Tinkerer
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/runemaster.webp
+engineer-07.jpg  Joren Boltgrip
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/dragonguard.webp
+engineer-08.jpg  Kara Steamfuse
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Heir_To_The_Throne/images/portraits/alchemist.webp
+engineer-09.jpg  Felix the Riveter
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/footpad.webp
+engineer-10.jpg  Dara the Copper-Eyed
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Sisal.webp
+engineer-11.jpg  Torren Sprocketweaver
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/burin.webp
+engineer-12.jpg  Nia the Mechanist
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/jessica.webp
+engineer-13.jpg  Cedric the Ironmind
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/thunderer.webp
+engineer-14.jpg  Brenna the Clockmaker
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Under_the_Burning_Suns/images/portraits/quenoth/mystic.webp
+engineer-15.jpg  Oswin the Arcane Mechanist
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Father_Morvin.webp
+engineer-16.jpg  Derrik the Siegewright
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Legend_of_Wesmere/images/portraits/olurf.webp
+engineer-17.jpg  Zara the Steel Architect
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Sister_Thera.webp
+engineer-18.jpg  Thalric the Automancer
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Heir_To_The_Throne/images/portraits/angarthing.webp
+engineer-19.jpg  Edris the Forgebinder
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Stalrag.webp
+engineer-20.jpg  Magnus the Steamforged
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Hammer_of_Thursagan/images/portraits/hamel.webp
+engineer-21.jpg  Halric the Titan-Crafter
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Northern_Rebirth/images/portraits/Hamel.webp
+engineer-22.jpg  Sylva the Ethermechanic
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Under_the_Burning_Suns/images/portraits/elyssa.webp
+engineer-23.jpg  Dorian Master of Constructs
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Hammer_of_Thursagan/images/portraits/aiglondur.webp
+engineer-24.jpg  Vexis the Gearborn
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Hammer_of_Thursagan/images/portraits/maskeddwarf.webp
+engineer-25.jpg  Orren the Worldshaper
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Hammer_of_Thursagan/images/portraits/karrag.webp
+engineer-26.jpg  Gideon the Artifice King
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dwarves/lord.webp
+worker-01.jpg  Borin the Stonemason
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/ruffian.webp
+worker-02.jpg  Jarek the Lumberjack
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/woodsman.webp
+worker-03.jpg  Tomas Ironarm
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Liberty/images/portraits/harper-male.webp
+worker-04.jpg  Lena the Weaver
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_South_Guard/images/portraits/mari.webp
+worker-05.jpg  Harold the Grainkeeper
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/peasant.webp
+worker-06.jpg  Finn the Ditchdigger
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Descent_Into_Darkness/images/portraits/malin_young.webp
+worker-07.jpg  Otis the Millwright
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/transport/crew-transport_galleon.webp
+worker-08.jpg  Gunnar the Quarryman
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/thug.webp
+worker-09.jpg  Elda the Pottery Maker
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Liberty/images/portraits/relana.webp
+worker-10.jpg  Rufus the Cartwright
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/trapper.webp
+worker-11.jpg  Tilda the Tanner
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/outlaw+female.webp
+worker-12.jpg  Cedric the Coal Hauler
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/huntsman.webp
+worker-13.jpg  Gregor the Taskmaster
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/bandit.webp
+worker-14.jpg  Vigo the Bridgebuilder
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/transport/crew-boat.webp
+worker-15.jpg  Soren the Ironforger
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Liberty/images/portraits/baldras.webp
+worker-16.jpg  Marta the Architect
+    https://github.com/FallenPhoenix/wesnoth-Bobs_RPG_Era/blob/HEAD/images/portraits/dark-elves/transparent/carghanna.png
+worker-17.jpg  Brandt the Shipwright
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Secrets_of_the_Ancients/images/portraits/captain.webp
+worker-18.jpg  Elric the Bastion Maker
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Legend_of_Wesmere/images/portraits/velon.webp
+worker-19.jpg  Helga the Grand Overseer
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/thief+female.webp
+worker-20.jpg  Brann the Fortress Builder
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Deceivers_Gambit/images/portraits/leollyn.webp
+worker-21.jpg  Ewald the Railmaster
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/transport/crew-galleon.webp
+worker-22.jpg  Duncan the Iron Fist
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/eldaric.webp
+worker-23.jpg  Wilhelm the Warfounder
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/master-at-arms.webp
+worker-24.jpg  Thorne the Titan Hauler
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Under_the_Burning_Suns/images/portraits/commander.webp
+beast-01.jpg  Bloodfang the War Wolf
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/wolves/wolf-red.webp
+beast-02.jpg  Gorath the Ironhide Bear
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/bear-alt.webp
+beast-03.jpg  Ravik the Deathclaw Raptor
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/roc.webp
+beast-04.jpg  Nyx the Shadow Lynx
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/jumpcat.webp
+beast-06.jpg  Skarn the Bonecrusher Boar
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/woodland_boar.webp
+beast-07.jpg  Morvok the Doom Serpent
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/water-serpent.webp
+beast-08.jpg  Varkhul the Night Howler
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/wolves/wolf-dark.webp
+beast-09.jpg  Tzaryx the Storm Phoenix
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/herald.webp
+beast-11.jpg  Zyrax the Abyssal Chimera
+    https://github.com/knyghtmare/War_of_Legends/blob/HEAD/images/portraits/aberration-jinx-beast.webp
+beast-12.jpg  Ulgrak the World-Eater
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/monsters/fire-dragon.webp
+alchemist-03.jpg  Draven Mireborn
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/saurians/augur.webp
+alchemist-05.jpg  Lysenna Moondew
+    https://github.com/knyghtmare/War_of_Legends/blob/HEAD/images/portraits/human-mage-aqua+female.webp
+alchemist-06.jpg  Balthas the Fumeweaver
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/dunefolk/herbalist.webp
+alchemist-08.jpg  Zorvath the Fleshshaper
+    https://github.com/knyghtmare/War_of_Legends/blob/HEAD/images/portraits/vampire-flesh-artisan.webp
+warlord-01.jpg  Warlord of Ash
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/Eastern_Invasion/images/portraits/pyre-wight.webp
+warlord-02.jpg  Warlord of Iron
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/humans/marshal-2.webp
+warlord-03.jpg  Warlord of Storms
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/undead/wraith.webp
+warlord-04.jpg  Warlord of Bones
+    https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/undead/death-knight.webp
+warlord-06.jpg  Dreadlord Varkhul
+    https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/jevyan.webp
+
+
+2. Creative Commons Attribution-ShareAlike 4.0
+   https://creativecommons.org/licenses/by-sa/4.0/
+   Portraits from the Wesnoth add-ons Archaic Era (by doofus-01 and contributors)
+   and Era of Magic (by inferno8 and contributors).
+
+knight-07.jpg  Sir Bertram of the Twin Shields
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/brightshield-2.webp
+knight-11.jpg  Dame Lenore of the Silent Oath
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/kharos/golden-warrior.webp
+knight-13.jpg  Sir Draven the Phantom Knight
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/dullohan.webp
+knight-17.jpg  Lord Malric the Ravenborn
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/winged_warrior.webp
+knight-18.jpg  Dame Myrrha the Veil Piercer
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/dancer.webp
+knight-22.jpg  Sir Vaelrik Guardian of the Eternal Flame
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/fireline.webp
+knight-24.jpg  Dame Sylvara the Red Oathbearer
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/summoners/dharmarhami.webp
+knight-26.jpg  Sir Ural Shadowsun
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/summoners/summoner-grand.webp
+machine-03.jpg  Dreadclank
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/runemasters/steam-ulfserker.webp
+machine-06.jpg  Pyron Core
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/blocker.webp
+beast-05.jpg  Volgrin the Thunderhorn Stag
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/pyradalon.webp
+beast-10.jpg  Bragthorn the Titan Mammoth
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/blue-beast.webp
+alchemist-01.jpg  Veyron the Emberhand
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/arsonist.webp
+alchemist-02.jpg  Selara the Gilded
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/sky_kingdom/sorcerer.webp
+alchemist-04.jpg  Ignios the Blightforger
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/flame-thrower.webp
+alchemist-07.jpg  Xylaris the Ætherborn
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/sky_kingdom/masterofwater.webp
+alchemist-09.jpg  Vaelstryx the Eclipse Binder
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/tharis/matriarchofemptiness.webp
+alchemist-10.jpg  Kaelith the Voidforger
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/sky_kingdom/voidmage.webp
+alchemist-11.jpg  Ormund the Philosopher King
+    https://github.com/doofus-01/wesnoth-Archaic_Era/blob/HEAD/images/portraits/mummy-pharaoh.webp
+alchemist-12.jpg  Syrris the Godflame
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/summoners/greatefreeti.webp
+warlord-05.jpg  Warlord of Night
+    https://github.com/inferno8/wesnoth-Era_of_Magic_Resources/blob/HEAD/images/portraits/tharis/darkwarlord.webp
+
+
+3. Pictures from OpenGameArt.org, each with its own license and artist
+   CC0:          https://creativecommons.org/publicdomain/zero/1.0/
+   CC-BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+   CC-BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+   GPL 2.0:      https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+   GPL 3.0:      https://www.gnu.org/licenses/gpl-3.0.html
+
+machine-01.jpg  Ironfang MK-II
+    https://opengameart.org/content/wolf-mechanical-robot
+    GPL 3.0, GPL 2.0 by Dape
+machine-02.jpg  Hexforge Sentinel
+    https://opengameart.org/content/metal-elemental-guardian
+    CC-BY-SA 3.0, GPL 3.0, GPL 2.0 by Justin Nichol
+machine-04.jpg  Tremor-9
+    https://opengameart.org/content/robo-dino
+    CC-BY-SA 3.0 by Ironthunder (Special thanks to Markeus B)
+machine-05.jpg  Blitzgear Strider
+    https://opengameart.org/content/katyusha
+    CC-BY-SA 4.0, GPL 3.0, GPL 2.0 painted by Ameilee Sullivan, shared by snowdrop (WTactics.org & EMATA.org)
+machine-07.jpg  Omega-Vault
+    https://opengameart.org/content/meca-concept
+    CC-BY-SA 3.0 by killyoverdrive
+machine-08.jpg  Harbinger-X
+    https://opengameart.org/content/thb-5j-thunderbird
+    CC-BY-SA 3.0, GPL 3.0 by Skorpio
+machine-09.jpg  Eon-Forge
+    https://opengameart.org/content/steampunk-spider
+    CC-BY-SA 3.0 by nubux
+machine-10.jpg  Aetherion Prime
+    https://opengameart.org/content/combat-android
+    CC-BY-SA 3.0 by killyoverdrive
+machine-11.jpg  Warlord-Null
+    https://opengameart.org/content/suit-idea
+    CC0 by Gman2099 (https://www.artstation.com/garrydonzelligray)
+machine-12.jpg  Godframe Titan
+    https://opengameart.org/content/defensive-battle-droid
+    CC-BY-SA 3.0 by killyoverdrive

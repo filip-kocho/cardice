@@ -1,6 +1,6 @@
 // Optional local server: node serve.js   (the game also runs by opening index.html directly)
 const http = require('http'), fs = require('fs'), path = require('path');
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ogg': 'audio/ogg' };
 http.createServer((req, res) => {
   const rel = decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html');
   const file = path.join(__dirname, rel);

@@ -10,6 +10,7 @@
   let sel = null;               // { id, zone }
   let picked = [];              // dice ids, in the order clicked
   let trade = null;             // a free action waiting for a colour or a die
+  let hint = null;              // what Suggest shows: { key, at, list, i }
   let aim = null;               // rival card chosen for an attack or a spell strike
   let sheet = null;             // 'rules' | 'cards' | 'log' | 'new'
   let page = 0, cat = { tab: 'knight', age: 0, pick: null }, listTop = 0; // what is open in How to play and in the catalog
@@ -29,7 +30,7 @@
   const bottom = () => { const b = G.players.findIndex((p) => p.bot); return b >= 0 ? G.players[1 - b] : actor(); };
   const myTurn = () => G.status === 'playing' && !actor().bot && !G.reports.length;
   const color = (p) => `--pc:var(--p${p.index})`;
-  const clear = () => { picked = []; aim = null; trade = null; };
+  const clear = () => { picked = []; aim = null; trade = null; hint = null; };
 
   const casting = () => !!sel && G.phase === 3 && sel.zone.startsWith('track') && byId[sel.id].tracks[+sel.zone.slice(-1)].kind.includes('spell'); // these dice attack too
 
@@ -49,8 +50,7 @@
   function zonesFor(id) {
     const p = bottom(), u = E.unitOf(p, id);
     if (p.index !== G.current) return [];
-    if (G.phase === 1 && !E.canTake(G)) return [];
-    if (G.phase === 1) return G.market.includes(id) ? (byId[id].reserve ? ['recruit', 'reserve'] : ['recruit']) : p.reserved.includes(id) ? ['recruit'] : [];
+    if (G.phase === 1) return G.market.includes(id) ? [E.canRecruit(G) && 'recruit', E.canReserve(G) && byId[id].reserve && 'reserve'].filter(Boolean) : p.reserved.includes(id) ? ['recruit'] : [];
     if (G.phase === 2) return p.hand.includes(id) ? ['summon'] : [];
     if (u && G.phase === 3) return byId[id].tracks.map((_, i) => 'track' + i);
     if (u && G.phase === 4) return E.attackOf(u) ? ['attack'] : [];
@@ -60,9 +60,9 @@
 
   // ------------------------------------------------------------ doing things
   function act(a) {
-    const before = JSON.stringify(G), who = G.current, mine = bottom().index, bot = actor().bot;
+    const shot = Fx.snap(), before = JSON.stringify(G), who = G.current, mine = bottom().index, bot = actor().bot;
     const r = E.apply(G, a);
-    if (!r.ok) { say(r.error); return false; }
+    if (!r.ok) { say(r.error); Fx.sound('error'); return false; }
     undo = !bot && JSON.parse(before).rng === G.rng && G.current === who && actor().index === mine && !['endTurn', 'attack'].includes(a.type) && !(r.plan && r.plan.strike) && !G.reports.length ? before : null;
     clear(); doing = '';
     if (sel && !zonesFor(sel.id).includes(sel.zone)) { const z = zonesFor(sel.id); sel = z.length && a.type !== 'endTurn' ? { id: sel.id, zone: z[0] } : null; }
@@ -70,6 +70,7 @@
     if (G.status === 'playing' && bottom().index !== mine) { sel = null; say(`${actor().name}, your turn.`); }
     G.status === 'over' && !G.reports.length ? store.clear() : store.save();
     render();
+    Fx.play(shot, JSON.parse(before), G, bottom().index !== mine);
     return true;
   }
   function say(t) { $('#live').textContent = t; }
@@ -86,8 +87,8 @@
   }
 
   // ------------------------------------------------------------ pieces
-  const gloryStat = (p) => { const n = G.status === 'playing' && E.promised(G, p), tip = n ? E.ageGlory(G, p).filter((x) => x[1]).map((x) => `${x[0]} ${x[1]}`).join(', ') : ''; return `<span class="stat" title="${tip && `If Age ${'I'.repeat(G.age)} ended now: ${tip}`}">${ic('laurel')}${p.glory} <small>Glory${n ? `, +${n} if the ${G.age === CFG.ages ? 'game' : 'Age'} ended now` : ''}</small></span>`; };
-  const strengthStat = (p) => `<span class="stat ${p.strength <= 3 ? 'low' : ''}" title="With 0 Strength a player loses the game">${ic('fist')}${p.strength} <small>Strength</small></span>`;
+  const gloryStat = (p) => { const n = G.status === 'playing' && E.promised(G, p), tip = n ? E.ageGlory(G, p).filter((x) => x[1]).map((x) => `${x[0]} ${x[1]}`).join(', ') : ''; return `<span class="stat" title="${tip && `If Age ${'I'.repeat(G.age)} ended now: ${tip}`}"><span data-stat="g${p.index}">${ic('laurel')}${p.glory}</span> <small>Glory${n ? `, +${n} if the ${G.age === CFG.ages ? 'game' : 'Age'} ended now` : ''}</small></span>`; };
+  const strengthStat = (p) => `<span class="stat ${p.strength <= 3 ? 'low' : ''}" title="With 0 Strength a player loses the game"><span data-stat="s${p.index}">${ic('fist')}${p.strength}</span> <small>Strength</small></span>`;
 
   // cards a click would choose right now
   function aimable() {
@@ -118,13 +119,13 @@
 
   // dice in the free pool: blank until their owner's Prepare step
   const waiting = (p) => E.COLORS.map((c) => { const n = p.free.filter((d) => d.c === c).length; return n ? `<span>${`<span class="die d-${c} wait"></span>`.repeat(n)}</span>` : ''; }).join('');
-  const freePool = (p) => `<div class="freepool" title="Returned and gained dice wait here until the next Prepare step"><b>Free pool</b><span class="fdice">${waiting(p) || '<i>Empty</i>'}</span><small>${p.free.length ? `${count(p.free.length)}, rolled in ${G.phase === 0 && G.current === p.index ? 'this' : 'the next'} Prepare` : 'Returned and gained dice wait here'}</small></div>`;
+  const freePool = (p) => `<div class="freepool" data-pool="${p.index}" title="Returned and gained dice wait here until the next Prepare step"><b>Free pool</b><span class="fdice">${waiting(p) || '<i>Empty</i>'}</span><small>${p.free.length ? `${count(p.free.length)}, rolled in ${G.phase === 0 && G.current === p.index ? 'this' : 'the next'} Prepare` : 'Returned and gained dice wait here'}</small></div>`;
 
   function rivalHTML(p) {
     const groups = E.COLORS.map((c) => `<span>${p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v).map((d) => die(d)).join('')}</span>`).join('');
     const on = actor() === p && G.status === 'playing', front = p.units.filter((u) => !isBack(u)), back = p.units.filter(isBack);
     return `<section class="rival ${on ? 'acting' : ''}" style="${color(p)}" aria-label="Rival">
-      <span class="who">${esc(p.name)}</span>${gloryStat(p)}${strengthStat(p)}<span class="dots" title="Active pool">${groups}</span><span class="dots rfree"><small>Free pool</small>${waiting(p) || '<small>empty</small>'}</span>
+      <span class="who">${esc(p.name)}</span>${gloryStat(p)}${strengthStat(p)}<span class="dots" title="Active pool">${groups}</span><span class="dots rfree" data-pool="${p.index}"><small>Free pool</small>${waiting(p) || '<small>empty</small>'}</span>
       ${p.hand.length + p.reserved.length ? `<span class="chips">${p.hand.map((id) => chip(id, 'in hand')).join('')}${p.reserved.map((id) => chip(id, 'reserved')).join('')}</span>` : ''}
       ${p.units.length ? `<div class="lineup"><div class="units">${unitCards(front)}</div>${back.length ? `<div class="units back">${unitCards(back)}</div>` : ''}</div>` : ''}
       ${p.retired.length + p.trophies.length ? `<div class="past">${p.retired.length ? `<span>Retired ${p.retired.map(V.lower).join('')}</span>` : ''}${p.trophies.length ? `<span>${ic('skull')}Trophies ${p.trophies.map(V.lower).join('')}</span>` : ''}</div>` : ''}</section>`;
@@ -135,7 +136,7 @@
     for (let i = 0; i < 70; i++) {
       const [r, c] = i <= 20 ? [1, i + 1] : i <= 35 ? [i - 19, 21] : i <= 55 ? [16, 56 - i] : [71 - i, 1];
       const here = G.players.filter((p) => Math.max(0, p.glory) % 70 === i);
-      const mk = here.map((p) => `<span class="mk ${here.length > 1 ? (p.index ? 'b' : 'a') : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= 70 ? '×' + Math.floor(p.glory / 70) : ''}</span>`).join('');
+      const mk = here.map((p) => `<span data-mk="${p.index}" class="mk ${here.length > 1 ? (p.index ? 'b' : 'a') : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= 70 ? '×' + Math.floor(p.glory / 70) : ''}</span>`).join('');
       cells.push(`<span class="gc" style="grid-area:${r}/${c}">${i % 5 === 0 ? V.laurel(i) : ''}${mk}</span>`);
     }
     const market = Array.from({ length: CFG.marketSize + CFG.secondPlayerExtraCard }, (_, i) => {
@@ -251,7 +252,7 @@
   // the path through the turn: the six steps, and the next thing to click
   const GUIDE = [
     (n) => [n ? `Press “${n}”` : ''],
-    () => ['Choose a card with a green frame', 'Click dice to pay for it', 'Press Recruit or Reserve'],
+    () => ['Choose a card with a green frame', 'Click dice to pay for it', E.canRecruit(G) && E.canReserve(G) ? 'Press Recruit or Reserve' : E.canReserve(G) ? 'Press Reserve' : 'Press Recruit'],
     () => ['Choose a card in your hand', 'Click dice to place on it', 'Press Summon'],
     () => ['Choose one of your cards in play', 'Click dice to place on it', 'Press Place dice'],
     () => ['Choose one of your fighters', 'Choose its target', 'Press Attack'],
@@ -278,8 +279,39 @@
         : `<ol class="clicks">${list.map((t, i) => `<li class="${i === at || list.length === 1 ? 'on' : i < at ? 'ok' : ''}">${list.length > 1 ? `<b>${i < at ? '✓' : i + 1}</b>` : ''}${t}</li>`).join('')}</ol>`;
     }
     const push = free && !sel && !readyIds.length;
-    const btns = free ? `<div class="go">${undo ? '<button class="btn" data-act="undo" data-key="undo">Undo</button>' : ''}${live ? `<button class="btn main ${r.ok ? 'push' : ''}" data-act="go" data-key="go" ${r.ok ? '' : 'disabled'}>${doIt()}</button>` : ''}<button class="btn ${push ? 'main push' : ''}" data-act="${np === null ? 'end' : 'next'}" data-key="end">${label}</button></div>` : '';
+    const wise = myTurn() && (G.phase < 5 || G.pending.length) ? `<button class="btn tip" data-act="suggest" data-key="sug" title="Shows a good move. Press again for another one.">${hint && hint.list.length > 1 ? 'Another idea' : 'Suggest'}</button>` : '';
+    const btns = free ? `${hintBox()}<div class="go">${wise}${undo ? '<button class="btn" data-act="undo" data-key="undo">Undo</button>' : ''}${live ? `<button class="btn main ${r.ok ? 'push' : ''}" data-act="go" data-key="go" ${r.ok ? '' : 'disabled'}>${doIt()}</button>` : ''}<button class="btn ${push ? 'main push' : ''}" data-act="${np === null ? 'end' : 'next'}" data-key="end">${label}</button></div>` : wise && `${hintBox()}<div class="go">${wise}</div>`;
     return `<section class="path st${G.phase}" style="${color(me)}" aria-label="Your turn, step by step"><div class="whose"><b>${esc(me.name)}</b><small>Age ${'I'.repeat(G.age)}, round ${G.round} of ${CFG.roundsPerAge}</small></div><ol class="steps6">${steps}</ol><div class="todo2">${todo}${btns}</div></section>`;
+  }
+  // ------------------------------------------------------------ Suggest
+  const did = (a) => `${{ recruit: 'recruit', reserve: 'reserve', summon: 'summon', activate: 'use', attack: 'attack with' }[a.type]} ${esc(shortName(a.id))}`;
+  function hintBox() {
+    if (!hint) return '';
+    const x = hint.list[hint.i], n = hint.list.length;
+    return `<div class="hint" role="status"><b>${n > 1 ? `Idea ${hint.i + 1} of ${n}` : 'Suggestion'}</b> ${hintText(x)}${x.action && ['trade', 'choose'].includes(x.action.type) ? '<button class="btn" data-act="doHint" data-key="dohint">Do it</button>' : ''}</div>`;
+  }
+  function hintText(x) {
+    const a = x.action, keep = [...new Set((x.plan || []).map((y) => did(y.action)))].slice(0, 2).join(', then ');
+    if (x.none) return `${x.none}<br>Instead: ${hintText({ ...x, none: '' })}`;
+    if (a.type === 'trade') return { strength: 'Trade 2 Glory for 1 Strength. At 0 Strength you lose.', die: `Trade 1 Strength for a ${E.COLOR_NAME[a.color]} die. It is rolled this turn.`, glory: 'Trade your free dice for Glory. You will not need them again.', reroll: 'Pay 1 Glory to reroll the marked die. It may give you the exact number you need.' }[a.kind];
+    if (a.type === 'nextPhase') return keep ? `Go on to the next step. Keep your dice to ${keep}.` : 'Go on to the next step. Nothing here is worth its dice now.';
+    if (a.type === 'endTurn') return 'End your turn. Nothing more is worth doing.';
+    if (a.type === 'choose') return a.skip ? 'Skip it. It would not help you now.' : a.color ? `Take ${E.COLOR_NAME[a.color]}.` : a.value ? (a.die ? `Set the marked die to ${a.value}.` : `Choose ${a.value}.`) : a.id ? `Choose ${esc(shortName(a.id))}.` : 'Use the marked dice.';
+    const t = did(a); return `${t.charAt(0).toUpperCase() + t.slice(1)}${a.dice && a.dice.length ? ' with the marked dice' : a.target ? `: target ${a.target === 'player' ? 'your rival’s Strength' : esc(shortName(a.target))}` : ''}.${x.net < 0 ? ' It costs more than it gives, so you may want to wait.' : ''}`;
+  }
+  function showHint() { // put the idea on the table; the player still confirms it
+    const a = hint.list[hint.i].action; if (!a) return;
+    picked = []; aim = null; trade = null;
+    if (a.type === 'trade') { sel = null; if (a.kind !== 'strength') trade = a.kind; if (a.die) picked = [a.die]; return; }
+    if (a.type === 'choose') { picked = a.dice ? a.dice.slice() : a.die ? [a.die] : []; if (a.id && G.pending[0].t === 'react') aim = a.id; return; }
+    if (a.type === 'nextPhase' || a.type === 'endTurn') { sel = null; return; }
+    sel = { id: a.id, zone: a.type === 'activate' ? 'track' + a.track : a.type }; picked = (a.dice || []).slice(); aim = a.target || a.strike || null;
+  }
+  function noIdea(a) { // why nothing is possible with this card
+    const p = actor(), c = byId[a.id], t = a.type === 'activate' && c.tracks[a.track];
+    if (a.type === 'summon') return `Your dice cannot make exactly ${c.summonValue} for this card now. A reroll costs 1 Glory, or keep it for a later turn.`;
+    if (t && t.groups.length && p.dice.some((d) => E.fits(c.abilityDice, d))) return `Your dice cannot make exactly ${t.groups[0].sum} here now. A reroll costs 1 Glory.`;
+    return 'Nothing is possible here with your dice now.';
   }
   function panel() {
     return panelBody().replace('<aside class="panel">', () => `<aside class="panel">${pathBar()}`);
@@ -300,8 +332,8 @@
       const tabs = zones.length > 1 ? `<div class="tabs">${zones.map((z) => `<button class="btn" data-act="zone" data-zone="${z}" data-key="z${z}" aria-pressed="${z === sel.zone}">${zoneName(sel.id, z)}</button>`).join('')}</div>` : '';
       const attack = sel.zone === 'attack', started = picked.length || (aim && !sole());
       let msg = '';
-      if (r) msg = r.ok ? `<div class="msg good" role="status">${preview(a, r.plan)}</div>` : `<div class="msg ${started ? 'bad' : ''}" role="status">${started || attack || !/^(Needs|Place|Total)/.test(r.error) ? r.error : 'Click your dice to place them on the card.'}</div>`;
-      const btns = myTurn() ? `<div class="acts"><button class="btn" data-act="suggest" data-key="sug">Suggest</button>${started ? '<button class="btn" data-act="clear" data-key="clr">Clear</button>' : ''}<button class="btn" data-act="close" data-key="close">Back</button></div>` : '';
+      if (r) msg = r.ok ? `<div class="msg ${r.plan.back && r.plan.back >= r.plan.own ? 'warn' : 'good'}" role="status">${preview(a, r.plan)}</div>` : `<div class="msg ${started ? 'bad' : ''}" role="status">${started || attack || !/^(Needs|Place|Total)/.test(r.error) ? r.error : 'Click your dice to place them on the card.'}</div>`;
+      const btns = myTurn() ? `<div class="acts">${started ? '<button class="btn" data-act="clear" data-key="clr">Clear</button>' : ''}<button class="btn" data-act="close" data-key="close">Back</button></div>` : '';
       body = `${tabs}${myTurn() ? aimPanel(unit) + (attack ? '' : tray(p)) : ''}${msg}${btns}`;
       why = `<div class="why">${V.explain(sel.id, sel.zone)}</div>`;
     } else body = `<p class="why">${owner ? `In play for ${esc(owner.name)}. ${E.hasLine(sel.id, ['attack']) ? `Attack ${E.attackOf(unit)}. ` : ''}${['defense', 'ward'].filter((k) => E.hasLine(sel.id, [k])).map((k) => `${V.cn[k]} ${E.valueOf(unit, k)}.`).join(' ')}` : G.market.includes(sel.id) || p.hand.includes(sel.id) || p.reserved.includes(sel.id) ? '' : 'This card is not yours.'}${owner === p || (!owner && !E.ownerOf(G, sel.id)) ? ` ${later(p, sel.id)}` : ''}</p>`;
@@ -313,7 +345,7 @@
   function later(p, id) { // when can a card outside the current step be used?
     const at = G.market.includes(id) || p.reserved.includes(id) ? 1 : p.hand.includes(id) ? 2 : E.unitOf(p, id) ? 3 : -1;
     if (at < 0 || !myTurn()) return '';
-    if (at === 1 && G.phase === 1) return 'You have already taken your card for this turn.';
+    if (at === 1 && G.phase === 1) return E.canReserve(G) ? 'You have already recruited a market card this turn, and this one cannot be reserved.' : 'You have already recruited and reserved this turn.';
     return at > G.phase ? `You can use it in the ${E.PHASES[at]} step.` : at === 3 && G.phase === 4 ? 'It has nothing to attack with.' : `The ${E.PHASES[at]} step is over for this turn.`;
   }
 
@@ -324,14 +356,20 @@
     const foe = G.players[1 - me.index], body = (how) => (aim === 'player' || !E.targets(G, me, how).length ? `<button class="btn aimbtn" data-act="target" data-id="player" data-key="aplayer" aria-pressed="${aim === 'player'}">${ic('fist')}<span>${esc(foe.name)}’s Strength</span><small>nobody defends</small></button>` : '');
     if (attack) {
       if (!E.attackOf(unit)) return '';
-      return `<div class="aims">${E.targets(G, me, 'attack').map((u) => aimBtn('target', u, `Defense ${E.guardOf(u, 'attack')}`)).join('')}${body('attack')}</div>`;
+      return `<div class="aims">${E.targets(G, me, 'attack').map((u) => aimBtn('target', u, `Attack ${E.attackOf(u)}, Defense ${E.guardOf(u, 'attack')}`)).join('')}${body('attack')}</div>`;
     }
-    return casting() ? `<div class="aims">${E.targets(G, me, 'spell').map((u) => aimBtn('target', u, `Ward ${E.guardOf(u, 'spell')}`)).join('')}${body('spell')}</div>` : '';
+    return casting() ? `<div class="aims">${E.targets(G, me, 'spell').map((u) => aimBtn('target', u, `Strikes back ${E.backOf(u, 'spell')}, Ward ${E.guardOf(u, 'spell')}`)).join('')}${body('spell')}</div>` : '';
   }
 
   function preview(a, plan) {
     const out = [];
-    const foe = G.players[1 - actor().index], lost = (cube) => Math.min(plan.power, E.lineDice(E.unitOf(foe, a.target || plan.strike), [cube]).length), hit = (cube) => (plan.power === plan.guard ? `${plan.power} against ${plan.guard}: both cards are defeated` : plan.power > plan.guard ? `${plan.power} against ${plan.guard}: the card is defeated` : `${plan.power} against ${plan.guard}: ${lost(cube) ? `destroys ${count(lost(cube))}, ` : ''}the card holds`);
+    const foe = G.players[1 - actor().index], mine = esc(shortName(a.id));
+    const wears = (u, kind, n) => { const k = Math.min(n, E.lineDice(u, [kind]).length); return k ? `loses ${count(k)} and holds` : 'holds'; };
+    const hit = (kind) => {
+      const t = E.unitOf(foe, a.target || plan.strike), name = esc(shortName(t.id));
+      const there = `${plan.power} against ${plan.guard}: ${name} ${plan.power >= plan.guard ? 'is defeated' : wears(t, kind, plan.power)}`;
+      return plan.back ? `${there}. It strikes back, ${plan.back} against ${plan.own}: ${mine} ${plan.back >= plan.own ? 'is defeated' : wears(E.unitOf(actor(), a.id), kind, plan.back)}` : there;
+    };
     const aimed = a.target || plan.strike;
     if (aimed === 'player' && plan.power >= foe.strength) return `${esc(foe.name)} loses the last Strength. You win the game!`;
     const blow = !aimed ? '' : aimed === 'player' ? `${esc(foe.name)} loses ${plan.power} Strength.` : `${hit(plan.strike ? 'ward' : 'defense')}.`;
@@ -391,7 +429,7 @@
       if (G.phase === 3) return c.tracks.map((t) => t.kind.map(E.kindName).join('+')).join(', ');
       return E.attackOf(u) ? `Attack ${E.attackOf(u)}` : 'spell';
     };
-    const none = ['', E.canTake(G) ? 'You cannot pay for any card here.' : 'You have taken your card for this turn.', 'Your dice cannot summon any card in your hand.', 'Your dice do not fit any action.', 'None of your cards can attack.'][G.phase];
+    const none = ['', E.canRecruit(G) || E.canReserve(G) ? 'You cannot pay for any card here.' : 'You have recruited and reserved for this turn.', 'Your dice cannot summon any card in your hand.', 'Your dice do not fit any action.', 'None of your cards can attack.'][G.phase];
     const top = `${G.phase % 5 ? '' : `<p class="why">${TODO[G.phase]}</p>`}`;
     const mine = `<h3>Your dice</h3><div class="tray">${E.COLORS.map((c) => `<span>${p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v).map((d) => die(d)).join('')}</span>`).join('')}${p.dice.length ? '' : 'No dice ready.'}</div>`;
     if (!G.phase || G.phase === 5) return top + (G.phase ? endList(p) : prepareList(p));
@@ -432,7 +470,7 @@
     if (q.t === 'react') {
       const rs = E.reactions(G, p); if (!rs.some((x) => x.unit.id === aim)) aim = rs[0].unit.id;
       const now = rs.find((x) => x.unit.id === aim), sl = now.t.slots.slice(now.t.thunder.from), g = sl.reduce((n, x) => n + (x.g || 0), 0);
-      body = `<div class="aims">${rs.map((x) => aimBtn('reactor', x.unit, `${x.t.thunder.to - x.t.thunder.from + 1} blue, total ${x.t.thunder.min}+`)).join('')}</div><p class="why">${esc(shortName(aim))}: ${V.sayAll(sl.flatMap((x) => x.fx)).join(', ')}${g ? `, −${g} Glory` : ''}.</p>`;
+      body = `<div class="aims">${rs.map((x) => aimBtn('reactor', x.unit, `${x.t.thunder.to - x.t.thunder.from + 1} blue${x.t.thunder.sum ? `, total exactly ${x.t.thunder.sum}` : ''}`)).join('')}</div><p class="why">${esc(shortName(aim))}: ${V.sayAll(sl.flatMap((x) => x.fx)).join(', ')}${g ? `, −${g} Glory` : ''}.</p>`;
     }
     if (['set', 'payTime', 'reroll', 'exchange', 'react'].includes(q.t) && !(q.n > 18)) body += tray(p);
     if (['reroll', 'exchange', 'react'].includes(q.t) && !(q.n > 18)) {
@@ -447,10 +485,12 @@
     const [a, b] = G.players;
     if (r.type === 'battle') {
       const by = G.players[r.by], o = G.players[1 - r.by], verb = r.how === 'spell' ? 'cast a spell' : 'attacked';
-      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo">${V.card(r.from)}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
-      const lost = r.dice ? `${r.dice} ${V.cn[r.line]} ${r.dice > 1 ? 'dice go' : 'die goes'} to the common pool. ` : '';
-      return `<h2>${r.both ? 'Both cards are defeated' : r.dead ? `${esc(shortName(r.target))} is defeated` : `${esc(shortName(r.target))} holds`}</h2><div class="duel">${V.card(r.from)}<div><b>${r.power}</b><span>${r.how === 'spell' ? 'spell' : 'attack'}</span><i>against</i><b>${r.guard}</b><span>${V.cn[r.line]}</span></div>${V.card(r.target)}</div>
-        <p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. ${lost}${r.both ? `The numbers are equal, so each player takes the other’s card as a trophy: ${byId[r.target].glory} Glory for ${esc(by.name)} and ${byId[r.from].glory} for ${esc(o.name)} at the end. Time dice left on the cards return to their owners’ free pools.` : r.dead ? `The card is now ${esc(by.name)}’s trophy, worth ${byId[r.target].glory} Glory or more at the end. Any time dice left on it return to ${esc(o.name)}’s free pool; the other dice on it are discarded.` : 'The card holds.'}</p>`;
+      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${V.card(r.from)}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
+      const A = esc(shortName(r.from)), T = esc(shortName(r.target)), kind = V.cn[r.line], how = r.how === 'spell' ? 'Spell' : 'Attack';
+      const lost = [[T, r.dead, r.dice], [A, r.fell, r.worn]].filter((x) => !x[1] && x[2]).map((x) => `${x[0]} loses ${count(x[2])} of ${kind}. `).join('');
+      const prize = [[r.dead, T, r.target, by], [r.fell, A, r.from, o]].filter((x) => x[0]).map((x) => `${x[1]} is now ${esc(x[3].name)}’s trophy, worth ${byId[x[2]].glory} Glory or more at the end. `).join('');
+      return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${V.card(r.from)}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${V.card(r.target)}</div>
+        <p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}.${r.back ? ' Both cards strike at once.' : ''} ${lost}${prize}${prize ? 'Time dice left on a defeated card return to its owner’s free pool; its other dice are discarded.' : ''}</p>`;
     }
     if (r.type === 'fall') return `<h2>${esc(G.players[r.by].name)} wins</h2><p>${esc(G.players[1 - r.by].name)} has no Strength left and loses the game at once. Glory is not compared.</p>`;
     const names = [...new Set(r.sides.flatMap((s) => s.rows.map((x) => x[0])))];
@@ -527,7 +567,7 @@
     const s = store.load(), can = s && s.version === 8 && s.status === 'playing';
     beat = -1;
     $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet" id="start">
-      <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>
+      <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>${Fx.buttons()}
       <div class="seg" role="radiogroup" aria-label="Opponent"><label><input type="radio" name="mode" value="bot" checked>Play the computer</label><label><input type="radio" name="mode" value="two">Two players, one screen</label></div>
       <label class="field">Player 1<input name="a" maxlength="16" value="Player 1"></label>
       <label class="field" id="p2" hidden>Player 2<input name="b" maxlength="16" value="Player 2"></label>
@@ -543,7 +583,7 @@
     if (myTurn() && !G.pending.length && !aim) aim = sole();
     readyIds = findReady();
     $('#app').innerHTML = `<header class="top"><h1>${CFG.title}<small>${CFG.subtitle}</small></h1><span class="sp"></span>
-      <button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button><button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
+      <button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
       <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${rivalHTML(other)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
     const now = sel ? sel.id : '';
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
@@ -574,7 +614,7 @@
         if (q.t === 'payTime') { act({ type: 'choose', die: id }); return; }
         if (q.t === 'set') { picked = [id]; render(); return; }
       } else if (trade === 'reroll') { if (act({ type: 'trade', kind: 'reroll', die: id }) !== false && myTurn() && !canTrade('reroll')) { trade = 'reroll'; render(); } return; } else if (!sel) { say('Choose a card first, then place dice on it.'); const h = $('.clicks .on'); if (h) { h.classList.remove('nudge'); void h.offsetWidth; h.classList.add('nudge'); } return; }
-      picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+      hint = null; picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
       render();
     },
     trade(el) { const k = el.dataset.kind; if (k === 'strength') { act({ type: 'trade', kind: k }); return; } const was = trade; sel = null; clear(); trade = was === k ? null : k; render(); },
@@ -587,13 +627,22 @@
     clear() { clear(); render(); },
     close() { sel = null; clear(); render(); },
     suggest() {
-      const a = action(), b = Bot.suggest(G, a.type, a.id, a.track);
-      if (b) { picked = b.dice || []; aim = b.target || b.strike || null; render(); } else { const m = $('.panel .msg'); if (m) { m.className = 'msg bad'; m.textContent = 'Nothing legal with your dice right now.'; } }
+      const a = G.pending.length ? null : action(), one = a && zonesFor(a.id).length, key = one ? a.id + sel.zone : 'turn';
+      if (hint && hint.at === JSON.stringify(G) && (hint.key === 'turn' || hint.key === key)) hint.i = (hint.i + 1) % hint.list.length; // press again: the next idea
+      else {
+        let list = one ? Bot.suggest(G, a.type, a.id, a.track) : Bot.ideas(G);
+        const none = !list.length && noIdea(a);
+        if (none) list = Bot.ideas(G).map((x, i) => (i ? x : { ...x, none })); // say why, then show the best other move
+        hint = { key: none ? 'turn' : key, at: JSON.stringify(G), list, i: 0 };
+      }
+      showHint(); render();
     },
+    doHint() { act(hint.list[hint.i].action); },
     undo() { G = JSON.parse(undo); undo = null; clear(); if (sel) { const z = zonesFor(sel.id); sel = z.length ? { id: sel.id, zone: z[0] } : null; } store.save(); render(); },
     next() { act({ type: 'nextPhase' }); },
     end() { act({ type: 'endTurn' }); },
-    report() { G.reports.shift(); G.status === 'over' && !G.reports.length ? store.clear() : store.save(); render(); },
+    report() { G.reports.shift(); G.status === 'over' && !G.reports.length ? store.clear() : store.save(); render(); Fx.report(G.reports[0], G); },
+    audio(el) { Fx.toggle(el.dataset.k); document.querySelectorAll('.audio').forEach((x) => { x.outerHTML = Fx.buttons(); }); const b = $(`.audio [data-k=${el.dataset.k}]`); if (b) b.focus({ preventScroll: true }); },
     rules() { sheet = 'rules'; modal(); },
     how(el) { page = +el.dataset.n; modal(); },
     cards() { sheet = 'cards'; modal(); },
@@ -611,7 +660,8 @@
     beat() { if (beat < TALE.length - 1) { beat++; tell(); } else ON.leave(); },
     leave() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* storage may be blocked */ } home(); },
   };
-  document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && ON[el.dataset.act]) ON[el.dataset.act](el); });
+  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', catTab: 'page', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page' };
+  document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && CLICK[el.dataset.act]) Fx.sound(CLICK[el.dataset.act]); if (el && !el.disabled && ON[el.dataset.act]) ON[el.dataset.act](el); });
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); }
     if (beat >= 0 && e.key === 'ArrowRight') ON.beat();
@@ -628,6 +678,7 @@
     const f = new FormData(e.target), two = f.get('mode') === 'two';
     G = E.newGame({ players: [{ name: f.get('a').trim() || 'Player 1' }, { name: two ? f.get('b').trim() || 'Player 2' : 'Computer', bot: !two }] });
     sel = null; clear(); undo = null; doing = ''; lastDice = {}; store.save(); render();
+    Fx.sound('shuffle');
   });
 
   // a large picture of the card under the mouse, beside it and never in the way of a click

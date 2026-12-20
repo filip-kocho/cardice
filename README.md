@@ -71,6 +71,9 @@ node test/balance.js 20            # the computer plays itself, for balancing
 | `js/bot.js` | Computer player |
 | `js/ui.js`, `js/cardview.js` | Screens and card drawing |
 | `js/guide.js` | Card catalog and How to play |
+| `js/fx.js` | Movement and sound |
+| `assets/art/` | Free card pictures, with their [credits](assets/art/CREDITS.txt) |
+| `assets/sounds/` | CC0 sound effects and music, with their [credits](assets/sounds/CREDITS.txt) |
 | `test/` | Engine tests and balance runs |
 
 ### Documentation
@@ -89,4 +92,6 @@ Part of **[Tekton Games](https://filip-kocho.github.io/tekton-games/)**, a colle
 
 ## Credits and license
 
-Game design, rules and artwork © Filip Kochoski. All rights reserved. You are welcome to play; please ask before reusing or redistributing any part of it.
+Game design and rules © Filip Kochoski. All rights reserved. You are welcome to play; please ask before reusing or redistributing any part of it.
+
+The card pictures are not part of that. They are free works by other artists, mostly from [Battle for Wesnoth](https://www.wesnoth.org/) and its add-ons and from [OpenGameArt](https://opengameart.org/), under the GNU GPL or Creative Commons licenses. See the [picture credits](assets/art/CREDITS.txt) for each one. The sounds and music are CC0; see the [sound credits](assets/sounds/CREDITS.txt).

@@ -19,8 +19,8 @@
     const cls = `die d-${d.c} ${o.cls || ''}`;
     const label = `${E.COLOR_NAME[d.c]} ${d.v}${o.picked ? ', selected' : ''}`;
     return o.act
-      ? `<button class="${cls}" data-act="die" data-die="${d.id}" data-key="die${d.id}" aria-pressed="${!!o.picked}" aria-label="${label}">${pips(d.v)}</button>`
-      : `<span class="${cls}" role="img" aria-label="${label}">${pips(d.v)}</span>`;
+      ? `<button class="${cls}" data-d="${d.id}" data-act="die" data-die="${d.id}" data-key="die${d.id}" aria-pressed="${!!o.picked}" aria-label="${label}">${pips(d.v)}</button>`
+      : `<span class="${cls}" ${d.id === undefined ? '' : `data-d="${d.id}"`} role="img" aria-label="${label}">${pips(d.v)}</span>`;
   }
 
   // dice given as 'RR*' -> grouped mini dice with counts
@@ -56,7 +56,7 @@
       return `<span class="slot ${tone} ${s.opt ? 'opt' : ''} b-${s.b} ${fresh.includes(dice[i]) ? 'fresh' : ''}">${dice[i] ? die(dice[i]) : fx + pen}</span>`;
     }).join('');
     const rels = track.slots.map((s, i) => (s.rel ? `<em class="rel" style="left:${i * 6.2 - 0.3}em"><b>${REL[s.rel]}</b></em>` : '')).join('');
-    const mins = track.groups.map((g) => `<em class="min ${track.slots[g.from].opt ? 'opt' : ''}" style="left:${((g.from + g.to) / 2) * 6.2 + 2.95}em"><b>${g.min}</b></em>`).join('');
+    const mins = track.groups.map((g) => `<em class="min ${track.slots[g.from].opt ? 'opt' : ''}" style="left:${((g.from + g.to) / 2) * 6.2 + 2.95}em"><b>${g.sum}</b></em>`).join('');
     return `<div class="track k-${track.kind.join('-')} ${o.zone === 'track' + t ? 'on' : ''}" ${o.live ? `data-act="zone" data-zone="track${t}"` : ''}>
       ${kindHTML(track, o.unit)}<span class="slots">${slots}${rels}${mins}</span></div>`;
   }
@@ -91,6 +91,9 @@
     return `${esc(m[1])}<i>${esc(m[2])}</i>`;
   }
 
+  // how a card is dressed: the frame of its Age
+  root.DATA.CARDS.forEach((c) => { c.look = `a${c.age}`; });
+
   /* o: zone, assigned (dice in order), unit (its dice in play), live (zones clickable) */
   function card(id, o = {}) {
     const c = byId[id], f = FACTIONS[c.faction];
@@ -107,7 +110,7 @@
       + c.summonPenalty.map((s, i) => `<span class="slot s-any opt">${put('summon', ns + i) || (s.fx ? ic('construct') : fist('−' + s.s))}</span>`).join('');
     const bonus = c.bonus.map((b) => `<span>${b.fx.map(fxWord).join('')}<b>/</b>${ic(b.per)}</span>`).join('');
     const art = c.art ? `<img src="assets/art/${c.art}.jpg" alt="" draggable="false">` : `<span class="noart">${ic('warlord')}${c.placeholder ? '<small>placeholder</small>' : ''}</span>`;
-    return `<div class="card f-${c.faction}" style="--f:${f.color}"><div class="in">
+    return `<div class="card f-${c.faction} ${c.look}" style="--f:${f.color}"><div class="in">
       <div class="art">${art}</div><span class="notch">${ic(c.faction)}</span>
       <div class="recruit ${on('recruit')}" ${zone('recruit')}>${recruit}</div>${reserve}
       <div class="summon ${on('summon')}" ${zone('summon')}><span class="sv"><b>${c.summonValue}</b></span>${summon}${ic('hourglass', 'orange')}</div>
@@ -160,21 +163,21 @@
   function explain(id, zone) {
     const c = byId[id], dice = zone.startsWith('track') ? c.abilityDice : FACTIONS[c.faction].dice, any = dice.length === 3;
     const cols = any ? 'any colour' : [...dice].map((x) => E.COLOR_NAME[x]).join(' or ');
-    if (zone === 'attack') return 'Its strength is the 1 printed on the card plus the dice on its Attack. Choose a rival warrior: each point destroys one Defense die. If your Attack is higher than its Defense (1 printed plus its dice), it is defeated and becomes your trophy. If they are equal, both cards are defeated and each player takes a trophy. If your rival has no warriors, they lose that much Strength instead, and with 0 Strength they lose the game. Your Attack dice stay.';
+    if (zone === 'attack') return 'Its strength is the 1 printed on the card plus the dice on its Attack. Choose a rival warrior. Both cards strike at once: your Attack against its Defense, and its Attack against yours. Each point destroys one Defense die. A card whose Defense (1 printed plus its dice) is not higher than the blow is defeated and becomes the other player’s trophy. If your rival has no warriors, they lose that much Strength instead, and with 0 Strength they lose the game. Your Attack dice stay.';
     if (zone === 'recruit') return `${c.faction === 'warlord' ? 'Pay one red, one blue, one yellow and two more dice of any colour.' : `Pay ${c.recruit.length} ${cols} ${c.recruit.length > 1 ? 'dice' : 'die'}; any values.`}${c.recruitGlory.length ? ` Extra dice of any colour earn ${c.recruitGlory.map((g) => '+' + g).join(' / ')} Glory.` : ''} All of these dice go to the common pool.`;
-    if (zone === 'reserve') return `Only you can recruit it later. Costs ${c.reserve.dice} ${c.reserve.dice > 1 ? 'dice' : 'die'} of any colour and ${c.reserve.glory} Glory.${c.reserveFx.length ? ` When you recruit it: ${sayAll(c.reserveFx).join(', ')}.` : ''}`;
-    if (zone === 'summon') return `Reach a total of ${c.summonValue}. ${c.faction === 'warlord' ? 'Two dice of each colour.' : `${c.summon.length} ${cols} dice first; extra dice of any colour cost Strength.`} These become its time dice: it spends one at the end of each of your turns, so more dice keep it in play longer. Each one spent returns to your free pool.${c.anchorReturns ? ` The arrow in the first space lets you reroll one ${cols} die.` : ''}`;
+    if (zone === 'reserve') return `Costs ${c.reserve.dice} ${c.reserve.dice > 1 ? 'dice' : 'die'} of any colour and ${c.reserve.glory} Glory.${c.reserveFx.length ? ` You get at once: ${sayAll(c.reserveFx).join(', ')}.` : ''} The card waits for you: only you can recruit it, in any of your Recruit steps, for its normal price.`;
+    if (zone === 'summon') return `The dice must total exactly ${c.summonValue}. ${c.faction === 'warlord' ? 'Two dice of each colour.' : `${c.summon.length} ${cols} dice first; extra dice of any colour cost Strength.`} These become its time dice: it spends one at the end of each of your turns, so more dice keep it in play longer. Each one spent returns to your free pool.${c.anchorReturns ? ` The arrow in the first space lets you reroll one ${cols} die.` : ''}`;
     const track = c.tracks[+zone.slice(-1)], bs = track.slots.map((s) => s.b);
     const steps = track.slots.map((s, i) => {
       const r = s.fx.map(say), pen = [s.g ? `−${s.g} Glory` : '', s.s ? `−${s.s} Strength` : ''].filter(Boolean);
       const where = s.b === 't' ? ' (stays, counts for both)' : s.b === 'g' && bs.includes('k') ? ' (construction only)' : '';
       return `<li>${s.rel ? `<span>${RELW[s.rel]} the last${r.length + pen.length ? ': ' : ''}</span>` : ''}${[...r, ...pen.map((x) => `<b class="pen">${x}</b>`)].join(', ') || (s.rel ? '' : '<span>place a die</span>')}${where}</li>`;
     }).join('');
-    const sums = track.groups.map((g) => `spaces ${g.from + 1}–${g.to + 1} must total ${g.min}+`).join('; ');
+    const sums = track.groups.map((g) => `spaces ${g.from + 1}–${g.to + 1} must total exactly ${g.sum}`).join('; ');
     const white = bs.every((b) => b === 'w'), black = bs.every((b) => b === 'k'), build = bs.includes('g');
     const stay = white ? 'These dice return to your free pool at the end of your turn.' : build ? (bs.includes('k') ? 'These dice stay. You can go on building on later turns, but fill neighbouring black spaces in one turn: you cannot add more to them later. The gears' : 'These dice stay; add more on later turns. The gears') + ' with an arrow let you empty a Construct row, so its benefits can be earned again.' : black ? 'These dice are spent: they stay on the card and go to the common pool when it leaves play. Place them all in one turn: you cannot add more later.' : 'Dice on black spaces are spent: they stay until the card leaves play, then go to the common pool. Fill neighbouring black spaces in one turn: you cannot add more later. Dice on white spaces return at the end of your turn. A black and white space belongs to both actions and its die is spent.';
     const k = track.kind, what = k.includes('attack') ? ' The card already has 1 Attack; each die here adds 1. You may leave spaces empty.' : k.includes('defense') || k.includes('ward') ? ` The card already has 1 ${k.filter((x) => x !== 'construct').map((x) => cn[x]).join(' and 1 ')}; each die here${bs.includes('g') ? ' on a black space' : ''} adds 1. You may leave spaces empty.` : '';
-    const bolt = k.includes('spell') ? ` The spell also attacks at once, with 1 point for each die placed${black || k.length > 1 ? ' on its white spaces' : ''}: a rival card with Ward, or your rival’s Strength if there is none.` : '';
+    const bolt = k.includes('spell') ? ` The spell also attacks at once, with 1 point for each die placed${black || k.length > 1 ? ' on its white spaces' : ''}: a rival card with Ward, or your rival’s Strength if there is none. A rival Mage, Beast or Alchemist strikes back with ${root.CONFIG.spellStrikeBack} against this card’s Ward.` : '';
     return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 
