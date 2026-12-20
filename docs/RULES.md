@@ -58,7 +58,7 @@ The red spaces on your hybrid sheets are construction spaces, so they now use th
 - **Engineer:** yellow dice. Repair gives benefits for sums. Construct is filled over several turns. The gears with an arrow refresh any one Construct row you have, on hybrids too **[P]**; you may decline.
 - **Mage:** blue dice. Dice on the Spell give their benefits; each yellow hand attacks a rival Mage with 1, or the rival's Strength if there is none. Ward protects the Mage.
 - **Machine, Beast, Alchemist:** combine two of these lines.
-- **Warlord:** uses all three colours. Placeholder until you design them.
+- **Warlord:** all three hybrids in one card, with dice of any colour **[P]**. Each of its two lines is three pairs of spaces, one pair from each hybrid, in the order Machine, Beast, Alchemist. Each pair is placed whole, in order. **Command** (Attack + Spell + Tool): Attack + Tool (a black space that rerolls a die, then a shared space with a die set to any value), Attack + Spell (a shared space with a yellow hand, then a white hand), Spell + Tool (Time, then the card's own icon); each pair has its own exact sum, so it reaches at most Attack 4. **Dominion** (Defense + Ward + Construct): Defense + Construct (a black space that gives 1 die, then a Construct space that gives 3 dice), Defense + Ward (a white shield, then a white hand), Ward + Construct (Time, then the refresh). Its black spaces count as both Defense and Ward. Every space gives a benefit and none costs anything. Its summon bonus has one part for each hybrid in play: each Machine an exchange of 3 dice for 3, each Beast 4 Strength, each Alchemist 8 Glory, and itself 6 Glory and 6 Strength.
 
 ## Battle
 
@@ -148,7 +148,7 @@ When the free pool is rolled, each die over the limit of its colour is exchanged
 ## Waiting for your design
 
 - What happens at 15, 20 and 25 Strength. The game document lists these milestones without a reward, so they do nothing now.
-- Five Warlords (19 to 23), which copy Dreadlord Varkhul's layout.
+- The six Warlords are a proposal built from the hybrids' pattern, still to be tested.
 - The final texts of the Age Bonus cards. Mine are in `js/cards.js`.
 - Leaders: the 1 Attack, 1 Defense and 1 Ward printed on the player board do nothing yet. The one-use cubes of earlier versions are removed.
 

@@ -339,7 +339,7 @@ test('attack: only warriors can be chosen; without any, Strength is lost', () =>
 
 test('printed values: 1 Attack, Defense or Ward without any dice, and it is never lost', () => {
   const val = (n) => ['attack', 'defense', 'ward'].map((k) => E.valueOf(unit(n + ': R1'), k)).join('');
-  Object.entries({ 'Sir Aldric': '110', Aldwin: '001', 'Tremor-9': '110', Bloodfang: '111', Veyron: '001', 'Dreadlord Varkhul': '110', Garrik: '000', Borin: '000' }).forEach(([n, x]) => assert.equal(val(n), x, n));
+  Object.entries({ 'Sir Aldric': '110', Aldwin: '001', 'Tremor-9': '110', Bloodfang: '111', Veyron: '001', 'Warlord of Souls': '111', Garrik: '000', Borin: '000' }).forEach(([n, x]) => assert.equal(val(n), x, n));
   const g = rig({ units: ['Sir Aldric: R1', 'Dame Evelyne: R1', 'Dame Isolde: R1 / R2'], rival: ['Sir Baldwin: R1'], rivalDice: '' }), t = g.q.units[0].id;
   act(g.st, 'attack', g.p.units[2].id, { target: t });
   assert.deepEqual(g.p.trophies, [t], '2 against 1'); assert.equal(g.p.units.length, 2, 'struck back by the printed 1');
@@ -539,6 +539,32 @@ test('hybrid summon bonus: each faction pays its own part', () => {
   assert.equal(g.p.glory, 10 + 2 * 2 + 5); assert.equal(g.p.strength, 10 + 2 + 5);
 });
 
+test('Warlords: all three hybrids in one card', () => {
+  const W = CARDS.filter((c) => c.faction === 'warlord');
+  assert.equal(W.length, 6);
+  W.forEach((c) => { assert.deepEqual(c.tracks.map((t) => t.kind.join('+')), ['attack+spell+tool', 'defense+ward+construct'], c.name); assert.equal(c.abilityDice, 'RBY'); });
+  // the bonus: one part for each hybrid in play, and its own
+  let g = rig({ dice: 'R6 R5 B2 B2 Y2 Y2 R1 R1 R1', hand: ['Warlord of Ash'], units: ['Ironfang: R1', 'Bloodfang: R1', 'Veyron: B1'] });
+  assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 6) }).ok);
+  assert.deepEqual([g.p.glory, g.p.strength], [10 + 8 + 6, 10 + 4 + 6]); assert.equal(g.st.pending[0].t, 'exchange', 'the Machine part');
+  // Command, three pairs: Machine (Attack + Tool), Beast (Attack + Spell), Alchemist (Spell + Tool), each with its own sum
+  g = rig({ dice: 'R3 R3 B2 Y3', units: ['Warlord of Bones: R1'], rival: ['Sir Aldric: R1'], rivalDice: '' });
+  const u = g.p.units[0];
+  assert.match(chk(g.st, { type: 'activate', id: u.id, track: 0, dice: g.ids.slice(0, 3) }).error, /Place/, 'pairs are placed whole');
+  assert.ok(act(g.st, 'activate', u.id, { track: 0, dice: g.ids }).ok);
+  while (g.st.pending.length) E.apply(g.st, { type: 'choose', skip: true });
+  assert.equal(E.attackOf(u), 4, '1 printed + a black and two shared spaces'); assert.equal(g.q.strength, 9, 'no card with Ward: the yellow hand takes 1 Strength');
+  // Dominion: its black spaces count as Defense and Ward; every space gives a benefit, none costs anything
+  const val = (x) => { const n = unit(x); return [E.guardOf(n, 'attack'), E.guardOf(n, 'spell')]; };
+  assert.deepEqual(val('Warlord of Night: R1 / / R3'), [2, 2]); assert.deepEqual(val('Warlord of Night: R1 / / R3 Y2 R4 R4 R4'), [5, 5]);
+  CARDS.filter((c) => c.faction === 'warlord').forEach((c) => c.tracks.forEach((tr) => tr.slots.forEach((sl, i) => {
+    assert.ok(sl.fx.length, `${c.name}: space ${i + 1} gives a benefit`); assert.ok(!sl.s && !sl.g, `${c.name}: space ${i + 1} costs nothing`);
+  })));
+  // it can be attacked both ways
+  g = rig({ units: ['Sir Aldric: R1', 'Aldwin: B1'], rival: ['Warlord of Iron: R1'] });
+  assert.deepEqual([E.targets(g.st, g.p, 'attack').length, E.targets(g.st, g.p, 'spell').length], [1, 1]);
+});
+
 test('end of an Age: Legacy Glory for cards retired in it, Veteran Glory for survivors', () => {
   const gl = (n) => find(n).glory, g = rig({ dice: '', units: ['Sir Godfrey: R1 R1 R1', 'Tremor-9: R1 R1 R1', 'Aldwin: B1 B1 B1', 'Selene: '] }), p = g.p;
   p.retired = ['Sir Aldric', 'Dame Evelyne', 'Garrik', 'Sir Baldwin'].map((n) => find(n).id); p.retired.forEach((id, i) => { p.retiredIn[id] = i === 3 ? 1 : 2; });
@@ -552,7 +578,7 @@ test('end of an Age: Legacy Glory for cards retired in it, Veteran Glory for sur
 });
 
 test('end of the game: 2 Glory for each Strength, and Battle Glory', () => {
-  const g = rig({}), T = ['Sir Mortain', 'Sir Aldric', 'Bloodfang', 'Dreadlord Varkhul'].map((n) => find(n)), [k1, k2, b, w] = T.map((c) => c.glory);
+  const g = rig({}), T = ['Sir Mortain', 'Sir Aldric', 'Bloodfang', 'Warlord of Souls'].map((n) => find(n)), [k1, k2, b, w] = T.map((c) => c.glory);
   g.st.age = 3; g.st.round = 8; g.p.trophies = T.map((c) => c.id); g.p.strength = 7; g.q.strength = 4;
   const battle = k1 * 2 + k2 * 2 + b * 3 + w * 2; // Beast: itself and two Knights; Warlord: itself and the Beast
   assert.equal(E.battleGlory(g.p), battle); end(g.st); end(g.st);

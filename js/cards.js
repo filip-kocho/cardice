@@ -265,11 +265,22 @@
     bonus: [per('mage', [{ t: 'glory', n: HB[r].ga }]), swap(r), own('alchemist', HB[r].own)],
     reserveFx: [], tracks: [alchOff(shapeOf(sv), m, e), alchDef(age)] }));
 
-  // WARLORDS  only Dreadlord Varkhul is designed; the other five are PLACEHOLDERS on his template
-  [[19,3,'Warlord of Ash'],[20,4,'Warlord of Iron'],[21,6,'Warlord of Storms'],[22,9,'Warlord of Bones'],[23,18,'Warlord of Night'],[24,18,'Dreadlord Varkhul']]
-    .forEach(([sv, g, n], i) => add('warlord', 3, 4, sv, g, n, { placeholder: sv < 24, art: numbered('warlord', i),
-      recruit: ['R', 'B', 'Y', 'RBY', 'RBY'], recruitGlory: [], summon: ['R', 'R', 'B', 'B', 'Y', 'Y'], summonPenalty: [], reserve: null,
-      bonus: [per('knight', [{ t: 'strength', n: 4 }])], reserveFx: [], abilityDice: 'R', tracks: [attack(4), defense(4)] }));
+  // WARLORDS  all three hybrids in one card [PROPOSAL, to be tested]: each line is three pairs, one from each hybrid, in the order
+  // Machine, Beast, Alchemist. Command (Attack + Spell + Tool): Attack + Tool, Attack + Spell, Spell + Tool; each pair has its own exact sum.
+  // Dominion (Defense + Ward + Construct): Defense + Construct, Defense + Ward, Ward + Construct; its black spaces count as Defense and Ward.
+  // Every space gives a benefit, and none costs anything [designer].
+  const warlordOff = (m, last) => border({ kind: ['attack', 'spell', 'tool'], stops: [2, 4, 6],
+    groups: [{ from: 0, to: 1, sum: m[0] }, { from: 2, to: 3, sum: m[1] }, { from: 4, to: 5, sum: m[2] }], slots: [
+    slot(roll('*', 1)), slot(S, { rel: '<=' }), slot(W), slot(grow('ward'), { rel: '<=' }), slot(H), slot(last, { rel: '<=' })] }, 'kttwww');
+  const warlordDef = () => border({ kind: ['defense', 'ward', 'construct'], groups: [], stops: six, slots: [
+    slot(gain('*')), slot(gain('***'), { rel: '!=' }), slot(grow('defense'), { rel: '!=' }), slot(grow('ward'), { rel: '>=' }),
+    slot(H, { rel: '>=' }), slot(again)] }, 'kgkkkg');
+  [[19,3,'Warlord of Ash',[9,8,7],'+attack'],[20,4,'Warlord of Iron',[8,7,6],'+defense'],[21,6,'Warlord of Storms',[7,6,5],'-ward'],
+   [22,9,'Warlord of Bones',[6,5,4],'-defense'],[23,18,'Warlord of Night',[5,4,3],'-attack'],[24,18,'Warlord of Souls',[5,4,3],'+ward']]
+    .forEach(([sv, g, n, m, e], i) => add('warlord', 3, 4, sv, g, n, { art: numbered('warlord', i),
+      recruit: ['R', 'B', 'Y', 'RBY', 'RBY'], recruitGlory: [], summon: ['R', 'R', 'B', 'B', 'Y', 'Y'], summonPenalty: [], reserve: null, reserveFx: [], abilityDice: 'RBY',
+      bonus: [per('machine', [{ t: 'exchange', give: '***', get: '***' }]), per('beast', [{ t: 'strength', n: 4 }]), per('alchemist', [{ t: 'glory', n: 8 }]), own('warlord', 6)], // one part for each hybrid in play, like a hybrid's parts for its commons
+      tracks: [warlordOff(m, effect(e)), warlordDef()] }));
   // Sums are exact [RULE], but on a few hybrids the signs make the printed number impossible: those use the lowest total that can be made [PROV].
   const OKAY = { '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '=': (a, b) => a === b, '!=': (a, b) => a !== b };
   CARDS.forEach((c) => c.tracks.forEach((t) => t.groups.forEach((g) => {

@@ -26,7 +26,7 @@
   // dice given as 'RR*' -> grouped mini dice with counts
   function diceGroup(spec) {
     const n = {}; [...spec].forEach((c) => { n[c] = (n[c] || 0) + 1; });
-    return Object.entries(n).map(([c, k]) => mini(c, k > 1 ? k : '')).join('');
+    return Object.entries(n).map(([c, k]) => mini(c, k > 1 || spec === '*' ? k : '')).join(''); // a lone die of any colour shows its 1, or it vanishes on a grey space
   }
 
   function fxIcon(f) {
@@ -53,7 +53,8 @@
     const slots = track.slots.map((s, i) => {
       const fx = s.fx.map(fxIcon).join('') + (track.thunder && track.thunder.from === i ? ic('bolt', 'spark') : '');
       const pen = (s.s ? fist('−' + s.s) : '') + (s.g ? laurel('−' + s.g) : '');
-      return `<span class="slot ${tone} ${s.opt ? 'opt' : ''} b-${s.b} ${fresh.includes(dice[i]) ? 'fresh' : ''}">${dice[i] ? die(dice[i]) : fx + pen}</span>`;
+      const as = s.as ? `<i class="as">${ic(s.as[0])}</i>` : ''; // this space protects in one way only
+      return `<span class="slot ${tone} ${s.opt ? 'opt' : ''} b-${s.b} ${fresh.includes(dice[i]) ? 'fresh' : ''}">${dice[i] ? die(dice[i]) : as + fx + pen}</span>`;
     }).join('');
     const rels = track.slots.map((s, i) => (s.rel ? `<em class="rel" style="left:${i * 6.2 - 0.3}em"><b>${REL[s.rel]}</b></em>` : '')).join('');
     const mins = track.groups.map((g) => `<em class="min ${track.slots[g.from].opt ? 'opt' : ''}" style="left:${((g.from + g.to) / 2) * 6.2 + 2.95}em"><b>${g.sum}</b></em>`).join('');
@@ -64,7 +65,7 @@
   // black box: the value printed on the card; in play it shows the total with dice
   function kindHTML(track, unit) {
     const k = track.kind.find((x) => ['attack', 'defense', 'ward'].includes(x)), icons = track.kind.map((x) => ic(x)).join('');
-    return k ? `<span class="kind"><span class="has">${icons}<b>${unit ? E.valueOf(unit, k) : E.CFG.printedValue}</b></span></span>` : `<span class="kind">${icons}</span>`;
+    return k ? `<span class="kind n${track.kind.length}"><span class="has">${icons}<b>${unit ? E.valueOf(unit, k) : E.CFG.printedValue}</b></span></span>` : `<span class="kind">${icons}</span>`;
   }
 
   const incomeHTML = (card) => {
@@ -177,8 +178,9 @@
     const white = bs.every((b) => b === 'w'), black = bs.every((b) => b === 'k'), build = bs.includes('g');
     const stay = white ? 'These dice return to your free pool at the end of your turn.' : build ? (bs.includes('k') ? 'These dice stay. You can go on building on later turns, but fill neighbouring black spaces in one turn: you cannot add more to them later. The gears' : 'These dice stay; add more on later turns. The gears') + ' with an arrow let you empty a Construct row, so its benefits can be earned again.' : black ? 'These dice are spent: they stay on the card and go to the common pool when it leaves play. Place them all in one turn: you cannot add more later.' : 'Dice on black spaces are spent: they stay until the card leaves play, then go to the common pool. Fill neighbouring black spaces in one turn: you cannot add more later. Dice on white spaces return at the end of your turn. A black and white space belongs to both actions and its die is spent.';
     const k = track.kind, what = k.includes('attack') ? ' The card already has 1 Attack; each die here adds 1. You may leave spaces empty.' : k.includes('defense') || k.includes('ward') ? ` The card already has 1 ${k.filter((x) => x !== 'construct').map((x) => cn[x]).join(' and 1 ')}; each die here${bs.includes('g') ? ' on a black space' : ''} adds 1. You may leave spaces empty.` : '';
+    const only = track.slots.some((s) => s.as) ? ' A space with a faint shield counts only as Defense, one with a faint hand only as Ward.' : '';
     const bolt = k.includes('spell') ? ` Each yellow hand you complete attacks with 1. The rival card you choose loses one Ward die; with no Ward dice it is defeated. If your rival has no card with Ward, they lose 1 Strength. A rival Mage, Beast or Alchemist strikes back with ${root.CONFIG.spellStrikeBack} against this card’s Ward.` : '';
-    return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
+    return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${only}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 
   root.View = { esc, ic, die, mini, card, strip, lower, say, sayAll, explain, laurel, fist, signed, cn, pips };

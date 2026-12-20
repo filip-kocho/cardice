@@ -183,13 +183,13 @@ button.die[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 0 0 3px #f
 .bonus>div{flex:1;display:flex;justify-content:space-evenly;align-items:center}
 .bonus>div>span{display:inline-flex;align-items:center;gap:.15em}
 .bonus b{font-size:2.2em}.bonus>div>span>.ic{font-size:3.8em}.bonus .num b{font-size:1.8em}.bonus .num.fist b{font-size:1.6em}
-.bonus.b3>div>span{zoom:.78}
+.bonus.b3>div>span{zoom:.78}.bonus.b4>div>span{zoom:.62}.bonus.b4>div{justify-content:space-between}
 .tracks{position:absolute;left:.8em;right:.8em;top:49.6em}
 .track{height:7.5em;display:flex;align-items:center;padding-left:.6em;margin-bottom:.1em;position:relative}
 .kind{width:9.4em;display:flex;align-items:center;justify-content:center;gap:.2em}
 .kind .ic{font-size:4.4em}
 .has{height:5.9em;min-width:5.9em;padding:0 .3em;border:.28em solid #000;border-radius:1.1em;display:flex;align-items:center;justify-content:center;position:relative}
-.has .ic{font-size:3.9em}
+.has .ic{font-size:3.9em}.kind.n3 .has{padding:0 .15em}.slot>.as{opacity:.5;display:contents}.slot>.as .ic{font-size:3.6em}.kind.n3 .has .ic{font-size:2.45em}
 .has>b{position:absolute;right:-.45em;bottom:-.35em;min-width:1.35em;height:1.35em;border-radius:50%;background:#000;color:#fff;font-size:2.1em;line-height:1.35;text-align:center}
 .slots{display:flex;gap:.5em;position:relative}
 .slots .num{color:#fff}.slots .num.fist{color:#000}
@@ -206,6 +206,7 @@ button.die[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 0 0 3px #f
 .k-rally{background:linear-gradient(90deg,#4472c4,#888)}.k-income{background:linear-gradient(90deg,#ffc000,#888)}
 .k-attack-tool{background:linear-gradient(#f22,#92d050)}.k-defense-construct{background:linear-gradient(#12b0f5,#ed7d31)}
 .k-attack-spell{background:linear-gradient(#f22,#7030a0)}.k-defense-ward{background:linear-gradient(#12b0f5,#ffd966)}
+.k-attack-spell-tool{background:linear-gradient(#f22,#7030a0,#92d050)}.k-defense-ward-construct{background:linear-gradient(#12b0f5,#ffd966,#ed7d31)}
 .k-spell-tool{background:linear-gradient(#7030a0,#92d050)}.k-ward-construct{background:linear-gradient(#ffd966,#ed7d31)}
 .inc{flex:1;display:flex;align-items:center;justify-content:center;gap:.6em;padding-right:8em}
 .inc .mini{font-size:1.3em}.inc>.ic{font-size:4.4em}.inc>b{font-size:2.6em}

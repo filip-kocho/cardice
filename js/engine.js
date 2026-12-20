@@ -180,10 +180,10 @@
 
   // ---------------------------------------------------------------- battle values
   const lineOf = (card, kinds) => card.tracks.findIndex((t) => t.kind.some((k) => kinds.includes(k)));
-  const solid = (track, dice) => dice.filter((d, i) => d && (track.slots[i].b === 'k' || track.slots[i].b === 't'));
+  const solid = (track, dice, kinds) => dice.filter((d, i) => d && (track.slots[i].b === 'k' || track.slots[i].b === 't') && (!kinds || !track.slots[i].as || track.slots[i].as.some((k) => kinds.includes(k)))); // `as`: a space that counts for only one protection
   function lineDice(u, kinds) { // dice that count as Attack, Defense or Ward on this card
     const card = byId[u.id], i = lineOf(card, kinds);
-    return i < 0 ? [] : solid(card.tracks[i], u.tracks[i]);
+    return i < 0 ? [] : solid(card.tracks[i], u.tracks[i], kinds);
   }
   const GUARD = { attack: 'defense', spell: 'ward' }; // what stops what
   const hasLine = (id, kinds) => lineOf(byId[id], kinds) >= 0;
@@ -480,7 +480,7 @@
     const card = byId[u.id], i = lineOf(card, [kind]);
     if (i < 0) return null;
     const t = card.tracks[i], spaces = u.tracks[i], k = firstFree(spaces), sl = t.slots[k];
-    if (!sl || !stopsFrom(t, spaces).includes(1) || (kind !== 'construct' && sl.b !== 'k' && sl.b !== 't')) return null;
+    if (!sl || !stopsFrom(t, spaces).includes(1) || (kind !== 'construct' && sl.b !== 'k' && sl.b !== 't') || (sl.as && !sl.as.includes(kind))) return null;
     let vals = [1, 2, 3, 4, 5, 6].filter((v) => !sl.rel || !k || !spaces[k - 1] || REL[sl.rel](spaces[k - 1].v, v));
     const g = t.groups.find((x) => k >= x.from && k <= x.to), ends = (i, last, left) => (i > g.to ? left === 0 : left > 0 && [1, 2, 3, 4, 5, 6].some((v) => (!t.slots[i].rel || REL[t.slots[i].rel](last, v)) && ends(i + 1, v, left - v)));
     if (g) { // the linked spaces must still be able to reach their exact total

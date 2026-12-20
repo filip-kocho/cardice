@@ -241,7 +241,7 @@ warlord-03.jpg  Warlord of Storms
     https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/undead/wraith.webp
 warlord-04.jpg  Warlord of Bones
     https://github.com/wesnoth/wesnoth/blob/master/data/core/images/portraits/undead/death-knight.webp
-warlord-06.jpg  Dreadlord Varkhul
+warlord-06.jpg  Warlord of Souls
     https://github.com/wesnoth/wesnoth/blob/master/data/campaigns/The_Rise_Of_Wesnoth/images/portraits/jevyan.webp
 
 

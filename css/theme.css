@@ -136,6 +136,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .k-rally{background:linear-gradient(90deg,#86b0ee,#8ba1c4)}.k-income{background:linear-gradient(90deg,#fcd05a,#e8cf94)}
 .k-attack-tool{background:linear-gradient(#f7776a,#a5d46d)}.k-defense-construct{background:linear-gradient(#63bdec,#f7a261)}
 .k-attack-spell{background:linear-gradient(#f7776a,#b483dc)}.k-defense-ward{background:linear-gradient(#63bdec,#fbd75f)}
+.k-attack-spell-tool{background:linear-gradient(#f7776a,#b483dc,#a5d46d)}.k-defense-ward-construct{background:linear-gradient(#63bdec,#fbd75f,#f7a261)}
 .k-spell-tool{background:linear-gradient(#b483dc,#a5d46d)}.k-ward-construct{background:linear-gradient(#fbd75f,#f7a261)}
 .track{box-shadow:inset 0 .25em .3em #ffffff4d}
 .in .on{box-shadow:0 0 0 .55em #fff,0 0 0 1.1em #f0a92f}

@@ -82,7 +82,7 @@ node test/balance.js 20            # the computer plays itself, for balancing
 
 ## Status
 
-Playable and in active development. Some rules are still on trial, and most of the Warlord cards are placeholders.
+Playable and in active development. Some rules are still on trial, and the six Warlords are a first proposal still to be tested.
 
 Found a bug or have an idea? [Open an issue](https://github.com/filip-kocho/cardice/issues).
 
