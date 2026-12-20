@@ -6,7 +6,12 @@ Changes: cropped, resized, put on a plain background where needed, and saved as 
 You may reuse these pictures, changed or not, under the license given for each.
 
 
+The full GPL texts are in the folder licenses, next to this file.
+
+
 1. GNU General Public License, version 2 or any later version
+   (Wesnoth pictures added since July 2017 may instead be under CC BY-SA 4.0:
+   https://wiki.wesnoth.org/Wesnoth:Copyrights)
    https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
    Portraits from Battle for Wesnoth (https://www.wesnoth.org/) and its add-ons
    War of Legends and Bob's RPG Era. Copyright (C) the Battle for Wesnoth

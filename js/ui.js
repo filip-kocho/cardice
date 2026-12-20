@@ -12,7 +12,7 @@
   let trade = null;             // a free action waiting for a colour or a die
   let hint = null;              // what Suggest shows: { key, at, list, i }
   let aim = null;               // rival card chosen for an attack or a spell strike
-  let sheet = null;             // 'rules' | 'cards' | 'log' | 'new'
+  let sheet = null;             // 'rules' | 'cards' | 'log' | 'new' | 'credits'
   let page = 0, cat = { tab: 'knight', age: 0, pick: null }, listTop = 0; // what is open in How to play and in the catalog
   let undo = null;              // snapshot before the last action that rolled nothing
   let lastDice = {};            // for the roll animation
@@ -502,6 +502,19 @@
 
   const logSheet = () => `<h2>Game log</h2><div class="logl">${G.log.slice().reverse().map((l) => `<div style="${l.p !== null ? color(G.players[l.p]) : ''}">${'I'.repeat(l.age)}.${l.round} ${l.p !== null ? `<b>${esc(G.players[l.p].name)}</b> ` : ''}${esc(l.text)}</div>`).join('')}</div>`;
 
+  // The licenses of the pictures ask for this: who made them, where the full list is, and under which terms.
+  const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+  const creditsSheet = () => `<h2>Credits</h2>
+    <p><b>Game design and rules:</b> Filip Kochoski.</p>
+    <p><b>Card pictures</b> are free works by other artists, cropped and resized for the cards:</p>
+    <ul>
+      <li>${link('https://www.wesnoth.org/', 'Battle for Wesnoth')} contributors, and the add-ons War of Legends and Bob’s RPG Era: GNU GPL 2 or later, or CC BY-SA 4.0 for newer pictures</li>
+      <li>Archaic Era by doofus-01 and contributors, and Era of Magic by inferno8 and contributors: CC BY-SA 4.0</li>
+      <li>From ${link('https://opengameart.org/', 'OpenGameArt')}: Dape, Justin Nichol, Ironthunder, Ameilee Sullivan (shared by snowdrop), killyoverdrive, Skorpio, nubux and Gman2099, under GPL, CC BY-SA or CC0</li>
+    </ul>
+    <p>${link('assets/art/CREDITS.txt', 'Every picture with its artist, source and license')}. License texts: ${link('assets/art/licenses/GPL-2.0.txt', 'GPL 2')}, ${link('assets/art/licenses/GPL-3.0.txt', 'GPL 3')}, ${link('https://creativecommons.org/licenses/by-sa/3.0/', 'CC BY-SA 3.0')}, ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.</p>
+    <p><b>Sounds and music</b> (all CC0): Kenney, StarNinjas, rubberduck, JaggedStone, Kistol and RandomMind. ${link('assets/sounds/CREDITS.txt', 'Full list')}.</p>`;
+
   function modal() {
     const m = $('#modal'), old = m.querySelector('.bookbody'), bar = m.querySelector('.cattabs,.chapters');
     const at = old ? [old.dataset.at, old.scrollTop, bar.scrollLeft] : ['', 0, 0], was = m.innerHTML !== '', key = m.contains(document.activeElement) && document.activeElement.dataset.key;
@@ -509,6 +522,7 @@
     if (G && G.reports.length) { html = reportSheet(G.reports[0]); btn = `<button class="btn main" data-act="report" data-key="rep">${G.reports[0].final ? 'See the board' : 'Continue'}</button>`; }
     else if (sheet === 'rules' || sheet === 'cards') { size = 'wide'; btn = ''; html = sheet === 'rules' ? Guide.how(page) : Guide.catalog(cat); }
     else if (sheet === 'log') html = logSheet();
+    else if (sheet === 'credits') html = creditsSheet();
     else if (sheet === 'new') { size = 'narrow'; html = '<h2>Leave this game?</h2><p>Your saved game will be replaced when you start another.</p>'; btn = '<div class="acts"><button class="btn" data-act="shut">Keep playing</button><button class="btn main" data-act="home">Leave</button></div>'; }
     m.innerHTML = html ? `<div class="veil"><div class="sheet ${size}" role="dialog" aria-modal="true">${html}${btn}</div></div>` : '';
     $('#app').inert = !!html;
@@ -571,7 +585,7 @@
       <div class="seg" role="radiogroup" aria-label="Opponent"><label><input type="radio" name="mode" value="bot" checked>Play the computer</label><label><input type="radio" name="mode" value="two">Two players, one screen</label></div>
       <label class="field">Player 1<input name="a" maxlength="16" value="Player 1"></label>
       <label class="field" id="p2" hidden>Player 2<input name="b" maxlength="16" value="Player 2"></label>
-      <div class="acts">${can ? '<button type="button" class="btn" data-act="resume">Resume saved game</button>' : ''}<button type="button" class="btn" data-act="story">The story</button><button type="button" class="btn" data-act="rules">How to play</button><button type="button" class="btn" data-act="cards">Card catalog</button><button class="btn main">Start game</button></div></form></main>`;
+      <div class="acts">${can ? '<button type="button" class="btn" data-act="resume">Resume saved game</button>' : ''}<button type="button" class="btn" data-act="story">The story</button><button type="button" class="btn" data-act="rules">How to play</button><button type="button" class="btn" data-act="cards">Card catalog</button><button type="button" class="btn" data-act="credits">Credits</button><button class="btn main">Start game</button></div></form></main>`;
   }
 
   function render() {
@@ -651,6 +665,7 @@
     catPick(el) { listTop = $('.bookbody').scrollTop; cat.pick = el.dataset.pick; modal(); $('[data-key=cback]').focus({ preventScroll: true }); },
     catStep(el) { const l = Guide.shown(cat), x = l[l.findIndex((c) => c.id === cat.pick) + +el.dataset.n]; if (x) { cat.pick = x.id; modal(); } },
     catBack() { const was = cat.pick; cat.pick = null; modal(); $('.bookbody').scrollTop = listTop; const el = $(`[data-pick="${was}"]`); if (el) el.focus({ preventScroll: true }); },
+    credits() { sheet = 'credits'; modal(); },
     log() { sheet = 'log'; modal(); },
     new() { if (G.status === 'over') { home(); modal(); } else { sheet = 'new'; modal(); } },
     home() { sheet = null; home(); modal(); },
@@ -660,7 +675,7 @@
     beat() { if (beat < TALE.length - 1) { beat++; tell(); } else ON.leave(); },
     leave() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* storage may be blocked */ } home(); },
   };
-  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', catTab: 'page', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page' };
+  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', catTab: 'page', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page', credits: 'page' };
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && CLICK[el.dataset.act]) Fx.sound(CLICK[el.dataset.act]); if (el && !el.disabled && ON[el.dataset.act]) ON[el.dataset.act](el); });
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); }
