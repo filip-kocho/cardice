@@ -1,0 +1,288 @@
+/* Card data, transcribed from the "Cardice Ages of Power" card sheets.
+   48 cards per Age. Independent of both engine and interface.
+
+   Ability track = { kind, slots:[slot], groups:[{from,to,min}], stops:[n], thunder }
+   slot = { b, rel, fx:[effects], g, s, opt }
+     b    printed border:  w white  die returns to the pool
+                           k black  die stays on the card
+                           g grey   construction: stays until the row is refreshed, gives no protection
+                           t black/white  shared by both halves of a hybrid: stays, and counts for the sum
+     rel  how this die must compare with the previous one:  <  >  =  !=  <=  >=
+     fx   rewards for covering the space       g / s  Glory / Strength penalty
+     opt  printed with a dotted border
+   groups: those spaces must sum to at least `min`
+   stops: how many spaces may be filled when you finish placing
+   thunder: the group marked with lightning, a quick action playable on any turn      */
+(function (root) {
+  const FACTIONS = {
+    knight:    { name: 'Knights',    one: 'Knight',    dice: 'R',   color: '#c00000', age: 1 },
+    mage:      { name: 'Mages',      one: 'Mage',      dice: 'B',   color: '#2f5597', age: 1 },
+    engineer:  { name: 'Engineers',  one: 'Engineer',  dice: 'Y',   color: '#bf9000', age: 1 },
+    worker:    { name: 'Workers',    one: 'Worker',    dice: 'RBY', color: '#7a7a7a', age: 1 },
+    machine:   { name: 'Machines',   one: 'Machine',   dice: 'RY',  color: '#c55a11', age: 2 },
+    beast:     { name: 'Beasts',     one: 'Beast',     dice: 'RB',  color: '#7030a0', age: 2 },
+    alchemist: { name: 'Alchemists', one: 'Alchemist', dice: 'BY',  color: '#385723', age: 2 },
+    warlord:   { name: 'Warlords',   one: 'Warlord',   dice: 'RBY', color: '#111111', age: 3 },
+  };
+
+  // ---- effects ----
+  const grow = (c) => ({ t: 'add', c });                  // white icon: one die from the common pool on that line of your card
+  const brk = (c) => ({ t: 'break', c });                 // yellow icon: remove one such die from a rival card
+  const time = (n = 1) => ({ t: 'time', n });             // hourglass: one die from the common pool on the next summon space of your card
+  const set = (c) => ({ t: 'set', c });                   // die with "?": choose its value
+  const roll = (c, n = 99) => ({ t: 'reroll', c, n });    // reroll up to n single dice; 99 = one whole colour
+  const gain = (s) => ({ t: 'gain', dice: s });           // 'RR*' : two red + one of choice, all to the free pool
+  const again = { t: 'refresh' };                         // gears + arrow: empty one of your construction rows
+  const max9 = (c) => ({ t: 'max', c });
+
+  const slot = (fx, o = {}) => Object.assign({ fx: fx ? [].concat(fx) : [] }, o);
+  const six = [1, 2, 3, 4, 5, 6];
+  const border = (track, b) => { track.slots.forEach((x, i) => { x.b = b[i] || b[0]; }); return track; };
+  const effect = (e) => (e[0] === '+' ? grow(e.slice(1)) : brk(e.slice(1)));
+
+  // ---- the plain chains: Attack < , Defense > , Ward = ----
+  function chain(kind, rel, free, pen) {
+    return border({ kind: [kind], groups: [], stops: six, slots: six.map((n) =>
+      slot(null, { rel: n > 1 ? rel : null, [pen]: n > free ? n - free : 0 })) }, 'k');
+  }
+  const attack = (free) => chain('attack', '<', free, 'g');
+  const defense = (free) => chain('defense', '>', free, 's');
+  const ward = (free) => chain('ward', '=', free, 's');
+
+  // ---- sum tracks (Spell and Tool share their printed shapes) ----
+  // shape 1: two / two / two     shape 2: three + three
+  // shape 3: four + two          shape 4: five + one
+  function sumTrack(kind, shape, mins, r) {
+    const o = { opt: 1 };
+    if (shape === 1) return { kind, stops: [2, 4, 6],
+      groups: [{ from: 0, to: 1, min: mins[0] }, { from: 2, to: 3, min: mins[1] }, { from: 4, to: 5, min: mins[2] }],
+      slots: [slot(), slot(r[0]), slot(null, { ...o, g: 1 }), slot(r[1], o), slot(null, { ...o, g: 2 }), slot(r[2], o)] };
+    if (shape === 2) return { kind, stops: [3, 6],
+      groups: [{ from: 0, to: 2, min: mins[0] }, { from: 3, to: 5, min: mins[1] }],
+      slots: [slot(r[0]), slot(), slot(r[1]), slot(null, { ...o, g: 1 }), slot(null, o), slot(r[2], o)] };
+    if (shape === 3) return { kind, stops: [4, 6],
+      groups: [{ from: 0, to: 3, min: mins[0] }, { from: 4, to: 5, min: mins[1] }],
+      slots: [slot(), slot(r[0]), slot(r[1]), slot(r[2]), slot(null, { ...o, g: 1 }), slot(r[3], o)] };
+    return { kind, stops: [5, 6], groups: [{ from: 0, to: 4, min: mins[0] }],
+      slots: [slot(r[0]), slot(r[1]), slot(), slot(r[2]), slot(r[3]), slot(r[4], o)] };
+  }
+  const W = brk('ward'), H = time();
+  function spell(shape, mins, e) {
+    const x = effect(e);
+    const r = { 1: [W, H, x], 2: [W, H, x], 3: [W, W, H, x], 4: [W, W, H, H, x] }[shape];
+    const t = border(sumTrack(['spell'], shape, mins, r), 'w');
+    const from = [0, 4, 3, 4, 5][shape];
+    t.thunder = { from, to: 5, min: shape === 4 ? 1 : mins[mins.length - 1] };
+    return t;
+  }
+  function tool(shape, mins, c) { // c = colours of the "?" dice, * = any
+    const S = set('*');
+    const r = shape <= 2 ? [set(c[0]), set(c[1]), H] : shape === 3 ? [S, S, S, H] : [S, S, S, S, H];
+    return border(sumTrack(['tool'], shape, mins, r), 'w');
+  }
+
+  const K = grow('construct');
+  const constructI = (a, b) => border({ kind: ['construct'], groups: [], stops: six, slots: [
+    slot(), slot(gain(a), { rel: '!=' }), slot(null, { rel: '!=', g: 3 }),
+    slot(gain(b), { rel: '!=' }), slot(null, { rel: '!=', g: 1 }), slot(again, { rel: '!=' })] }, 'g');
+  const constructII = () => border({ kind: ['construct'], groups: [], stops: six, slots: [
+    slot(), slot(null, { rel: '!=' }), slot(gain('****'), { rel: '!=' }),
+    slot(null, { rel: '!=', g: 2 }), slot(null, { rel: '!=', g: 1 }), slot(again, { rel: '!=' })] }, 'g');
+  const constructIII = (m) => border({ kind: ['construct'], groups: [], stops: six, slots: [
+    slot(), slot(null, { rel: '!=' }), slot(null, { rel: '!=' }), slot(gain('*****'), { rel: '!=' }),
+    slot(null, { rel: '!=', g: 1 }), slot(m ? max9(m) : again, { rel: '!=' })] }, 'g');
+
+  // ---- Workers ----
+  const ANY = roll('*');
+  const rallyA = (c, n) => border({ kind: ['rally'], stops: [2, 4, 6], groups: [{ from: 4, to: 5, min: n }], slots: [
+    slot(), slot(roll('*', 2), { rel: '<' }), slot(null, { opt: 1, g: 1 }), slot(roll(c), { rel: '=', opt: 1 }),
+    slot(null, { opt: 1, g: 2 }), slot(K, { opt: 1 })] }, 'w');
+  const rallyB = (c, n) => border({ kind: ['rally'], stops: [3, 6], groups: [{ from: 3, to: 5, min: n }], slots: [
+    slot(), slot(roll('*', 3), { rel: '<' }), slot(roll(c), { rel: '>' }),
+    slot(null, { opt: 1, g: 1 }), slot(null, { opt: 1 }), slot(K, { opt: 1 })] }, 'w');
+  const rallyC = (n) => border({ kind: ['rally'], stops: [4, 6], groups: [{ from: 4, to: 5, min: n }], slots: [
+    slot(), slot(roll('R'), { rel: '<' }), slot(roll('B'), { rel: '=' }), slot(roll('Y'), { rel: '>' }),
+    slot(null, { opt: 1, g: 1 }), slot(K, { opt: 1 })] }, 'w');
+  const rallyD = () => border({ kind: ['rally'], stops: [5, 6], groups: [], slots: [
+    slot(), slot(ANY, { rel: '<' }), slot(ANY, { rel: '=' }), slot(ANY, { rel: '>' }), slot(ANY, { rel: '!=' }),
+    slot(K, { opt: 1 })] }, 'w');
+
+  // ---- hybrids ----
+  const S = set('*');
+  function offence(kind, shape, n, r1, r2, last, chained) {
+    const le = chained ? '<=' : null;
+    if (shape === 1) return border({ kind, stops: [1, 2, 5, 6], groups: [{ from: 2, to: 4, min: n }], slots: [
+      slot(), slot(null, { rel: '<' }), slot(r1, { rel: '<=' }), slot(), slot(r2), slot(last, { rel: '<=', opt: 1 })] }, 'kkwwww');
+    if (shape === 2) return border({ kind, stops: [1, 2, 3, 6], groups: [{ from: 2, to: 5, min: n }], slots: [
+      slot(), slot(null, { rel: '<' }), slot(chained ? r1 : null, { rel: '<=' }), slot(r1), slot(r2), slot(last)] }, 'kktwww');
+    return border({ kind, stops: [1, 2, 3, 4, 6], groups: [{ from: 1, to: 5, min: n }], slots: [
+      slot(), slot(r1, { rel: '<' }), slot(r1, { rel: le }), slot(null, { rel: le }), slot(r2), slot(last)] }, 'ktttww');
+  }
+  const machineOff = (shape, n) => offence(['attack', 'tool'], shape, n, S, S, H, false);
+  const beastOff = (shape, n, e) => offence(['attack', 'spell'], shape, n, W, H, effect(e), true);
+  const machineDef = (age) => border({ kind: ['defense', 'construct'], groups: [], stops: six, slots: age === 2
+    ? [slot(), slot(null, { rel: '>=' }), slot(gain('****'), { rel: '>=' }), slot(null, { rel: '>=', s: 1, g: 2 }),
+       slot(null, { rel: '!=', s: 2, g: 1 }), slot(again, { rel: '!=' })]
+    : [slot(), slot(null, { rel: '>=' }), slot(null, { rel: '>=' }), slot(gain('*****'), { rel: '>=' }),
+       slot(null, { rel: '!=', s: 1, g: 1 }), slot(again, { rel: '!=' })] }, age === 2 ? 'kkgkkg' : 'kkkkkg');
+  const beastDef = (free) => border({ kind: ['defense', 'ward'], groups: [], stops: six, slots: six.map((n) =>
+    slot(null, { rel: n > 1 ? '>=' : null, s: n > free ? n - free : 0 })) }, 'k');
+  const alchOff = (shape, mins, e) => {
+    const kind = ['spell', 'tool'], o = { opt: 1 }, x = e ? effect(e) : null;
+    if (shape === 1) return border({ kind, stops: [3, 6], groups: [{ from: 0, to: 2, min: mins[0] }, { from: 3, to: 5, min: mins[1] }],
+      slots: [slot(W), slot(), slot(S), slot(H, o), slot(null, o), slot(x, o)] }, 'w');
+    if (shape === 2) return border({ kind, stops: [4, 6], groups: [{ from: 0, to: 3, min: mins[0] }, { from: 4, to: 5, min: mins[1] }],
+      slots: [slot(W), slot(W), slot(S), slot(S), slot(H, o), slot(x, o)] }, 'w');
+    return border({ kind, stops: [5, 6], groups: [{ from: 0, to: 4, min: mins[0] }],
+      slots: [slot(W), slot(W), slot(), slot(S), slot(S), slot(H, o)] }, 'w');
+  };
+  const alchDef = (age) => border({ kind: ['ward', 'construct'], groups: [], stops: six, slots: age === 2
+    ? [slot(), slot(null, { rel: '=' }), slot(gain('****'), { rel: '=' }), slot(null, { rel: '=', s: 1, g: 2 }),
+       slot(null, { rel: '!=', s: 2, g: 1 }), slot(again, { rel: '!=' })]
+    : [slot(), slot(null, { rel: '=' }), slot(null, { rel: '=' }), slot(gain('*****'), { rel: '=' }),
+       slot(null, { rel: '=', s: 1, g: 1 }), slot(again, { rel: '!=' })] }, age === 2 ? 'kkgkkg' : 'kkkgkg');
+
+  // ---- assemble ----
+  const CARDS = [];
+  function add(faction, age, r, sv, glory, name, extra) {
+    const f = FACTIONS[faction];
+    CARDS.push(Object.assign({
+      id: `${faction}-${age}-${sv}-${r}-${name.split(' ').slice(0, 2).join('')}`.replace(/[^\w-]/g, ''),
+      name, faction, age, glory, summonValue: sv,
+      recruit: Array(r).fill(f.dice), recruitGlory: Array.from({ length: 4 - r }, (_, i) => i + 1),
+      summon: Array(age + 1).fill(f.dice),
+      summonPenalty: Array.from({ length: 5 - age }, (_, i) => ({ s: i + 1 })),
+      reserve: { dice: f.dice.length === 2 ? 2 : 1, glory },
+      abilityDice: f.dice, anchorReturns: false, income: null, art: faction + '-all',
+    }, extra));
+  }
+  const per = (f, fx) => ({ per: f, fx });
+
+  // KNIGHTS  [age, recruit dice, summon value, glory, name, art]
+  [[1,1,7,1,'Sir Aldric the Bold','a7'],[1,1,8,1,'Dame Evelyne of the Silver Crest','a8'],[1,1,9,2,'Sir Baldwin the Steadfast','a9'],
+   [1,1,10,2,'Sir Cedric Dawnblade','a10'],[1,1,11,3,'Dame Rosalind the Just','a11'],[1,1,12,3,'Sir Godfrey the Lion’s Fang','a12'],
+   [1,2,7,1,'Sir Bertram of the Twin Shields','b7'],[1,2,8,1,'Dame Isolde the Resolute','b8'],[1,2,9,2,'Sir Percival Strongarm','b9'],
+   [1,2,10,2,'Sir Alistair Ironhelm','b10'],[1,2,11,3,'Dame Lenore of the Silent Oath','b11'],[1,2,12,3,'Sir Tiberius the Unshaken','b12'],
+   [2,2,13,2,'Sir Draven the Phantom Knight','13'],[2,2,14,2,'Dame Seraphina the Bloodied Oath','14'],[2,2,15,3,'Sir Garren Duskbane','15'],
+   [2,2,15,3,'Sir Kaelith the Forsaken Blade','15b'],[2,3,16,4,'Lord Malric the Ravenborn','16'],[2,3,16,4,'Dame Myrrha the Veil Piercer','16b'],
+   [2,3,17,8,'Sir Zephar the Windborne Knight','17'],[2,3,18,8,'Sir Orion Starforged','18'],
+   [3,3,19,3,'Lord Thalion Skybreaker','19'],[3,3,20,4,'Sir Vaelrik Guardian of the Eternal Flame','20'],[3,3,21,6,'Sir Mortain the Black Blade','21'],
+   [3,4,22,9,'Dame Sylvara the Red Oathbearer','22'],[3,4,23,18,'Sir Veylan of the Hollow Order','23'],[3,4,24,18,'Sir Ural Shadowsun','24'],
+  ].forEach(([age, r, sv, g, n, art]) => add('knight', age, r, sv, g, n, {
+    art: 'knight-' + art, bonus: [per('knight', [{ t: 'strength', n: r }])], reserveFx: [H],
+    tracks: [attack(r), defense(age + 1)] }));
+
+  // MAGES  [age, r, sv, glory, name, spell shape, sums, closing icon: + white, yours / - yellow, the rival's]
+  [[1,1,7,1,'Aldwin the Emberhand',1,[6,5,4],'+attack'],[1,1,8,1,'Selene of the Whispering Winds',1,[6,5,4],'-attack'],
+   [1,1,9,2,'Thalos the Starborn',1,[5,4,3],'+defense'],[1,1,10,2,'Lyra Dawnweaver',1,[5,4,3],'-defense'],
+   [1,1,11,3,'Eldric Runecaller',1,[4,3,2],'+ward'],[1,1,12,3,'Vaelin the Frostbrand',1,[4,3,2],'-ward'],
+   [1,2,7,1,'Isara Moonpetal',2,[8,7],'+attack'],[1,2,8,1,'Orwin the Sparkcaster',2,[8,7],'-attack'],
+   [1,2,9,2,'Cyril the Arcane Novice',2,[7,6],'+defense'],[1,2,10,2,'Mira of the Shifting Veil',2,[7,6],'-defense'],
+   [1,2,11,3,'Talon the Stormtouched',2,[6,5],'+ward'],[1,2,12,3,'Veyla the Mirage Weaver',2,[6,5],'-ward'],
+   [2,2,13,2,'Xandor the Mindshaper',2,[8,7],'+attack'],[2,2,14,2,'Seraphis the Flamebinder',2,[7,6],'-attack'],
+   [2,2,15,3,'Eldora the Echoing Song',2,[6,5],'+defense'],[2,2,15,3,'Kaedrin Voidtouched',2,[6,5],'-defense'],
+   [2,3,16,4,'Nyssa the Spellforged',3,[7,6],'+defense'],[2,3,16,4,'Varian the Chronomancer',3,[7,6],'+attack'],
+   [2,3,17,8,'Orris the Phantom Sage',3,[6,5],'-defense'],[2,3,18,8,'Zyrris Keeper of the Everspark',3,[6,5],'-attack'],
+   [3,3,19,3,'Malzareth the Eternal',3,[9,8],'+ward'],[3,3,20,4,'Sylvaris the Starlit Ascendant',3,[8,7],'-ward'],
+   [3,3,21,6,'Itharion Master of the Veil',3,[7,6],'+defense'],[3,4,22,9,'Velmora the Arcane Titan',4,[6],'+attack'],
+   [3,4,23,18,'Dravios the Planesbreaker',4,[5],'-defense'],[3,4,24,18,'Zareth Herald of the Unseen',4,[5],'-attack'],
+  ].forEach(([age, r, sv, g, n, sh, mins, e]) => add('mage', age, r, sv, g, n, {
+    bonus: [per('mage', [{ t: 'glory', n: 2 * r }])], reserveFx: [{ t: 'strength', n: 1 }],
+    tracks: [spell(sh, mins, e), ward(age + 1)] }));
+
+  // ENGINEERS  [age, r, sv, glory, name, give, get, tool shape, sums, "?" colours, construct gains, extra]
+  const ret = { anchorReturns: true };
+  [[1,1,7,1,'Garrik the Gearhand','*','R',1,[6,5,4],'BY',['***','RR']],[1,1,8,1,'Elwin Sparksmith','*','B',1,[6,5,4],'YR',['RRR','BB']],
+   [1,1,9,2,'Tessa the Ironwright','*','Y',1,[5,4,3],'RB',['BBB','**']],[1,1,10,2,'Voren Cogwhistle','R','*',1,[5,4,3],'YR',['BBB','**']],
+   [1,1,11,3,'Rurik the Brass-Touched','B','*',1,[4,3,2],'RB',['***','RR']],[1,1,12,3,'Milo the Tinkerer','Y','*',1,[4,3,2],'BY',['RRR','BB']],
+   [1,2,7,1,'Joren Boltgrip','R','B*',2,[8,7],'BY',['**B','RR']],[1,2,8,1,'Kara Steamfuse','B','Y*',2,[8,7],'RY',['**R','BB']],
+   [1,2,9,2,'Felix the Riveter','Y','R*',2,[7,6],'BR',['RRB','**']],[1,2,10,2,'Dara the Copper-Eyed','*','RR',2,[7,6],'RY',['BB*','RR'],ret],
+   [1,2,11,3,'Torren Sprocketweaver','*','BB',2,[6,5],'BR',['**R','BB']],
+   [1,2,12,3,'Nia the Mechanist','*','YY',2,[6,5],'YB',['RRB','**'],{ anchorReturns: true, summonPenalty: [{ s: 1 }, { s: 2 }, { s: 3 }, { s: 0, fx: [K] }] }],
+   [2,2,13,2,'Cedric the Ironmind','*','**',2,[8,7],'**'],[2,2,14,2,'Brenna the Clockmaker','*','**',2,[7,6],'**'],
+   [2,2,15,3,'Oswin the Arcane Mechanist','*','**',2,[6,5],'**'],[2,2,15,3,'Derrik the Siegewright','*','**',2,[6,5],'**',null,ret],
+   [2,3,16,4,'Zara the Steel Architect','**','***',3,[7,6]],[2,3,16,4,'Thalric the Automancer','**','***',3,[7,6]],
+   [2,3,17,8,'Edris the Forgebinder','**','***',3,[6,5]],[2,3,18,8,'Magnus the Steamforged','**','***',3,[6,5]],
+   [3,3,19,3,'Halric the Titan-Crafter','**','***',3,[9,8]],[3,3,20,4,'Sylva the Ethermechanic','**','***',3,[8,7]],
+   [3,3,21,6,'Dorian Master of Constructs','**','***',3,[7,6]],[3,4,22,9,'Vexis the Gearborn','***','***',4,[6],null,'B'],
+   [3,4,23,18,'Orren the Worldshaper','***','***',4,[5],null,'R'],[3,4,24,18,'Gideon the Artifice King','***','***',4,[5],null,'Y'],
+  ].forEach(([age, r, sv, g, n, give, get, sh, mins, cols, con, extra]) => add('engineer', age, r, sv, g, n, {
+    bonus: [per('engineer', [{ t: 'exchange', give, get }])], reserveFx: [roll('*', 1)],
+    tracks: [tool(sh, mins, cols), age === 1 ? constructI(con[0], con[1]) : age === 2 ? constructII() : constructIII(con)],
+    ...extra }));
+
+  // WORKERS  [age, r, sv, glory, name, rally track, income]
+  const payH = { t: 'payTime' };
+  [[1,1,7,1,'Borin the Stonemason',rallyA('B',4),'R'],[1,1,8,1,'Jarek the Lumberjack',rallyA('Y',4),'R'],
+   [1,1,9,2,'Tomas Ironarm',rallyA('Y',3),'B'],[1,1,10,2,'Lena the Weaver',rallyA('R',3),'B'],
+   [1,1,11,3,'Harold the Grainkeeper',rallyA('B',2),'Y'],[1,1,12,3,'Finn the Ditchdigger',rallyA('R',2),'Y'],
+   [1,2,7,1,'Otis the Millwright',rallyB('B',7),'*'],[1,2,8,1,'Gunnar the Quarryman',rallyB('Y',7),'*'],
+   [1,2,9,2,'Elda the Pottery Maker',rallyB('Y',6),'*'],[1,2,10,2,'Rufus the Cartwright',rallyB('R',6),'*'],
+   [1,2,11,3,'Tilda the Tanner',rallyB('B',5),'*'],[1,2,12,3,'Cedric the Coal Hauler',rallyB('R',5),'*'],
+   [2,2,13,2,'Gregor the Taskmaster',rallyB('*',7),'RB'],[2,2,14,2,'Vigo the Bridgebuilder',rallyB('*',6),'BY'],
+   [2,2,15,3,'Soren the Ironforger',rallyB('*',5),'RY'],[2,3,16,4,'Marta the Architect',rallyC(6),'RR'],
+   [2,3,17,8,'Brandt the Shipwright',rallyC(5),'BB'],[2,3,18,8,'Elric the Bastion Maker',rallyC(5),'YY'],
+   [3,3,19,3,'Helga the Grand Overseer',rallyC(8),'**'],[3,3,20,4,'Brann the Fortress Builder',rallyC(7),'**'],
+   [3,3,21,6,'Ewald the Railmaster',rallyC(6),'**'],[3,4,22,9,'Duncan the Iron Fist',rallyD(),null],
+   [3,4,23,18,'Wilhelm the Warfounder',rallyD(),null],[3,4,24,18,'Thorne the Titan Hauler',rallyD(),null],
+  ].forEach(([age, r, sv, g, n, rally, inc]) => add('worker', age, r, sv, g, n, {
+    bonus: [per('worker', age === 1 ? (r === 1 ? [payH] : [H]) : r === 2 ? [K, H] : [{ t: 'glory', n: r === 3 ? 2 : 4 }, K, H])],
+    reserveFx: [set('*')], tracks: [rally],
+    income: inc ? { dice: inc } : { perWorker: true, glory: 2, dice: '*' } }));
+
+  // HYBRIDS  bonus grows with the recruit dice: 2 / 3 / 4
+  const HB = { 2: { g: 2, s: 2, ga: 4, give: '*', get: '**', own: 5 }, 3: { g: 6, s: 3, ga: 6, give: '**', get: '***', own: 7 },
+    4: { g: 8, s: 4, ga: 8, give: '***', get: '***', own: 10 } };
+  const own = (f, n) => per(f, [{ t: 'glory', n }, { t: 'strength', n }]);
+  const shapeOf = (sv) => (sv <= 15 ? 1 : sv <= 21 ? 2 : 3);
+  const swap = (r) => per('engineer', [{ t: 'exchange', give: HB[r].give, get: HB[r].get }]);
+
+  [[2,2,13,2,'Ironfang MK-II',8],[2,2,14,2,'Hexforge Sentinel',7],[2,2,15,3,'Dreadclank',6],[2,3,16,4,'Tremor-9',7],[2,3,17,8,'Blitzgear Strider',6],
+   [2,3,18,8,'Pyron Core',6],[3,3,19,3,'Omega-Vault',9],[3,3,20,4,'Harbinger-X',8],[3,3,21,6,'Eon-Forge',7],[3,4,22,9,'Aetherion Prime',6],
+   [3,4,23,18,'Warlord-Null',5],[3,4,24,18,'Godframe Titan',5],
+  ].forEach(([age, r, sv, g, n, m]) => add('machine', age, r, sv, g, n, { art: 'machine-' + sv,
+    bonus: [per('knight', [{ t: 'strength', n: HB[r].s }]), swap(r), own('machine', HB[r].own)],
+    reserveFx: [], tracks: [machineOff(shapeOf(sv), m), machineDef(age)] }));
+
+  [[2,2,13,2,'Bloodfang the War Wolf',8,'+attack'],[2,2,14,2,'Gorath the Ironhide Bear',7,'-attack'],[2,2,15,3,'Ravik the Deathclaw Raptor',6,'+defense'],
+   [2,3,16,4,'Nyx the Shadow Lynx',7,'-defense'],[2,3,17,8,'Volgrin the Thunderhorn Stag',6,'-defense'],[2,3,18,8,'Skarn the Bonecrusher Boar',6,'-attack'],
+   [3,3,19,3,'Morvok the Doom Serpent',9,'+ward'],[3,3,20,4,'Varkhul the Night Howler',8,'-ward'],[3,3,21,6,'Tzaryx the Storm Phoenix',7,'+defense'],
+   [3,4,22,9,'Bragthorn the Titan Mammoth',6,'+attack'],[3,4,23,18,'Zyrax the Abyssal Chimera',5,'-defense'],[3,4,24,18,'Ulgrak the World-Eater',5,'-attack'],
+  ].forEach(([age, r, sv, g, n, m, e]) => add('beast', age, r, sv, g, n, { art: 'beast-' + sv,
+    bonus: [per('mage', [{ t: 'glory', n: HB[r].g }]), per('knight', [{ t: 'strength', n: HB[r].s }]), own('beast', HB[r].own)],
+    reserveFx: [], tracks: [beastOff(shapeOf(sv), m, e), beastDef(age + 1)] }));
+
+  [[2,2,13,2,'Veyron the Emberhand',[8,7],'+attack'],[2,2,14,2,'Selara the Gilded',[7,6],'-attack'],[2,2,15,2,'Draven Mireborn',[6,5],'+defense'],
+   [2,3,16,4,'Ignios the Blightforger',[7,6],'+defense'],[2,3,17,8,'Lysenna Moondew',[6,5],'-defense'],[2,3,18,8,'Balthas the Fumeweaver',[6,5],'-attack'],
+   [3,3,19,3,'Xylaris the Ætherborn',[9,8],'+ward'],[3,3,20,4,'Zorvath the Fleshshaper',[8,7],'-ward'],[3,3,21,6,'Vaelstryx the Eclipse Binder',[7,6],'+defense'],
+   [3,4,22,9,'Kaelith the Voidforger',[6]],[3,4,23,18,'Ormund the Philosopher King',[5]],[3,4,24,18,'Syrris the Godflame',[5]],
+  ].forEach(([age, r, sv, g, n, m, e]) => add('alchemist', age, r, sv, g, n, { art: 'alchemist-' + sv,
+    bonus: [per('mage', [{ t: 'glory', n: HB[r].ga }]), swap(r), own('alchemist', HB[r].own)],
+    reserveFx: [], tracks: [alchOff(shapeOf(sv), m, e), alchDef(age)] }));
+
+  // WARLORDS  only Dreadlord Varkhul is designed; the other five are PLACEHOLDERS on his template
+  [[19,3,'Warlord of Ash'],[20,4,'Warlord of Iron'],[21,6,'Warlord of Storms'],[22,9,'Warlord of Bones'],[23,18,'Warlord of Night'],[24,18,'Dreadlord Varkhul']]
+    .forEach(([sv, g, n]) => add('warlord', 3, 4, sv, g, n, { placeholder: sv < 24, art: null,
+      recruit: ['R', 'B', 'Y', 'RBY', 'RBY'], recruitGlory: [], summon: ['R', 'R', 'B', 'B', 'Y', 'Y'], summonPenalty: [], reserve: null,
+      bonus: [per('knight', [{ t: 'strength', n: 4 }])], reserveFx: [], abilityDice: 'R', tracks: [attack(4), defense(4)] }));
+  CARDS.forEach((c) => { if (c.faction === 'warlord') c.id = `warlord-3-${c.summonValue}`; });
+
+  // ---- Age Bonus cards: all PROVISIONAL, the spec names only the three types ----
+  const AGE_BONUSES = [
+    { id: 'masonry', type: 'Edict', name: 'Edict of Masonry', text: 'Every summon total gets +1.' },
+    { id: 'mercy', type: 'Edict', name: 'Edict of Mercy', text: 'Strength penalties for summoning are 1 lower.' },
+    { id: 'plenty', type: 'Edict', name: 'Edict of Plenty', text: 'Recruiting with extra dice gives 1 more Glory.' },
+    { id: 'war', type: 'Edict', name: 'Edict of War', text: 'Defeating a rival card gives 2 Glory at once.' },
+    { id: 'host', type: 'Challenge', name: 'Raise a Host', text: 'First to summon 3 units this Age.' },
+    { id: 'alliance', type: 'Challenge', name: 'Grand Alliance', text: 'First to summon 3 different factions this Age.' },
+    { id: 'ritual', type: 'Challenge', name: 'Great Ritual', text: 'First to have 5 or more dice on one action.' },
+    { id: 'titan', type: 'Challenge', name: 'Feat of Strength', text: 'First to reach 20 Strength.' },
+    { id: 'mighty', type: 'Achievement', name: 'The Mighty', text: 'Most Strength when the Age ends.' },
+    { id: 'builders', type: 'Achievement', name: 'Master Builders', text: 'Most dice on Construct when the Age ends.' },
+    { id: 'bulwark', type: 'Achievement', name: 'The Bulwark', text: 'Most dice on Defense and Ward when the Age ends.' },
+    { id: 'legion', type: 'Achievement', name: 'The Legion', text: 'Most units in play when the Age ends.' },
+  ];
+
+  const api = { FACTIONS, CARDS, AGE_BONUSES, byId: Object.fromEntries(CARDS.map((c) => [c.id, c])) };
+  if (typeof module !== 'undefined') module.exports = api; else root.DATA = api;
+})(typeof window !== 'undefined' ? window : globalThis);
