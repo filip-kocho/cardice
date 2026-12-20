@@ -19,6 +19,7 @@
 
     startStrength: 30,                   // [RULE] a full track
     maxStrength: 30,                     // [CARD]
+    gloryPerExtraStrength: 1,            // [designer] Glory for each point of Strength gained above maxStrength
     startGlory: 0,                       // [RULE]
     // [RULE] a price in Glory or Strength must be paid in full, or the action is not possible
     keepStrength: 1,                     // [PROV] paying must leave you this much Strength, because 0 Strength loses the game [RULE]

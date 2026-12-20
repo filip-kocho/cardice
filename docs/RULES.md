@@ -82,6 +82,7 @@ Attacks can happen in every round.
 ## Paying
 
 - Each player starts with 30 Strength (a full track) and 0 Glory.
+- Strength never goes above 30. Each point gained above 30 becomes 1 Glory at once, as dice with no room in the active pool do **[designer]** (`gloryPerExtraStrength` in `js/config.js`).
 - A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, quick actions and gained dice. Glory never goes below 0.
 - Reserving is the one exception **[ASSUMPTION]**: a player short of Glory may still reserve and pays only the Glory they have. The reserved card stays face up beside its owner, with the paid dice on its lock spaces, so both players can see it. When it is recruited, those dice go back to the common pool.
 - A player cannot pay their last Strength, because 0 Strength loses the game **[P]** (`keepStrength` in `js/config.js`).
@@ -134,7 +135,7 @@ When the free pool is rolled, each die over the limit of its colour is exchanged
 
 1. **Achievements.**
 2. **Legacy Glory:** the Glory of each card that retired in this Age. A card retires in the current Age, whatever Age is printed on it **[P]**.
-3. **Veteran Glory:** each card still in play gives its Glory times the number of cards of the same type that retired in this Age.
+3. **Veteran Glory:** each card still in play gives its Glory once, if at least one card of the same type retired in this Age.
 
 **Same type:** a hybrid counts its own type **[P]** and both its commons. A Warlord counts Warlords **[P]** and all hybrids.
 
@@ -143,7 +144,7 @@ When the free pool is rolled, each die over the limit of its colour is exchanged
 - A player with 0 Strength loses at once. Glory is not compared.
 - Otherwise the most Glory after Age III wins. After the three steps above, add:
   - 2 Glory for each Strength left;
-  - **Battle Glory:** each trophy gives its Glory times the number of the player's trophies of the same type, itself included **[P]**.
+  - **Battle Glory:** each trophy gives its Glory once.
 - Ties go to the higher Strength **[P]**.
 
 ## Waiting for your design

@@ -159,7 +159,12 @@
   // can this price be paid? Glory down to 0, Strength down to the last point: 0 Strength loses the game
   const unpaid = (p, s, g) => (s > 0 && p.strength - s < CFG.keepStrength ? `Costs ${s} Strength; you have ${p.strength}${p.strength >= s ? ', and with none left you lose' : ''}.` : g > 0 && p.glory < g ? `Costs ${g} Glory; you have ${p.glory}.` : null);
   const affords = (p, s, g) => !unpaid(p, s, g);
-  function strength(p, n) { p.strength = Math.max(0, Math.min(CFG.maxStrength, p.strength + n)); }
+  // Strength above the maximum is not lost: each extra point becomes 1 Glory, as dice with no room do [designer]
+  function strength(st, p, n) {
+    const over = Math.max(0, p.strength + n - CFG.maxStrength);
+    p.strength = Math.max(0, Math.min(CFG.maxStrength, p.strength + n));
+    if (over) { glory(st, p, over * CFG.gloryPerExtraStrength, 'Extra Strength'); log(st, p, `has no room for ${over} more Strength (+${over * CFG.gloryPerExtraStrength} Glory).`); }
+  }
   const newDie = (st, c, v) => ({ id: st.nextDie++, c, v: v || d6(st) }); // from the common pool
   const gainDie = (st, p, c) => { p.free.push(newDie(st, c)); }; // gained dice wait in the free pool
   function gainDice(st, p, spec, src) {
@@ -285,8 +290,8 @@
   function applyTrade(st, p, a) {
     const n = CFG.trade[a.kind], from = 'Free actions';
     st.traded[a.kind] = (st.traded[a.kind] || 0) + 1;
-    if (a.kind === 'strength') { glory(st, p, -n, from); strength(p, 1); log(st, p, `exchanges ${n} Glory for 1 Strength.`); }
-    if (a.kind === 'die') { strength(p, -n); gainDie(st, p, a.color); log(st, p, `exchanges ${n} Strength for a ${COLOR_NAME[a.color]} die.`); }
+    if (a.kind === 'strength') { glory(st, p, -n, from); strength(st, p, 1); log(st, p, `exchanges ${n} Glory for 1 Strength.`); }
+    if (a.kind === 'die') { strength(st, p, -n); gainDie(st, p, a.color); log(st, p, `exchanges ${n} Strength for a ${COLOR_NAME[a.color]} die.`); }
     if (a.kind === 'glory') { p.free.splice(p.free.findIndex((d) => d.c === a.color), 1); glory(st, p, n, from); log(st, p, `exchanges a ${COLOR_NAME[a.color]} die for ${n} Glory.`); }
     if (a.kind === 'reroll') { const d = p.dice.find((x) => x.id === a.die), was = d.v; glory(st, p, -n, from); d.v = d6(st); log(st, p, `pays ${n} Glory to reroll a ${COLOR_NAME[d.c]} ${was}: ${d.v}.`); }
   }
@@ -453,7 +458,7 @@
       const n = f.times || 1;
       switch (f.t) {
         case 'glory': glory(st, p, f.n * n, 'Summon bonuses'); break;
-        case 'strength': strength(p, f.n * n); break;
+        case 'strength': strength(st, p, f.n * n); break;
         case 'add': for (let i = 0; i < n; i++) push({ t: 'add', c: f.c }); break;
         case 'max': p.maxDice[f.c] = CFG.raisedMaxDice; break;
         case 'break': push({ t: 'break', c: f.c }); break;
@@ -497,7 +502,7 @@
     const s = spot(u, kind), track = byId[u.id].tracks[s.track], d = { ...newDie(st, GROW[kind], v), gained: true };
     const fx = trackPlan(track, u.tracks[s.track], s.k, [d]).fx;
     u.tracks[s.track][s.k] = d;
-    glory(st, p, -s.g, 'Penalties'); strength(p, -s.s);
+    glory(st, p, -s.g, 'Penalties'); strength(st, p, -s.s);
     log(st, p, `adds one ${cap(kind)} die to ${byId[u.id].name}.`);
     challenges(st);
     st.pending.unshift(...run(st, p, fx, src));
@@ -666,7 +671,7 @@
   // ---------------------------------------------------------------- time
   function addTime(st, p, u, c, src) {
     const x = timeCost(u);
-    u.summon.push(newDie(st, c)); strength(p, -x.s);
+    u.summon.push(newDie(st, c)); strength(st, p, -x.s);
     log(st, p, `gains Time on ${byId[u.id].name}${x.s ? ` (−${x.s} Strength)` : ''}.`);
     st.pending.unshift(...run(st, p, x.fx || [], src));
   }
@@ -693,7 +698,7 @@
     const power = spell ? q.power : attackOf(a), verb = spell ? 'casts at' : 'attacks', rep = { type: 'battle', by: p.index, how: q.how, from: a.id, target: q.target, power, cards: { from: JSON.parse(JSON.stringify(a)), target: t && JSON.parse(JSON.stringify(t)) } }; // both cards as they were, dice and all, for the battle window
     if (direct) {
       const lost = Math.min(power, o.strength);
-      strength(o, -power);
+      strength(st, o, -power);
       log(st, p, `${verb} ${o.name} with ${byId[a.id].name}: −${lost} Strength.`);
       st.reports.push({ ...rep, guard: 0, lost, dead: false, left: o.strength });
       if (!o.strength) fall(st, p, o);
@@ -754,9 +759,9 @@
       log(st, p, `reserves ${card.name}${plan.glory ? ` (${plan.glory} Glory)` : ''}.`);
       st.pending.push(...run(st, p, plan.fx, card.id)); // the benefit printed under the lock
     } else if (a.type === 'summon') {
-      strength(p, plan.strength);
+      strength(st, p, plan.strength);
       const mixed = HYBRID[card.faction] || card.faction === 'warlord';
-      if (edict(st, 'banners') && !count(p, card.faction)) strength(p, 1);
+      if (edict(st, 'banners') && !count(p, card.faction)) strength(st, p, 1);
       if (edict(st, 'crowns') && mixed) glory(st, p, 3, 'Age Bonuses');
       p.hand = p.hand.filter((x) => x !== card.id);
       p.units.push({ id: card.id, summon: plan.order, tracks: card.tracks.map(() => Array(6).fill(null)), attacks: 0 });
@@ -773,11 +778,11 @@
       });
       if (track.thunder && plan.start + plan.order.length > track.thunder.from) unit.quick = roundNo(st);
       glory(st, p, plan.glory, 'Penalties');
-      strength(p, plan.strength);
+      strength(st, p, plan.strength);
       const n = plan.order.length;
       log(st, p, `places ${n} ${n === 1 ? 'die' : 'dice'} on ${track.kind.map(kindName).join(' + ')} of ${card.name}.`);
-      if (edict(st, 'forge') && plan.order.some((d, i) => track.slots[plan.start + i].b === 'g')) strength(p, 1);
-      if (edict(st, 'sorcery') && plan.cast && track.kind.includes('spell')) strength(p, 1);
+      if (edict(st, 'forge') && plan.order.some((d, i) => track.slots[plan.start + i].b === 'g')) strength(st, p, 1);
+      if (edict(st, 'sorcery') && plan.cast && track.kind.includes('spell')) strength(st, p, 1);
       challenges(st); // before a refresh can empty the line
       st.pending.push(...run(st, p, plan.fx, card.id));
       if (plan.strike) declare(st, p, { how: 'spell', from: card.id, target: plan.strike, power: plan.power }); // after the benefits
@@ -845,8 +850,9 @@
   }
 
   const cardGlory = (ids) => sum(ids.map((id) => byId[id].glory));
-  const battleGlory = (p) => sum(p.trophies.map((id) => byId[id].glory * alike(id, p.trophies))); // each trophy counts itself too
-  const veteran = (st, id) => byId[id].glory * alike(id, retiredNow(st, st.players.find((p) => unitOf(p, id))));
+  // plain sums, no multiplying [designer]: each trophy gives its Glory once; a card in play gives its Glory once if a card of its type retired this Age
+  const battleGlory = (p) => sum(p.trophies.map((id) => byId[id].glory));
+  const veteran = (st, id) => (alike(id, retiredNow(st, st.players.find((p) => unitOf(p, id)))) ? byId[id].glory : 0);
   // what the cards give when this Age ends, after the Achievements
   function ageGlory(st, p) {
     return [['Legacy Glory', cardGlory(retiredNow(st, p))], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))],

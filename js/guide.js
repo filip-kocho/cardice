@@ -134,7 +134,7 @@
       <h3>Nobody to defend?</h3><p>If your rival has no warriors, they lose 1 Strength for each point of attack.</p>
       <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Each <b>yellow hand</b> ${ic('ward', 'gold')} you complete on a Spell attacks with 1, right after the other benefits. Choose a rival Mage, Beast or Alchemist: it loses one <b>Ward</b> die, and with no Ward dice it is defeated. If your rival has no such card, they lose 1 Strength. Two yellow hands attack the same target with 2. The card you attack strikes back with ${CFG.spellStrikeBack} against your card’s Ward.</p></div>
       <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. A yellow hand in it attacks then too.</p>
-      ${tip('Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength.')}`],
+      ${tip(`Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength. Strength stops at ${CFG.maxStrength}: each point gained above it becomes ${CFG.gloryPerExtraStrength} Glory.`)}`],
 
     ['Free actions', () => {
       const t = CFG.trade, any = '<span class="die wait any"></span>', L = ic('laurel'), F = ic('fist');
@@ -156,9 +156,9 @@
       return `<p class="lead">At the end of each Age, score these three in order.</p>
       <ol class="turn6">${li(1, 'Achievements', '<p>The Achievement lines on the board.</p>')}
       ${li(2, 'Legacy Glory', `<p>The Glory of each of your cards that retired in this Age.</p>${sumLine(gone.map(V.lower).join('<i>+</i>'), tot(gone.map(gl)))}`)}
-      ${li(3, 'Veteran Glory', `<p>Each card still in play gives its Glory times the number of your cards of the same type that retired in this Age. This Machine counts the two Knights and the Engineer above:</p>${sumLine(`${V.lower(M)}<i>×</i><span>${E.alike(M, gone)} retired</span>`, gl(M) * E.alike(M, gone))}`)}</ol>
+      ${li(3, 'Veteran Glory', `<p>Each card still in play gives its Glory once, if at least one of your cards of the same type retired in this Age. This Machine counts, because the Knights and the Engineer above retired:</p>${sumLine(V.lower(M), gl(M))}`)}</ol>
       <h3>After Age III, add two more</h3><ol class="turn6">${li(4, 'Strength', `<p>${CFG.gloryPerStrength} Glory for each Strength you have left.</p>`)}
-      ${li(5, 'Battle Glory', `<p>Each trophy gives its Glory times the number of your trophies of the same type, itself included.</p>${sumLine(T.map((id) => `<span class="pair">${V.lower(id)}× ${E.alike(id, T)}</span>`).join('<i>+</i>'), tot(T.map((id) => gl(id) * E.alike(id, T))))}`)}</ol>
+      ${li(5, 'Battle Glory', `<p>Each trophy gives its Glory.</p>${sumLine(T.map(V.lower).join('<i>+</i>'), tot(T.map(gl)))}`)}</ol>
       <h3>What counts as the same type?</h3><div class="tiles two">${Object.entries(E.HYBRID).map(([h, cs]) => tile(fac(h), FACTIONS[h].name, `Count ${[h, ...cs].map((c) => FACTIONS[c].name).join(', ').replace(/, (\S+)$/, ' and $1')}.`)).join('')}${tile(fac('warlord'), 'Warlords', 'Count Warlords and all hybrids.')}</div><p>Knights, Mages, Engineers and Workers count only their own type.</p>
       ${tip('The number beside your Glory shows what you would get if the Age ended now.')}`;
     }],

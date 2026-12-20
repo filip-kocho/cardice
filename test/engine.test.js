@@ -574,9 +574,9 @@ test('end of an Age: Legacy Glory for cards retired in it, Veteran Glory for sur
   p.retired = ['Sir Aldric', 'Dame Evelyne', 'Garrik', 'Sir Baldwin'].map((n) => find(n).id); p.retired.forEach((id, i) => { p.retiredIn[id] = i === 3 ? 1 : 2; });
   g.st.age = 2; g.st.round = 8; end(g.st);
   assert.equal(p.retired.length, 5, 'Selene retires in Age II, whatever her own Age'); assert.equal(p.retiredIn[find('Selene').id], 2);
-  const legacy = gl('Sir Aldric') + gl('Dame Evelyne') + gl('Garrik') + gl('Selene'), veteran = gl('Sir Godfrey') * 2 + gl('Tremor-9') * 3 + gl('Aldwin') * 1;
+  const legacy = gl('Sir Aldric') + gl('Dame Evelyne') + gl('Garrik') + gl('Selene'), veteran = gl('Sir Godfrey') + gl('Tremor-9') + gl('Aldwin');
   assert.equal(E.promised(g.st, p), legacy + veteran); end(g.st);
-  assert.equal(g.st.age, 3); assert.equal(p.glory, 10 + legacy + veteran, 'Knight x2 Knights; Machine x2 Knights and 1 Engineer; Mage x1 Mage');
+  assert.equal(g.st.age, 3); assert.equal(p.glory, 10 + legacy + veteran, 'each survivor once: a Knight, a Machine and a Mage all have a retired card of their type');
   assert.deepEqual(g.st.reports.pop().sides[0].rows, [['Legacy Glory', legacy], ['Veteran Glory', veteran]]);
   assert.equal(p.gloryFrom['Legacy Glory'], legacy); assert.equal(p.units.length, 3, 'survivors go on');
 });
@@ -584,9 +584,17 @@ test('end of an Age: Legacy Glory for cards retired in it, Veteran Glory for sur
 test('end of the game: 2 Glory for each Strength, and Battle Glory', () => {
   const g = rig({}), T = ['Sir Mortain', 'Sir Aldric', 'Bloodfang', 'Warlord of Souls'].map((n) => find(n)), [k1, k2, b, w] = T.map((c) => c.glory);
   g.st.age = 3; g.st.round = 8; g.p.trophies = T.map((c) => c.id); g.p.strength = 7; g.q.strength = 4;
-  const battle = k1 * 2 + k2 * 2 + b * 3 + w * 2; // Beast: itself and two Knights; Warlord: itself and the Beast
+  const battle = k1 + k2 + b + w; // each trophy once
   assert.equal(E.battleGlory(g.p), battle); end(g.st); end(g.st);
   assert.equal(g.st.status, 'over'); assert.equal(g.p.glory, 10 + 14 + battle); assert.equal(g.q.glory, 10 + 8); assert.equal(g.st.winner, 0);
+});
+
+test('Strength above the maximum becomes Glory, one for one', () => {
+  const mage = E.DATA.CARDS.find((c) => c.age === 1 && c.reserve && c.reserveFx.some((f) => f.t === 'strength'));
+  const g = rig({ dice: 'R1', market: [mage.name] }), p = g.p; p.glory = 5; p.strength = E.CFG.maxStrength;
+  assert.ok(act(g.st, 'reserve', mage.id, { dice: [g.ids[0]] }).ok);
+  assert.equal(p.strength, E.CFG.maxStrength, 'Strength stays at its maximum');
+  assert.equal(p.glory, 5 - mage.reserve.glory + E.CFG.gloryPerExtraStrength, 'the extra point became Glory'); assert.equal(p.gloryFrom['Extra Strength'], 1);
 });
 
 test('free actions: the four exchanges, at any step of your own turn', () => {

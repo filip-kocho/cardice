@@ -25,7 +25,7 @@
     const n = f.times || 1, o = st.players[1 - p.index], w = dieWorth(st);
     switch (f.t) {
       case 'glory': return f.n * n;
-      case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n * n)) - might(st, p.strength);
+      case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n * n)) - might(st, p.strength) + Math.max(0, p.strength + f.n * n - CFG.maxStrength) * CFG.gloryPerExtraStrength;
       case 'add': return Math.max(0, ...E.addable(p, f.c).map((u) => addNet(st, p, u, f.c))) * n;
       case 'break': return E.breakable(st, p, f.c).length ? 1.2 : 0;
       case 'gain': return Math.min(f.dice.length, space(p)) * w;
@@ -50,7 +50,7 @@
   function hitValue(st, p, t, power, how, u) { // u: the card that attacks
     const o = st.players[1 - p.index];
     if (t.id === 'player') return might(st, o.strength) - might(st, o.strength - power);
-    const g = E.guardOf(t, how), prize = (x, by) => (2 + E.alike(x.id, by.trophies)) * byId[x.id].glory + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
+    const g = E.guardOf(t, how), prize = (x, by) => 3 * byId[x.id].glory + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
     const back = E.backOf(t, how), own = E.guardOf(u, how); // both strike at once
     return (power >= g ? prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));
   }
