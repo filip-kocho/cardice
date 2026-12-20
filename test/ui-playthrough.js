@@ -21,7 +21,10 @@ window.playthrough = async function (mode) {
       const a = window.Bot.next(G), before = JSON.stringify(G);
       if (a.type === 'endTurn') click('[data-act=end]', 'End turn');
       else if (a.type === 'nextPhase') { hit('next phase'); click('[data-act=next]', 'Next phase'); }
-      else if (a.type === 'choose') {
+      else if (a.type === 'trade') {
+        hit('trade ' + a.kind); click(`[data-act=trade][data-kind=${a.kind}]`, 'trade ' + a.kind);
+        if (a.color) click(`[data-act=swap][data-c=${a.color}]`, 'colour'); if (a.die) click(`.panel button[data-die="${a.die}"]`, 'reroll');
+      } else if (a.type === 'choose') {
         const t = G.pending[0].t; hit('choice ' + t);
         if (a.skip) click('[data-act=skip]');
         else if (a.color) click(`.panel [data-act=gain][data-c=${a.color}]`);
@@ -39,7 +42,6 @@ window.playthrough = async function (mode) {
         if (q('[data-act=clear]')) click('[data-act=clear]');
         (a.dice || []).forEach((d) => click(`button[data-die="${d}"]`, 'die ' + d));
         if (a.target || a.strike) click(`[data-act=target][data-id="${a.target || a.strike}"]`, 'target');
-        for (let i = 0; i < (a.cubes || 0); i++) click('[data-act=cube][data-n="1"]');
         click('[data-act=go]', 'confirm ' + JSON.stringify(a));
         if (q('[data-act=undo]') && steps % 7 === 0) { // undo, then do it again
           click('[data-act=undo]'); hit('undo');

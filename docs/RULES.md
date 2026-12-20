@@ -6,7 +6,7 @@ Where all three are silent I made a provisional call, marked **[P]**. Most of th
 ## Dice
 
 - Each player starts with three dice of each colour, waiting in the free pool for the first Prepare step. Nobody gets a free die each turn; dice come from cards.
-- The active pool holds six dice of a colour. "MAX 9" on the last three Engineers raises that for the rest of the game. In Prepare, dice that do not fit go to the common pool. Dice on cards do not count.
+- The active pool holds six dice of a colour. "MAX 9" on the last three Engineers raises that for the rest of the game. In Prepare, each die that does not fit is exchanged for 1 Glory. Dice on cards do not count.
 - Every die you gain goes to your free pool, so you can use it after your next Prepare step.
 - Dice that come back from cards wait in the free pool. They are rolled in their owner's next Prepare step. Until then they cannot be used, not even for a lightning reaction.
 - Unused dice in the pool are never rerolled.
@@ -26,11 +26,11 @@ Your turn has six steps, always in this order. You may take one card in step 1. 
 
 0. **Prepare.** Your Workers produce dice into your free pool. Then roll the whole free pool into your active pool.
 1. **Recruit.** Pay the required colours, any values, to take one card from the market into your hand. Extra dice of any colour earn the printed Glory. All of these dice go to the common pool.
-   You may also **reserve** a card **[P: in this step]**: pay any die per lock and lose the printed Glory, below zero if need be **[P]**. Only you can recruit it. When you do, you get the benefit under the lock: set a die to any value (Worker), gain Time (Knight), +1 Strength (Mage), reroll one die (Engineer).
+   You may also **reserve** a card **[P: in this step]**: pay any die per lock and lose the printed Glory. Only you can recruit it. When you do, you get the benefit under the lock: set a die to any value (Worker), gain Time (Knight), +1 Strength (Mage), reroll one die (Engineer).
 2. **Summon.** Put the required colours on a card from your hand and reach its number. Extra dice of any colour cost the printed Strength. You then get the grey bar's benefit once for each card of that type in play, the new one included.
-3. **Actions.** Place dice on your cards in play, following the signs and sums. Dotted spaces are optional. Attack, Defense and Ward dice are placed here, and spells give their benefits here.
-4. **Attack.** Attack with warriors that have Attack dice. Spells strike in this step **[P]**.
-5. **End Turn.** All dice on white-bordered spaces return to your free pool. Then one time die on each of your cards returns to your free pool too. A card with no time die left retires under its Age, and the dice still on it are discarded.
+3. **Actions.** Place dice on your cards in play, following the signs and sums. Dotted spaces are optional. Attack, Defense and Ward dice are placed here, and spells are cast here: they give their benefits and attack at once.
+4. **Attack.** Attack with your warriors, one by one.
+5. **End Turn.** All dice on white-bordered spaces return to your free pool. Then one time die on each of your cards returns to your free pool too. A card with no time die left retires under the current Age, and the dice still on it are discarded.
 
 Dice you gain later in the turn cannot be used in a step that is over.
 
@@ -45,7 +45,7 @@ The hourglass means gain Time: a die from the common pool goes on the next summo
 | Border | What happens to the die |
 |---|---|
 | White (also the time dice) | Returns to your free pool at the end of your turn. Dice your Mage used for a reaction return at the end of the rival's turn **[P]**. |
-| Black | Spent. Stays on the card and goes to the common pool when the card retires or is defeated. You can add more on later turns. |
+| Black | Spent. Stays on the card and goes to the common pool when the card retires or is defeated. Neighbouring black spaces are filled in one turn; the player cannot add more to them later. A die gained from a white icon can still be added, and does not close the spaces. On a hybrid, black spaces after a grey one are a new group and can be filled later. If an attack destroys the dice, the spaces stay closed. Refreshing a Construct row opens its line again **[P]**. |
 | Grey (your new idea) | Construction. Stays until you refresh the row, then goes to the common pool, and the row can be built again for its benefits. |
 | Black and white (hybrids) | The grey transition spaces on your sheets. Counts for both actions and is spent, like black **[P]** |
 
@@ -56,7 +56,7 @@ The red spaces on your hybrid sheets are construction spaces, so they now use th
 - **Worker:** Rally and Produce. Produce adds dice to your free pool at the start of your Prepare step. Rally takes any dice.
 - **Knight:** Attack and Defense. Red dice on Attack (rising) and Defense (falling). Extra Attack dice cost Glory, extra Defense dice cost Strength.
 - **Engineer:** yellow dice. Repair gives benefits for sums. Construct is filled over several turns. The gears with an arrow refresh any one Construct row you have, on hybrids too **[P]**; you may decline.
-- **Mage:** blue dice. A spell gives benefits, or strikes instead. Ward protects the Mage.
+- **Mage:** blue dice. Dice on the Spell give their benefits and attack a rival Mage, or the rival's Strength if there is none. Ward protects the Mage.
 - **Machine, Beast, Alchemist:** combine two of these lines.
 - **Warlord:** uses all three colours. Placeholder until you design them.
 
@@ -70,13 +70,19 @@ Attacks can happen in every round.
 - The coloured spaces are capacity. Nobody has to fill them. Empty spaces are free; the others cost the printed penalty (Strength on Defense and Ward, Glory on Attack).
 - The wand and tool icons boxed on hybrids add nothing to a spell or repair **[P]**.
 - Each point of attack destroys one Defense die, starting from the end of the line. Destroyed dice go to the common pool. The printed 1 is never lost **[P]**.
-- If the attack is higher than the Defense, the card is defeated and becomes a trophy. If the numbers are equal, the card loses its Defense dice but survives. Time dice left on a defeated card return to their owner's free pool, as do any other dice on white spaces; the rest go to the common pool **[P]**.
-- If the rival has no warrior, they lose 1 Strength for each point of attack.
+- If the attack is higher than the Defense, the card is defeated and becomes a trophy. If the numbers are equal, both cards are defeated and each player takes the other's card as a trophy. The same holds for a spell against Ward **[P]**. Time dice left on a defeated card return to their owner's free pool, as do any other dice on white spaces; the rest go to the common pool **[P]**.
+- If the rival has no warrior, they lose 1 Strength for each point of attack. A spell does the same when they have no card with Ward.
+- **A player with 0 Strength loses the game at once.** Glory is not compared.
 - Warriors are the cards with a Defense line: Knights, Machines, Beasts and Warlords. Common cards and hybrids can attack each other.
-- Mages work the same way. A spell can strike instead of giving its benefits. Its strength is the number of dice in it; the printed Ward and Ward dice protect. It can strike cards with a Ward line: Mages, Beasts and Alchemists.
+- Mages work the same way. Placing dice on a Spell always attacks, right after its benefits are taken. The player gets both. Its strength is the number of dice placed in it; the printed Ward and Ward dice protect. It can attack cards with a Ward line: Mages, Beasts and Alchemists.
 - Workers and Engineers are never attacked.
-- A cube counts as one point. The attacker chooses how many Attack cubes to spend; the defender's cubes are spent automatically if they save the card **[P]**.
-- A Mage's lightning group is a quick action for any turn. It works once per round: on your own turn, after the groups before it, or on the rival's turn. There you are asked when they attack, or else once before they end the turn **[P]**.
+- A Mage's lightning group is a quick action for any turn. It works once per round: on your own turn, after the groups before it, or on the rival's turn. There you are asked when they attack, or else once before they end the turn **[P]**. On the rival's turn it gives benefits only and does not attack **[P]**.
+
+## Paying
+
+- Each player starts with 10 Glory and 10 Strength.
+- A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, reserving, quick actions and gained dice. Glory never goes below 0.
+- A player cannot pay their last Strength, because 0 Strength loses the game **[P]** (`keepStrength` in `js/config.js`).
 
 ## Symbols
 
@@ -99,16 +105,50 @@ Attacks can happen in every round.
 | Hourglass | Gain Time, see above |
 | Lightning | Quick action, once per round, on your turn or the rival's |
 
-## Scoring
+## Free actions
 
-- **End of the game:** Glory printed on retired cards, trophies and cards still in play **[P]**. Ties go to the higher Strength **[P]**.
-- **End of each Age:** Strength 15 / 20 / 25 gives 2 / 4 / 7 Glory (the values are **[P]**), and Age Bonuses give 4 / 6 / 8 by Age **[P]**.
+They are on the player board. A player may use them as often as they can pay, in any step of their own turn, also before rolling. They wait while another effect is being resolved **[P]**.
+
+| Pay | Get |
+|---|---|
+| 2 Glory | 1 Strength |
+| 1 Strength | 1 die of any colour in the free pool |
+| 1 die from the free pool | 1 Glory |
+| 1 Glory | Reroll 1 die in the active pool |
+
+When the free pool is rolled, each die over the limit of its colour is exchanged for 1 Glory automatically. Prices are in `trade` in `js/config.js`; `tradesPerTurn` can limit them.
+
+## Age Bonus cards
+
+- One card is dealt at the start of round 1 and one at the start of round 5 of every Age.
+- Each card has three lines, one of each type, in a different order. Its slot on the board shows line 1 in Age I, line 2 in Age II and line 3 in Age III.
+- **Edict:** a rule for both players, from when it is dealt until the Age ends.
+- **Challenge:** the first player to do it gets the reward. "From now on" counts from when the card is dealt **[P]**.
+- **Achievement:** scored when the Age ends. Players who are equal both score **[P]**.
+- Challenges and Achievements give 4 / 6 / 8 Glory by Age **[P]**. The texts of all 36 lines (12 cards) are **[P]**; they are in `js/cards.js`.
+
+## When an Age ends
+
+1. **Achievements.**
+2. **Legacy Glory:** the Glory of each card that retired in this Age. A card retires in the current Age, whatever Age is printed on it **[P]**.
+3. **Veteran Glory:** each card still in play gives its Glory times the number of cards of the same type that retired in this Age.
+
+**Same type:** a hybrid counts its own type **[P]** and both its commons. A Warlord counts Warlords **[P]** and all hybrids.
+
+## How the game ends
+
+- A player with 0 Strength loses at once. Glory is not compared.
+- Otherwise the most Glory after Age III wins. After the three steps above, add:
+  - 2 Glory for each Strength left;
+  - **Battle Glory:** each trophy gives its Glory times the number of the player's trophies of the same type, itself included **[P]**.
+- Ties go to the higher Strength **[P]**.
 
 ## Waiting for your design
 
+- What happens at 15, 20 and 25 Strength. The game document lists these milestones without a reward, so they do nothing now.
 - Five Warlords (19 to 23), which copy Dreadlord Varkhul's layout.
-- All twelve Age Bonus cards.
-- Leaders: only the printed 1 Attack, 1 Defense and 1 Ward are used, as one-use cubes.
+- The final texts of the Age Bonus cards. Mine are in `js/cards.js`.
+- Leaders: the 1 Attack, 1 Defense and 1 Ward printed on the player board do nothing yet. The one-use cubes of earlier versions are removed.
 
 ## Card details to check
 

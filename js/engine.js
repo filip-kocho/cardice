@@ -9,8 +9,8 @@
      { type:'recruit',  id, dice }                  market or reserved card
      { type:'reserve',  id, dice }
      { type:'summon',   id, dice }
-     { type:'activate', id, track, dice, strike }   strike: rival card hit by a spell instead of taking its benefits
-     { type:'attack',   id, target, cubes }
+     { type:'activate', id, track, dice, strike }   strike: rival card a spell attacks (needed only when there is a choice)
+     { type:'attack',   id, target }
      { type:'choose',   ... }                       answers state.pending[0] (its owner is pending[0].p)
      { type:'endTurn' }
 
@@ -21,7 +21,7 @@
   const node = typeof module !== 'undefined';
   const CFG = node ? require('./config.js') : root.CONFIG;
   const DATA = node ? require('./cards.js') : root.DATA;
-  const { AGE_BONUSES, CARDS, byId } = DATA;
+  const { AGE_BONUSES, AGE_CARDS, CARDS, byId } = DATA;
   const COLORS = ['R', 'B', 'Y'];
   const COLOR_NAME = { R: 'red', B: 'blue', Y: 'yellow', '*': 'any' };
   const REL = {
@@ -49,7 +49,7 @@
   // ---------------------------------------------------------------- setup
   function newGame(opts = {}) {
     const st = {
-      version: 6, rng: (opts.seed === undefined ? Math.floor(Math.random() * 2 ** 31) : opts.seed) | 0,
+      version: 8, rng: (opts.seed === undefined ? Math.floor(Math.random() * 2 ** 31) : opts.seed) | 0,
       status: 'playing', age: 0, round: 0, first: 0, current: 0, turnOfRound: 0, phase: 0,
       market: [], deck: [], bonuses: [], usedBonuses: [], pending: [], reports: [], log: [], nextDie: 1, players: [],
     };
@@ -57,9 +57,9 @@
       const o = (opts.players || [])[i] || {};
       const p = {
         index: i, name: o.name || `Player ${i + 1}`, bot: !!o.bot,
-        strength: CFG.startStrength, glory: 0, tokens: { ...CFG.leader },
+        strength: CFG.startStrength, glory: CFG.startGlory,
         dice: [], maxDice: { R: CFG.maxDicePerColor, B: CFG.maxDicePerColor, Y: CFG.maxDicePerColor },
-        hand: [], reserved: [], units: [], retired: [], trophies: [], free: [], summonedThisAge: [], gloryFrom: {},
+        hand: [], reserved: [], units: [], retired: [], trophies: [], free: [], summoned: [], retiredIn: {}, gloryFrom: { Start: CFG.startGlory },
       };
       st.players.push(p);
       COLORS.forEach((c) => { for (let k = 0; k < CFG.startDice[c]; k++) gainDie(st, p, c); }); // rolled in the first Prepare step
@@ -72,10 +72,7 @@
   function startAge(st, age) {
     st.age = age; st.round = 0;
     st.deck = shuffle(st, CARDS.filter((c) => c.age === age).map((c) => c.id));
-    const pool = shuffle(st, AGE_BONUSES.filter((b) => !st.usedBonuses.includes(b.id)).map((b) => b.id));
-    st.bonuses = pool.slice(0, CFG.ageBonusCount).map((id) => ({ id, claimed: null }));
-    st.usedBonuses.push(...st.bonuses.map((b) => b.id));
-    st.players.forEach((p) => { p.summonedThisAge = []; });
+    st.bonuses = [];
     log(st, null, `Age ${'I'.repeat(age)} begins.`);
     startRound(st);
   }
@@ -83,19 +80,28 @@
   function startRound(st) {
     st.round++; st.turnOfRound = 0; st.current = st.first;
     st.market = st.deck.splice(0, CFG.marketSize);
+    if (CFG.ageCardRounds.includes(st.round)) dealAgeCard(st);
     startTurn(st);
+  }
+  function dealAgeCard(st) { // its slot shows the line of the current Age
+    const card = shuffle(st, AGE_CARDS.filter((x) => !st.usedBonuses.includes(x.id)))[0];
+    if (!card) return;
+    const id = card.lines[st.age - 1], x = AGE_BONUSES.find((y) => y.id === id);
+    st.usedBonuses.push(card.id);
+    st.bonuses.push({ id, card: card.id, claimed: null, base: st.players.map((p) => [p.summoned.length, p.trophies.length]) }); // "from now on" counts from here
+    log(st, null, `${x.type}: ${x.name}. ${x.text}`);
   }
 
   function startTurn(st) {
     const p = st.players[st.current];
-    st.phase = 0; st.taken = 0; st.quick = false;
+    st.phase = 0; st.taken = 0; st.quick = false; st.traded = {};
     if (st.turnOfRound === 1) {
       const extra = st.deck.splice(0, CFG.secondPlayerExtraCard);
       st.market.push(...extra);
       if (extra.length) log(st, p, `goes second and a new card is dealt: ${byId[extra[0]].name}.`);
     }
     p.units.forEach((u) => { u.attacks = 0; });
-    if (!p.free.length && !CFG.prepareDice && !p.units.some((u) => byId[u.id].income)) st.phase = 1; // nothing to prepare
+    if (!p.free.length && !CFG.prepareDice && !p.units.some((u) => byId[u.id].income) && !affords(p, CFG.trade.die, 0)) st.phase = 1; // nothing to prepare, and no die can be bought
     settle(st);
   }
 
@@ -105,6 +111,7 @@
     st.phase = 1;
     gainDice(st, p, '*'.repeat(CFG.prepareDice));
     const workers = count(p, 'worker');
+    if (workers && edict(st, 'harvest')) glory(st, p, 1, 'Age Bonuses');
     p.units.forEach((u) => {
       const inc = byId[u.id].income;
       if (!inc) return;
@@ -115,14 +122,19 @@
     st.pending.push({ t: 'roll', p: p.index });
     settle(st);
   }
-  function roll(st, p) { // an active pool holds a limited number of each colour; dice that do not fit go to the common pool
-    p.free.splice(0).forEach((d) => { if (p.dice.filter((x) => x.c === d.c).length < p.maxDice[d.c]) { d.v = d6(st); p.dice.push(d); } });
+  function roll(st, p) { // an active pool holds a limited number of each colour; each die that does not fit is exchanged for Glory
+    let over = 0;
+    p.free.splice(0).forEach((d) => { if (p.dice.filter((x) => x.c === d.c).length < p.maxDice[d.c]) { d.v = d6(st); p.dice.push(d); } else over++; });
+    if (over) { glory(st, p, over * CFG.trade.glory, 'Free actions'); log(st, p, `has no room for ${over} ${over > 1 ? 'dice' : 'die'} (+${over * CFG.trade.glory} Glory).`); }
   }
 
   // ---------------------------------------------------------------- helpers
   const count = (p, f) => p.units.filter((u) => byId[u.id].faction === f).length;
   const fits = (colors, d) => colors === '*' || colors.includes(d.c);
   const rival = (st, p) => st.players[1 - p.index];
+  // types that count together: a hybrid with its two commons, a Warlord with all hybrids
+  const HYBRID = { machine: ['knight', 'engineer'], beast: ['knight', 'mage'], alchemist: ['mage', 'engineer'] };
+  const alike = (id, ids) => { const f = byId[id].faction, set = [f, ...(HYBRID[f] || (f === 'warlord' ? Object.keys(HYBRID) : []))]; return ids.filter((x) => set.includes(byId[x].faction)).length; };
   const edict = (st, id) => st.bonuses.some((b) => b.id === id);
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const pips = (ds) => sum(ds.map((d) => d.v));
@@ -135,10 +147,12 @@
 
   function log(st, p, text) { st.log.push({ p: p ? p.index : null, age: st.age, round: st.round, text }); if (st.log.length > 400) st.log.shift(); }
   function glory(st, p, n, from) {
-    if (!CFG.allowNegativeGlory) n = Math.max(n, -p.glory);
     if (!n) return;
     p.glory += n; p.gloryFrom[from] = (p.gloryFrom[from] || 0) + n;
   }
+  // can this price be paid? Glory down to 0, Strength down to the last point: 0 Strength loses the game
+  const unpaid = (p, s, g) => (s > 0 && p.strength - s < CFG.keepStrength ? `Costs ${s} Strength; you have ${p.strength}${p.strength >= s ? ', and with none left you lose' : ''}.` : g > 0 && p.glory < g ? `Costs ${g} Glory; you have ${p.glory}.` : null);
+  const affords = (p, s, g) => !unpaid(p, s, g);
   function strength(p, n) { p.strength = Math.max(0, Math.min(CFG.maxStrength, p.strength + n)); }
   const newDie = (st, c, v) => ({ id: st.nextDie++, c, v: v || d6(st) }); // from the common pool
   const gainDie = (st, p, c) => { p.free.push(newDie(st, c)); }; // gained dice wait in the free pool
@@ -165,7 +179,7 @@
     const card = byId[u.id], i = lineOf(card, kinds);
     return i < 0 ? [] : solid(card.tracks[i], u.tracks[i]);
   }
-  const GUARD = { attack: 'defense', spell: 'ward' }; // what stops what; also the cube that helps
+  const GUARD = { attack: 'defense', spell: 'ward' }; // what stops what
   const hasLine = (id, kinds) => lineOf(byId[id], kinds) >= 0;
   const valueOf = (u, kind) => (hasLine(u.id, [kind]) ? CFG.printedValue + lineDice(u, [kind]).length : 0); // printed value + number of dice
   const attackOf = (u) => valueOf(u, 'attack');
@@ -216,9 +230,8 @@
     if (phase === 2) return p.hand.length > 0;
     if (phase === 5) return p.units.length > 0;
     return p.units.some((u) => {
-      if (phase === 4 && attackOf(u) && u.attacks < CFG.attacksPerUnit) return true;
+      if (phase === 4) return attackOf(u) > 0 && u.attacks < CFG.attacksPerUnit;
       return byId[u.id].tracks.some((t, i) => {
-        if (phase === 4 && !t.kind.includes('spell')) return false;
         const can = stopsFor(st, u, i);
         return can.length > 0 && p.dice.filter((d) => fits(byId[u.id].abilityDice, d)).length >= can[0];
       });
@@ -229,7 +242,7 @@
     return null;
   }
   const PHASE_OF = { recruit: 1, reserve: 1, summon: 2, activate: 3, attack: 4 };
-  const phaseOf = (a) => (a.strike ? 4 : PHASE_OF[a.type]);
+  const phaseOf = (a) => PHASE_OF[a.type];
 
   // anyPhase: the computer uses it to plan ahead
   function check(st, a, anyPhase) {
@@ -239,17 +252,34 @@
     if (st.pending.length) return no('Finish the effect in progress first.');
     if (a.type === 'endTurn') return st.phase ? { ok: true, plan: {} } : no('Prepare your dice first.');
     if (a.type === 'nextPhase') return nextPhase(st) === null ? no('Nothing is left to do but end the turn.') : { ok: true, plan: {} };
+    if (a.type === 'trade') return checkTrade(st, p, a);
     const card = byId[a.id];
     if (!card) return no('Unknown card.');
-    if (!anyPhase && phaseOf(a) && phaseOf(a) !== st.phase) {
-      const spell = st.phase === 4 && a.type === 'activate' && card.tracks[a.track] && card.tracks[a.track].kind.includes('spell');
-      return no(spell ? 'Choose whom the spell strikes.' : `That belongs to the ${PHASES[phaseOf(a)]} step.`);
-    }
+    if (!anyPhase && phaseOf(a) && phaseOf(a) !== st.phase) return no(`That belongs to the ${PHASES[phaseOf(a)]} step.`);
     if (a.type === 'attack') return checkAttack(st, p, card, a);
     const dice = pick(p, a.dice || []);
     if (!dice) return no('Those dice are not in your pool.');
     const f = { recruit: checkRecruit, reserve: checkReserve, summon: checkSummon, activate: checkActivate }[a.type];
     return f ? f(st, p, card, dice, a) : no('Unknown action.');
+  }
+
+  // the free actions of the player board
+  function checkTrade(st, p, a) {
+    const n = CFG.trade[a.kind], ok = { ok: true, plan: {} };
+    if (CFG.tradesPerTurn && ((st.traded || {})[a.kind] || 0) >= CFG.tradesPerTurn) return no('You have already used this free action this turn.');
+    if (a.kind === 'strength') return p.strength >= CFG.maxStrength ? no('Your Strength is at its highest.') : unpaid(p, 0, n) ? no(unpaid(p, 0, n)) : ok;
+    if (a.kind === 'die') return !COLORS.includes(a.color) ? no('Choose a colour.') : unpaid(p, n, 0) ? no(unpaid(p, n, 0)) : ok;
+    if (a.kind === 'glory') return p.free.some((d) => d.c === a.color) ? ok : no(p.free.length ? 'Choose a colour from your free pool.' : 'Your free pool is empty.');
+    if (a.kind === 'reroll') return !p.dice.some((d) => d.id === a.die) ? no(p.dice.length ? 'Choose a die in your active pool.' : 'Your active pool is empty.') : unpaid(p, 0, n) ? no(unpaid(p, 0, n)) : ok;
+    return no('Unknown action.');
+  }
+  function applyTrade(st, p, a) {
+    const n = CFG.trade[a.kind], from = 'Free actions';
+    st.traded[a.kind] = (st.traded[a.kind] || 0) + 1;
+    if (a.kind === 'strength') { glory(st, p, -n, from); strength(p, 1); log(st, p, `exchanges ${n} Glory for 1 Strength.`); }
+    if (a.kind === 'die') { strength(p, -n); gainDie(st, p, a.color); log(st, p, `exchanges ${n} Strength for a ${COLOR_NAME[a.color]} die.`); }
+    if (a.kind === 'glory') { p.free.splice(p.free.findIndex((d) => d.c === a.color), 1); glory(st, p, n, from); log(st, p, `exchanges a ${COLOR_NAME[a.color]} die for ${n} Glory.`); }
+    if (a.kind === 'reroll') { const d = p.dice.find((x) => x.id === a.die), was = d.v; glory(st, p, -n, from); d.v = d6(st); log(st, p, `pays ${n} Glory to reroll a ${COLOR_NAME[d.c]} ${was}: ${d.v}.`); }
   }
 
   function checkRecruit(st, p, card, dice) {
@@ -270,7 +300,7 @@
     if (!st.market.includes(card.id)) return no('Only a market card can be reserved.');
     if (!canTake(st)) return takenError();
     if (!card.reserve) return no('This card cannot be reserved.');
-    if (!CFG.allowNegativeGlory && p.glory < card.reserve.glory) return no(`Reserving costs ${card.reserve.glory} Glory; you have ${p.glory}.`);
+    if (!affords(p, 0, card.reserve.glory)) return no(unpaid(p, 0, card.reserve.glory));
     if (dice.length !== card.reserve.dice) return no(`Needs ${needText(Array(card.reserve.dice).fill('*'))}.`);
     return { ok: true, plan: { order: dice, glory: -card.reserve.glory } };
   }
@@ -287,7 +317,7 @@
     if (total < card.summonValue) return no(`Total ${total} of ${card.summonValue}. Add dice.`);
     const n = dice.length - need.length, covered = card.summonPenalty.slice(0, n);
     const s = Math.max(0, price(card.summonPenalty.map((x) => x.s), 0, n) - (n && edict(st, 'mercy') ? 1 : 0));
-    if (p.strength < s) return no(`This costs ${s} Strength; you have ${p.strength}.`);
+    if (!affords(p, s, 0)) return no(unpaid(p, s, 0));
     return { ok: true, plan: { order, total, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: bonusFx(p, card) } };
   }
 
@@ -316,8 +346,19 @@
   }
   // the lightning group works once per round: in its owner's turn or in the rival's
   const roundNo = (st) => st.age * 100 + st.round;
+  // black spaces next to each other are filled in one go: closed once the player has put a die there (a die gained from an icon does not close them),
+  // and still closed when an attack destroys those dice; unit.shut remembers it as "line:first space of the group"
+  const isBlack = (t, i) => i >= 0 && !!t.slots[i] && (t.slots[i].b === 'k' || t.slots[i].b === 't');
+  const groupAt = (t, i) => { while (isBlack(t, i - 1)) i--; return i; };
+  function closed(t, spaces, shut, line) {
+    const start = firstFree(spaces);
+    if (!CFG.blackOnce || !isBlack(t, start)) return false;
+    if (shut && shut.includes(line + ':' + groupAt(t, start))) return true;
+    for (let i = start - 1; isBlack(t, i); i--) if (spaces[i] && !spaces[i].gained) return true;
+    return false;
+  }
   function stopsFor(st, u, i) {
-    const t = byId[u.id].tracks[i], start = firstFree(u.tracks[i]), all = stopsFrom(t, u.tracks[i]);
+    const t = byId[u.id].tracks[i], start = firstFree(u.tracks[i]), all = closed(t, u.tracks[i], u.shut, i) ? [] : stopsFrom(t, u.tracks[i]);
     return t.thunder && u.quick === roundNo(st) ? all.filter((n) => start + n <= t.thunder.from) : all;
   }
   function arrange(track, spaces, start, dice) {
@@ -360,6 +401,7 @@
     const track = card.tracks[a.track];
     if (!track) return no('No such action.');
     const spaces = unit.tracks[a.track], start = firstFree(spaces), can = stopsFor(st, unit, a.track);
+    if (closed(track, spaces, unit.shut, a.track)) return no('You already placed dice on these black spaces. You cannot add more.');
     if (!can.length && stopsFrom(track, spaces).length) return no('Its quick action was already used this round.');
     if (!can.length) return no(track.slots[0].b === 'w' ? 'Already used this turn.' : 'Every space is filled.');
     if (dice.some((d) => !fits(card.abilityDice, d))) return no(`Uses ${[...card.abilityDice].map((c) => COLOR_NAME[c]).join(' or ')} dice only.`);
@@ -371,15 +413,12 @@
       return no('Needs ' + [rels.map((r) => REL_TEXT[r]).join(', then '), g.length ? `linked spaces totalling at least ${g.map((x) => x.min).join(' / ')}` : ''].filter(Boolean).join('; ') + '.');
     }
     const plan = trackPlan(track, spaces, start, order);
-    if (!CFG.allowNegativeGlory && p.glory < -plan.glory) return no(`Costs ${-plan.glory} Glory; you have ${p.glory}.`);
-    if (p.strength < -plan.strength) return no(`Costs ${-plan.strength} Strength; you have ${p.strength}.`);
-    if (a.strike) {
-      if (!track.kind.includes('spell')) return no('Only a Spell can strike a Mage.');
-      if (!plan.power) return no('Complete a linked group to cast the spell.');
-      const e = aimError(st, p, 'spell', a.strike);
+    if (!affords(p, -plan.strength, -plan.glory)) return no(unpaid(p, -plan.strength, -plan.glory));
+    if (track.kind.includes('spell') && plan.power) { // dice on a spell give their benefits and attack: a rival with Ward, or else the rival's Strength
+      const ts = targets(st, p, 'spell'), strike = a.strike || (ts.length > 1 ? null : ts.length ? ts[0].id : 'player'), e = aimError(st, p, 'spell', strike);
       if (e) return no(e);
-      plan.fx = [];
-    }
+      plan.strike = strike; plan.guard = strike === 'player' ? 0 : guardOf(unitOf(rival(st, p), strike), 'spell');
+    } else if (a.strike && !track.kind.includes('spell')) return no('Only a Spell can attack a Mage.');
     return { ok: true, plan };
   }
 
@@ -387,12 +426,11 @@
     const unit = unitOf(p, card.id);
     if (!unit || !hasLine(card.id, ['attack'])) return no('This card cannot attack.');
     if (unit.attacks >= CFG.attacksPerUnit) return no('Already attacked this turn.');
-    const base = attackOf(unit), cubes = a.cubes || 0;
+    const base = attackOf(unit);
     if (!base) return no('Place dice on its Attack first.');
-    if (!Number.isInteger(cubes) || cubes < 0 || cubes > p.tokens.attack) return no(`You have ${p.tokens.attack} Attack cubes.`);
     const e = aimError(st, p, 'attack', a.target);
     if (e) return no(e);
-    return { ok: true, plan: { power: base + cubes, guard: a.target === 'player' ? 0 : guardOf(unitOf(rival(st, p), a.target), 'attack') } };
+    return { ok: true, plan: { power: base, guard: a.target === 'player' ? 0 : guardOf(unitOf(rival(st, p), a.target), 'attack') } };
   }
 
   // ---------------------------------------------------------------- effects
@@ -423,7 +461,7 @@
 
   // gain Time: one of your cards with an empty summon space; the space decides the colour
   const timeCost = (u) => { const c = byId[u.id]; return c.summonPenalty[u.summon.length - c.summon.length] || { s: 0 }; }; // a gained die pays and earns what is printed, like any other
-  const timeable = (p) => p.units.filter((u) => u.summon.length < 6 && p.strength >= timeCost(u).s);
+  const timeable = (p) => p.units.filter((u) => u.summon.length < 6 && affords(p, timeCost(u).s, 0));
   const timeColors = (u) => { const c = byId[u.id], k = u.summon.length; return COLORS.filter((x) => k >= c.summon.length || fits(c.summon[k], { c: x })); };
 
   // gain Attack, Defense, Ward or Construct: the next space of that line, if the signs allow some value
@@ -439,14 +477,14 @@
     const ask = vals.length > 1 && (next === '=' || t.groups.some((g) => k >= g.from && k <= g.to)); // the value matters later: the player decides
     return { track: i, k, vals, ask, s: sl.s || 0, g: sl.g || 0, best: next === '<' || next === '<=' ? vals[0] : vals[vals.length - 1] }; // otherwise leave the most room for the next die
   }
-  const addable = (p, kind) => p.units.filter((u) => { const x = spot(u, kind); return x && p.strength >= x.s && (CFG.allowNegativeGlory || p.glory >= x.g); });
+  const addable = (p, kind) => p.units.filter((u) => { const x = spot(u, kind); return x && affords(p, x.s, x.g); });
   function grow(st, p, u, kind, v, src) { // a gained die pays and earns what is printed, like any other
-    const s = spot(u, kind), track = byId[u.id].tracks[s.track], d = newDie(st, GROW[kind], v);
+    const s = spot(u, kind), track = byId[u.id].tracks[s.track], d = { ...newDie(st, GROW[kind], v), gained: true };
     const fx = trackPlan(track, u.tracks[s.track], s.k, [d]).fx;
     u.tracks[s.track][s.k] = d;
     glory(st, p, -s.g, 'Penalties'); strength(p, -s.s);
     log(st, p, `adds one ${cap(kind)} die to ${byId[u.id].name}.`);
-    if (u.tracks[s.track].filter(Boolean).length >= 5) claim(st, 'ritual', p);
+    challenges(st);
     st.pending.unshift(...run(st, p, fx, src));
   }
 
@@ -454,8 +492,9 @@
   const refreshable = (p) => p.units.filter((u) => buildDice(u).length);
 
   const breakable = (st, p, c) => rival(st, p).units.filter((u) => lineDice(u, [c]).length);
+  const boltCost = (t) => price(t.slots.map((s) => s.g), t.thunder.from, t.thunder.to + 1);
   const reactions = (st, p) => p.units.flatMap((u) => byId[u.id].tracks.map((t, i) => ({ unit: u, i, t })))
-    .filter(({ unit, i, t }) => t.thunder && unit.quick !== roundNo(st) && unit.tracks[i].slice(t.thunder.from).every((d) => d === null))
+    .filter(({ unit, i, t }) => t.thunder && unit.quick !== roundNo(st) && unit.tracks[i].slice(t.thunder.from).every((d) => d === null) && affords(p, 0, boltCost(t)))
     .filter(({ unit, t }) => {
       const n = t.thunder.to - t.thunder.from + 1, ds = p.dice.filter((d) => fits(byId[unit.id].abilityDice, d)).sort((a, b) => b.v - a.v).slice(0, n);
       return ds.length === n && pips(ds) >= t.thunder.min;
@@ -483,7 +522,7 @@
     for (;;) {
       const q = st.pending[0];
       if (!q) break;
-      if (q.t === 'battle') { st.pending.shift(); battle(st, q); continue; }
+      if (q.t === 'battle') { st.pending.shift(); battle(st, q); if (st.status === 'over') return; continue; }
       if (q.t === 'roll') { st.pending.shift(); roll(st, st.players[q.p]); continue; }
       if (q.t === 'endTurn') { st.pending.shift(); finishTurn(st); return; }
       if (!possible(st, q)) { st.pending.shift(); continue; }
@@ -558,6 +597,7 @@
         const u = unitOf(p, a.id), i = lineOf(byId[u.id], ['construct']);
         if (CFG.constructRefresh === 'pool') toFree(p, buildDice(u));
         u.tracks[i] = Array(6).fill(null);
+        u.shut = (u.shut || []).filter((x) => !x.startsWith(i + ':')); // the whole line starts afresh
         log(st, p, `refreshes the Construct of ${byId[u.id].name}.`);
         break;
       }
@@ -606,8 +646,9 @@
     if (u.summon.length) { const d = u.summon.pop(); if (CFG.timeDice !== 'supply') toFree(p, [d]); return; }
     p.units = p.units.filter((x) => x !== u);
     emptyCard(p, u);
-    p.retired.push(id);
-    log(st, p, `retires ${byId[id].name} (${byId[id].glory} Glory at the end).`);
+    p.retired.push(id); p.retiredIn[id] = st.age;
+    if (edict(st, 'veterans')) glory(st, p, 2, 'Age Bonuses');
+    log(st, p, `retires ${byId[id].name} (${byId[id].glory} Glory when the Age ends).`);
   }
 
   // ---------------------------------------------------------------- battle
@@ -615,27 +656,40 @@
     const p = st.players[q.by], o = rival(st, p), a = unitOf(p, q.from), spell = q.how === 'spell', direct = q.target === 'player';
     const t = direct ? null : unitOf(o, q.target);
     if (!a || (!t && !direct)) return;
-    const power = spell ? q.power : attackOf(a) + q.cubes, verb = spell ? 'strikes' : 'attacks', rep = { type: 'battle', by: p.index, how: q.how, from: a.id, target: q.target, power };
+    const power = spell ? q.power : attackOf(a), verb = spell ? 'casts at' : 'attacks', rep = { type: 'battle', by: p.index, how: q.how, from: a.id, target: q.target, power };
     if (direct) {
       const lost = Math.min(power, o.strength);
       strength(o, -power);
       log(st, p, `${verb} ${o.name} with ${byId[a.id].name}: −${lost} Strength.`);
-      st.reports.push({ ...rep, guard: 0, saved: 0, lost, dead: false });
+      st.reports.push({ ...rep, guard: 0, lost, dead: false, left: o.strength });
+      if (!o.strength) fall(st, p, o);
       return;
     }
     const c = GUARD[q.how], i = lineOf(byId[t.id], [c]), line = lineDice(t, [c]), guard = guardOf(t, q.how);
     line.slice(Math.max(0, line.length - power)).forEach((d) => { t.tracks[i][t.tracks[i].indexOf(d)] = null; }); // one die each, from the end, to the supply
-    const left = Math.max(0, power - guard), saved = left > 0 && o.tokens[c] >= left ? left : 0;
-    o.tokens[c] -= saved;
-    const dead = left > saved;
+    const dead = power >= guard, both = power === guard; // equal numbers: the two cards defeat each other
     if (dead) {
       o.units = o.units.filter((u) => u !== t);
       emptyCard(o, t);
       p.trophies.push(t.id);
-      if (edict(st, 'war')) glory(st, p, 2, 'Age Bonuses');
+      spoils(st, p);
     }
-    log(st, p, `${verb} ${byId[t.id].name} with ${byId[a.id].name}, ${power} against ${guard}${saved ? ` + ${saved} ${cap(c)}` : ''}: ${dead ? 'defeated' : 'it holds'}.`);
-    st.reports.push({ ...rep, guard, saved, cube: c, dice: Math.min(power, line.length), dead });
+    if (both) {
+      p.units = p.units.filter((u) => u !== a);
+      emptyCard(p, a);
+      o.trophies.push(a.id);
+      spoils(st, o);
+    }
+    log(st, p, `${verb} ${byId[t.id].name} with ${byId[a.id].name}, ${power} against ${guard}: ${both ? 'both are defeated' : dead ? 'defeated' : 'it holds'}.`);
+    st.reports.push({ ...rep, guard, line: c, dice: Math.min(power, line.length), dead, both });
+  }
+
+  const spoils = (st, p) => glory(st, p, (edict(st, 'war') ? 2 : 0) + (edict(st, 'lastwar') ? 4 : 0), 'Age Bonuses');
+
+  function fall(st, p, o) { // no Strength left: the game ends at once, whatever the Glory
+    st.status = 'over'; st.pending = []; st.winner = p.index; st.fallen = o.index;
+    log(st, o, 'has no Strength left and loses the game.');
+    st.reports.push({ type: 'fall', by: p.index, final: true });
   }
 
   // ---------------------------------------------------------------- actions
@@ -650,6 +704,7 @@
       settle(st); return r;
     }
     if (a.type === 'nextPhase') { if (st.phase) st.phase = nextPhase(st); else prepare(st); return r; }
+    if (a.type === 'trade') { applyTrade(st, p, a); settle(st); return r; }
     if (plan.order) take(p, plan.order);
     if (a.type === 'recruit' || a.type === 'reserve') st.taken = (st.taken || 0) + 1;
 
@@ -667,26 +722,35 @@
       log(st, p, `reserves ${card.name} (−${card.reserve.glory} Glory).`);
     } else if (a.type === 'summon') {
       strength(p, plan.strength);
+      const mixed = HYBRID[card.faction] || card.faction === 'warlord';
+      if (edict(st, 'banners') && !count(p, card.faction)) strength(p, 1);
+      if (edict(st, 'crowns') && mixed) glory(st, p, 3, 'Age Bonuses');
       p.hand = p.hand.filter((x) => x !== card.id);
       p.units.push({ id: card.id, summon: plan.order, tracks: card.tracks.map(() => Array(6).fill(null)), attacks: 0 });
-      p.summonedThisAge.push(card.faction);
+      p.summoned.push(card.faction);
       log(st, p, `summons ${card.name}.`);
       st.pending.push(...run(st, p, [...plan.bonus, ...plan.fx, ...(card.anchorReturns ? [{ t: 'reroll', c: card.summon[0], n: 1 }] : [])], card.id));
+      if (edict(st, 'gates') && HYBRID[card.faction]) gainDice(st, p, '*', card.id);
     } else if (a.type === 'activate') {
       const unit = unitOf(p, card.id), track = card.tracks[a.track], spaces = unit.tracks[a.track];
-      plan.order.forEach((d, i) => { spaces[plan.start + i] = d; });
+      plan.order.forEach((d, i) => {
+        const k = plan.start + i, key = a.track + ':' + groupAt(track, k);
+        spaces[k] = d;
+        if (isBlack(track, k) && !(unit.shut = unit.shut || []).includes(key)) unit.shut.push(key);
+      });
       if (track.thunder && plan.start + plan.order.length > track.thunder.from) unit.quick = roundNo(st);
       glory(st, p, plan.glory, 'Penalties');
       strength(p, plan.strength);
       const n = plan.order.length;
       log(st, p, `places ${n} ${n === 1 ? 'die' : 'dice'} on ${track.kind.map(kindName).join(' + ')} of ${card.name}.`);
-      if (spaces.filter(Boolean).length >= 5) claim(st, 'ritual', p);
+      if (edict(st, 'forge') && plan.order.some((d, i) => track.slots[plan.start + i].b === 'g')) strength(p, 1);
+      if (edict(st, 'sorcery') && plan.strike) strength(p, 1);
+      challenges(st); // before a refresh can empty the line
       st.pending.push(...run(st, p, plan.fx, card.id));
-      if (a.strike) declare(st, p, { how: 'spell', from: card.id, target: a.strike, power: plan.power });
+      if (plan.strike) declare(st, p, { how: 'spell', from: card.id, target: plan.strike, power: plan.power }); // after the benefits
     } else if (a.type === 'attack') {
       unitOf(p, card.id).attacks++;
-      p.tokens.attack -= a.cubes || 0;
-      declare(st, p, { how: 'attack', from: card.id, target: a.target, cubes: a.cubes || 0 });
+      declare(st, p, { how: 'attack', from: card.id, target: a.target });
     }
     settle(st);
     return r;
@@ -705,16 +769,24 @@
     glory(st, p, n, 'Age Bonuses');
     log(st, p, `completes ${AGE_BONUSES.find((x) => x.id === id).name} (+${n} Glory).`);
   }
+  const kinds = (p) => new Set(p.units.map((u) => byId[u.id].faction)), some = (p, fs) => fs.filter((f) => count(p, f)).length, MIXED = [...Object.keys(HYBRID), 'warlord'];
+  const CHALLENGE = { // s: types summoned and t: trophies won since the card was dealt
+    host: (p, s) => s.length >= 3, alliance: (p, s) => new Set(s).size >= 3, powers: (p) => some(p, ['knight', 'mage', 'engineer']) === 3, blood: (p, s, t) => t >= 1,
+    ritual: (p) => p.units.some((u) => u.tracks.some((x) => x.filter(Boolean).length >= 5)), union: (p, s) => s.filter((f) => HYBRID[f]).length >= 2, court: (p) => kinds(p).size >= 4, spoils: (p) => p.trophies.length >= 3,
+    crown: (p, s) => s.includes('warlord'), pair: (p) => some(p, Object.keys(HYBRID)) >= 2, conquest: (p, s, t) => t >= 2, wonder: (p) => p.units.some((u) => buildDice(u).length === 6),
+  };
   function challenges(st) {
-    [st.players[st.current], st.players[1 - st.current]].forEach((p) => {
-      if (p.summonedThisAge.length >= 3) claim(st, 'host', p);
-      if (new Set(p.summonedThisAge).size >= 3) claim(st, 'alliance', p);
-      if (p.strength >= 20) claim(st, 'titan', p);
+    st.bonuses.forEach((b) => {
+      const f = CHALLENGE[b.id];
+      if (f && b.claimed === null) [st.players[st.current], st.players[1 - st.current]].forEach((p) => { const [s, t] = b.base[p.index]; if (f(p, p.summoned.slice(s), p.trophies.length - t)) claim(st, b.id, p); });
     });
   }
+  const retiredNow = (st, p) => p.retired.filter((id) => p.retiredIn[id] === st.age); // retired in this Age
+  const inPlay = (p, fs) => sum(fs.map((f) => count(p, f))), line = (p, ks) => sum(p.units.map((u) => lineDice(u, ks).length));
   const ACHIEVE = {
-    mighty: (p) => p.strength, builders: (p) => sum(p.units.map((u) => buildDice(u).length)),
-    bulwark: (p) => sum(p.units.map((u) => lineDice(u, ['defense', 'ward']).length)), legion: (p) => p.units.length,
+    legion: (st, p) => p.units.length, builders: (st, p) => sum(p.units.map((u) => buildDice(u).length)), settlers: (st, p) => count(p, 'worker') + retiredNow(st, p).filter((id) => byId[id].faction === 'worker').length, hoard: (st, p) => sum(COLORS.map((c) => owned(p, c))),
+    bulwark: (st, p) => line(p, ['defense', 'ward']), arsenal: (st, p) => line(p, ['attack']), guilds: (st, p) => kinds(p).size, artisans: (st, p) => inPlay(p, ['engineer', ...Object.keys(HYBRID)]),
+    conquerors: (st, p) => p.trophies.length, elders: (st, p) => retiredNow(st, p).length, legends: (st, p) => new Set([...kinds(p), ...retiredNow(st, p).map((id) => byId[id].faction)]).size, titans: (st, p) => inPlay(p, MIXED),
   };
 
   // ---------------------------------------------------------------- flow
@@ -741,8 +813,14 @@
   }
 
   const cardGlory = (ids) => sum(ids.map((id) => byId[id].glory));
-  // Glory already earned by retired cards and trophies, counted when the game ends
-  const promised = (p) => cardGlory([...p.retired, ...p.trophies]);
+  const battleGlory = (p) => sum(p.trophies.map((id) => byId[id].glory * alike(id, p.trophies))); // each trophy counts itself too
+  const veteran = (st, id) => byId[id].glory * alike(id, retiredNow(st, st.players.find((p) => unitOf(p, id))));
+  // what the cards give when this Age ends, after the Achievements
+  function ageGlory(st, p) {
+    return [['Legacy Glory', cardGlory(retiredNow(st, p))], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))],
+      ...(st.age === CFG.ages ? [['Strength left', CFG.gloryPerStrength * p.strength], ['Battle Glory', battleGlory(p)]] : [])];
+  }
+  const promised = (st, p) => sum(ageGlory(st, p).map((x) => x[1]));
 
   function endAge(st) {
     const final = st.age === CFG.ages;
@@ -751,17 +829,11 @@
     st.bonuses.forEach((b) => {
       const f = ACHIEVE[b.id];
       if (!f) return;
-      const v = st.players.map(f), best = Math.max(...v);
-      st.players.forEach((p, i) => { if (best > 0 && v[i] === best) score(p, AGE_BONUSES.find((x) => x.id === b.id).name, CFG.ageBonusReward[st.age], 'Age Bonuses'); });
+      const v = st.players.map((p) => f(st, p)), best = Math.max(...v);
+      st.players.forEach((p, i) => { if (best > 0 && v[i] === best) { b.claimed = b.claimed === null ? i : b.claimed; score(p, AGE_BONUSES.find((x) => x.id === b.id).name, CFG.ageBonusReward[st.age], 'Age Bonuses'); } });
     });
     st.players.forEach((p) => {
-      const m = CFG.strengthMilestones.find(([need]) => p.strength >= need);
-      if (m) score(p, `Strength ${m[0]}+`, m[1], 'Strength');
-      if (final) {
-        score(p, 'Retired cards', cardGlory(p.retired), 'Retired cards');
-        if (CFG.scoreCardsInPlay) score(p, 'Cards still in play', cardGlory(p.units.map((u) => u.id)), 'Cards in play');
-        score(p, 'Trophies', cardGlory(p.trophies), 'Trophies');
-      }
+      ageGlory(st, p).forEach(([name, n]) => score(p, name, n, name));
       rep.sides[p.index].total = p.glory;
     });
     st.reports.push(rep);
@@ -772,7 +844,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { PHASES, nextPhase, canTake, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, firstFree, stopsFrom, bonusFx, seat, room, owned, kindName, price,
-    attackOf, guardOf, valueOf, lineDice, hasLine, targets, breakable, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
+  const api = { PHASES, nextPhase, canTake, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, firstFree, stopsFrom, closed, isBlack, bonusFx, seat, room, owned, kindName, price,
+    attackOf, guardOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -18,24 +18,28 @@
 
     startStrength: 10,                   // [SPEC]
     maxStrength: 30,                     // [CARD]
-    allowNegativeGlory: true,            // [PROV] reserving and penalties may take you below zero
+    startGlory: 10,                      // [RULE]
+    // [RULE] a price in Glory or Strength must be paid in full, or the action is not possible
+    keepStrength: 1,                     // [PROV] paying must leave you this much Strength, because 0 Strength loses the game [RULE]
     spaceNumbers: 'each',                // [RULE] every covered space pays its number ('last' = only the highest one)
-
-    leader: { attack: 1, defense: 1, ward: 1 }, // [SPEC] printed starting values, used as cubes
 
     // battle [RULE]: strength = printed value + NUMBER of dice; lost protecting dice go to the general supply;
     // warriors fight warriors, Mages fight Mages; with none to defend, the rival loses Strength
     printedValue: 1,                     // [RULE] the black box on Attack, Defense and Ward: every such card already has 1, without dice
+    blackOnce: true,                     // [RULE] neighbouring black spaces are filled in one go; nothing can be added to them later (false = add more on later turns)
     attacksPerUnit: 1,                   // [PROV] per turn
     timeDice: 'pool',                    // [RULE] time dice lie on white spaces: each one spent returns to its owner's free pool
                                          // ('supply' = time dice, and every die on a card that leaves play, are lost)
 
     constructRefresh: 'supply',          // [CARD list] dice of a refreshed construction row go to the common pool ('pool' = to your free pool, as first described)
 
-    strengthMilestones: [[25, 7], [20, 4], [15, 2]], // thresholds [SPEC], Glory [PROV]
-    scoreCardsInPlay: true,              // [PROV] cards still in play when the game ends score like retired ones
-    ageBonusCount: 2,                    // [SPEC]
-    ageBonusReward: [0, 4, 6, 8],        // [PROV] by Age
+    ageCardRounds: [1, 5],               // [RULE] an Age Bonus card is dealt at the start of these rounds
+    ageBonusReward: [0, 4, 6, 8],        // [PROV] Glory for a Challenge or an Achievement, by Age
+    // [RULE] end of each Age: Achievements, then Legacy Glory, then Veteran Glory; after Age III also Strength and Battle Glory
+    gloryPerStrength: 2,                 // [RULE] at the end of the game
+    // [RULE] free actions, any time in your turn: pay -> get
+    trade: { strength: 2, die: 1, glory: 1, reroll: 1 }, // 2 Glory -> 1 Strength; 1 Strength -> 1 die; 1 free die -> 1 Glory; 1 Glory -> 1 reroll
+    tradesPerTurn: 0,                    // [RULE] how often each free action may be used in a turn (0 = no limit)
   };
   if (typeof module !== 'undefined') module.exports = CONFIG; else root.CONFIG = CONFIG;
 })(typeof window !== 'undefined' ? window : globalThis);

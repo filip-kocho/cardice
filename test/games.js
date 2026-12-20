@@ -5,6 +5,7 @@ for (let seed = from; seed < to; seed++) {
   const st = E.newGame({ seed }), seen = new Set();
   let steps = 0;
   while (st.status === 'playing') {
+    if (seed % 2) st.players.forEach((p) => { if (p.strength < 10) p.strength = 10; }); // every other game is kept alive, so that all three Ages are played
     seen.add(`${st.age}.${st.round}.${st.turnOfRound}`);
     const a = Bot.next(st), copy = seed < 4 && JSON.parse(JSON.stringify(st));
     const r = E.apply(st, a); assert.ok(r.ok, JSON.stringify(a) + r.error);
@@ -15,13 +16,13 @@ for (let seed = from; seed < to; seed++) {
     const cards = st.players.flatMap((p) => [...p.hand, ...p.reserved, ...p.units.map((u) => u.id), ...p.retired, ...p.trophies]);
     assert.equal(new Set(cards).size, cards.length, 'a card is in two places');
     st.players.forEach((p) => {
-      assert.ok(p.strength >= 0 && p.strength <= 30);
+      assert.ok(p.strength <= 30 && p.glory >= 0 && (p.strength > 0 || st.fallen === p.index));
       E.COLORS.forEach((c) => assert.ok(p.dice.filter((d) => d.c === c).length <= p.maxDice[c]));
-      Object.values(p.tokens).forEach((t) => assert.ok(t >= 0));
       [...p.dice, ...p.units.flatMap(E.cardDice)].forEach((d) => assert.ok(d.v >= 1 && d.v <= 6));
       assert.equal(Object.values(p.gloryFrom).reduce((x, y) => x + y, 0), p.glory);
     });
     assert.ok(++steps < 4000, 'endless game');
   }
-  assert.equal(seen.size, 48);
+  if (seed % 2 && st.fallen === undefined) assert.equal(st.age, 3);
+  if (st.fallen === undefined) assert.equal(seen.size, 48); else assert.equal(st.players[st.fallen].strength, 0);
 }

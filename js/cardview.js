@@ -127,7 +127,7 @@
       <div class="tracks">${trackHTML(c, 0, o)}${c.tracks[1] ? trackHTML(c, 1, o) : incomeHTML(c)}</div></div></div>`;
   }
   // retired cards and trophies show only their lower edge
-  const lower = (id) => { const c = byId[id]; return `<span class="lower" style="--f:${FACTIONS[c.faction].color}" title="${esc(c.name)}, ${c.glory} Glory"><em>${'I'.repeat(c.age)}</em>${ic(c.faction)}<b>${c.glory}</b></span>`; };
+  const lower = (id) => { const c = byId[id]; return `<span class="lower" data-card="${id}" style="--f:${FACTIONS[c.faction].color}" role="img" aria-label="${esc(c.name)}, ${c.glory} Glory"><em>${'I'.repeat(c.age)}</em>${ic(c.faction)}<b>${c.glory}</b></span>`; };
 
   // ------------------------------------------------------------ words
   const cn = { attack: 'Attack', defense: 'Defense', ward: 'Ward', construct: 'Construct' };
@@ -160,7 +160,7 @@
   function explain(id, zone) {
     const c = byId[id], dice = zone.startsWith('track') ? c.abilityDice : FACTIONS[c.faction].dice, any = dice.length === 3;
     const cols = any ? 'any colour' : [...dice].map((x) => E.COLOR_NAME[x]).join(' or ');
-    if (zone === 'attack') return 'Its strength is the 1 printed on the card plus the dice on its Attack. Choose a rival warrior: each point destroys one Defense die. If your Attack is higher than its Defense (1 printed plus its dice), Defense cubes help if they can save the card; otherwise it is defeated and becomes your trophy. If your rival has no warriors, they lose that much Strength instead. Your Attack dice stay.';
+    if (zone === 'attack') return 'Its strength is the 1 printed on the card plus the dice on its Attack. Choose a rival warrior: each point destroys one Defense die. If your Attack is higher than its Defense (1 printed plus its dice), it is defeated and becomes your trophy. If they are equal, both cards are defeated and each player takes a trophy. If your rival has no warriors, they lose that much Strength instead, and with 0 Strength they lose the game. Your Attack dice stay.';
     if (zone === 'recruit') return `${c.faction === 'warlord' ? 'Pay one red, one blue, one yellow and two more dice of any colour.' : `Pay ${c.recruit.length} ${cols} ${c.recruit.length > 1 ? 'dice' : 'die'}; any values.`}${c.recruitGlory.length ? ` Extra dice of any colour earn ${c.recruitGlory.map((g) => '+' + g).join(' / ')} Glory.` : ''} All of these dice go to the common pool.`;
     if (zone === 'reserve') return `Only you can recruit it later. Costs ${c.reserve.dice} ${c.reserve.dice > 1 ? 'dice' : 'die'} of any colour and ${c.reserve.glory} Glory.${c.reserveFx.length ? ` When you recruit it: ${sayAll(c.reserveFx).join(', ')}.` : ''}`;
     if (zone === 'summon') return `Reach a total of ${c.summonValue}. ${c.faction === 'warlord' ? 'Two dice of each colour.' : `${c.summon.length} ${cols} dice first; extra dice of any colour cost Strength.`} These become its time dice: it spends one at the end of each of your turns, so more dice keep it in play longer. Each one spent returns to your free pool.${c.anchorReturns ? ` The arrow in the first space lets you reroll one ${cols} die.` : ''}`;
@@ -172,9 +172,10 @@
     }).join('');
     const sums = track.groups.map((g) => `spaces ${g.from + 1}–${g.to + 1} must total ${g.min}+`).join('; ');
     const white = bs.every((b) => b === 'w'), black = bs.every((b) => b === 'k'), build = bs.includes('g');
-    const stay = white ? 'These dice return to your free pool at the end of your turn.' : build ? 'These dice stay; add more on later turns. The gears with an arrow let you empty a Construct row, so its benefits can be earned again.' : black ? 'These dice are spent: they stay on the card and go to the common pool when it leaves play. You can add more on later turns.' : 'Dice on black spaces are spent: they stay until the card leaves play, then go to the common pool. Dice on white spaces return at the end of your turn. A black and white space belongs to both actions and its die is spent.';
+    const stay = white ? 'These dice return to your free pool at the end of your turn.' : build ? (bs.includes('k') ? 'These dice stay. You can go on building on later turns, but fill neighbouring black spaces in one turn: you cannot add more to them later. The gears' : 'These dice stay; add more on later turns. The gears') + ' with an arrow let you empty a Construct row, so its benefits can be earned again.' : black ? 'These dice are spent: they stay on the card and go to the common pool when it leaves play. Place them all in one turn: you cannot add more later.' : 'Dice on black spaces are spent: they stay until the card leaves play, then go to the common pool. Fill neighbouring black spaces in one turn: you cannot add more later. Dice on white spaces return at the end of your turn. A black and white space belongs to both actions and its die is spent.';
     const k = track.kind, what = k.includes('attack') ? ' The card already has 1 Attack; each die here adds 1. You may leave spaces empty.' : k.includes('defense') || k.includes('ward') ? ` The card already has 1 ${k.filter((x) => x !== 'construct').map((x) => cn[x]).join(' and 1 ')}; each die here${bs.includes('g') ? ' on a black space' : ''} adds 1. You may leave spaces empty.` : '';
-    return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
+    const bolt = k.includes('spell') ? ` The spell also attacks at once, with 1 point for each die placed${black || k.length > 1 ? ' on its white spaces' : ''}: a rival card with Ward, or your rival’s Strength if there is none.` : '';
+    return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 
   root.View = { esc, ic, die, mini, card, strip, lower, say, sayAll, explain, laurel, fist, signed, cn, pips };

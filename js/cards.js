@@ -267,22 +267,55 @@
       bonus: [per('knight', [{ t: 'strength', n: 4 }])], reserveFx: [], abilityDice: 'R', tracks: [attack(4), defense(4)] }));
   CARDS.forEach((c) => { if (c.faction === 'warlord') c.id = `warlord-3-${c.summonValue}`; });
 
-  // ---- Age Bonus cards: all PROVISIONAL, the spec names only the three types ----
+  // ---- Age Bonus cards. Each card has three lines, one of each type, in a different order [RULE]. Its slot on the
+  // board shows line 1 in Age I, line 2 in Age II and line 3 in Age III, so each line is written for its Age. All texts are PROVISIONAL.
+  const E = 'Edict', C = 'Challenge', A = 'Achievement';
   const AGE_BONUSES = [
-    { id: 'masonry', type: 'Edict', name: 'Edict of Masonry', text: 'Every summon total gets +1.' },
-    { id: 'mercy', type: 'Edict', name: 'Edict of Mercy', text: 'Strength penalties for summoning are 1 lower.' },
-    { id: 'plenty', type: 'Edict', name: 'Edict of Plenty', text: 'Recruiting with extra dice gives 1 more Glory.' },
-    { id: 'war', type: 'Edict', name: 'Edict of War', text: 'Defeating a rival card gives 2 Glory at once.' },
-    { id: 'host', type: 'Challenge', name: 'Raise a Host', text: 'First to summon 3 units this Age.' },
-    { id: 'alliance', type: 'Challenge', name: 'Grand Alliance', text: 'First to summon 3 different factions this Age.' },
-    { id: 'ritual', type: 'Challenge', name: 'Great Ritual', text: 'First to have 5 or more dice on one action.' },
-    { id: 'titan', type: 'Challenge', name: 'Feat of Strength', text: 'First to reach 20 Strength.' },
-    { id: 'mighty', type: 'Achievement', name: 'The Mighty', text: 'Most Strength when the Age ends.' },
-    { id: 'builders', type: 'Achievement', name: 'Master Builders', text: 'Most dice on Construct when the Age ends.' },
-    { id: 'bulwark', type: 'Achievement', name: 'The Bulwark', text: 'Most dice on Defense and Ward when the Age ends.' },
-    { id: 'legion', type: 'Achievement', name: 'The Legion', text: 'Most units in play when the Age ends.' },
+    // Age I: settle and gather
+    { id: 'masonry', type: E, name: 'Edict of Masonry', text: 'Every summon total gets +1.' },
+    { id: 'banners', type: E, name: 'Edict of Banners', text: 'Summoning a type you do not have in play gives 1 Strength.' },
+    { id: 'plenty', type: E, name: 'Edict of Plenty', text: 'Recruiting with extra dice gives 1 more Glory.' },
+    { id: 'harvest', type: E, name: 'Edict of Harvest', text: 'Prepare with a Worker in play gives 1 Glory.' },
+    { id: 'host', type: C, name: 'Raise a Host', text: 'First to summon 3 cards from now on.' },
+    { id: 'alliance', type: C, name: 'Grand Alliance', text: 'First to summon 3 different types from now on.' },
+    { id: 'powers', type: C, name: 'Three Powers', text: 'First to have a Knight, a Mage and an Engineer in play.' },
+    { id: 'blood', type: C, name: 'First Blood', text: 'First to win a trophy from now on.' },
+    { id: 'legion', type: A, name: 'The Legion', text: 'Most cards in play.' },
+    { id: 'builders', type: A, name: 'Master Builders', text: 'Most dice on Construct.' },
+    { id: 'settlers', type: A, name: 'The Settlers', text: 'Most Workers, in play and retired this Age.' },
+    { id: 'hoard', type: A, name: 'The Hoard', text: 'Most dice, on cards and in both pools.' },
+    // Age II: combine and build
+    { id: 'mercy', type: E, name: 'Edict of Mercy', text: 'Strength penalties for summoning are 1 lower.' },
+    { id: 'gates', type: E, name: 'Edict of Open Gates', text: 'Summoning a hybrid gives 1 die of any colour.' },
+    { id: 'war', type: E, name: 'Edict of War', text: 'Each card you defeat gives 2 Glory at once.' },
+    { id: 'forge', type: E, name: 'Edict of the Forge', text: 'Placing dice on a Construct space gives 1 Strength.' },
+    { id: 'ritual', type: C, name: 'Great Ritual', text: 'First to have 5 or more dice on one action.' },
+    { id: 'union', type: C, name: 'The Union', text: 'First to summon 2 hybrids from now on.' },
+    { id: 'court', type: C, name: 'The High Court', text: 'First to have 4 different types in play.' },
+    { id: 'spoils', type: C, name: 'Spoils of War', text: 'First to hold 3 trophies.' },
+    { id: 'bulwark', type: A, name: 'The Bulwark', text: 'Most dice on Defense and Ward.' },
+    { id: 'arsenal', type: A, name: 'The Arsenal', text: 'Most dice on Attack.' },
+    { id: 'guilds', type: A, name: 'The Guilds', text: 'Most different types in play.' },
+    { id: 'artisans', type: A, name: 'The Artisans', text: 'Most Engineers and hybrids in play.' },
+    // Age III: rule
+    { id: 'lastwar', type: E, name: 'Edict of the Last War', text: 'Each card you defeat gives 4 Glory at once.' },
+    { id: 'veterans', type: E, name: 'Edict of Veterans', text: 'Each card you retire gives 2 Glory at once.' },
+    { id: 'sorcery', type: E, name: 'Edict of Sorcery', text: 'Each Spell you cast gives 1 Strength.' },
+    { id: 'crowns', type: E, name: 'Edict of Crowns', text: 'Summoning a hybrid or a Warlord gives 3 Glory.' },
+    { id: 'crown', type: C, name: 'Crown of Ages', text: 'First to summon a Warlord from now on.' },
+    { id: 'pair', type: C, name: 'Twin Powers', text: 'First to have 2 different hybrid types in play.' },
+    { id: 'conquest', type: C, name: 'The Conquest', text: 'First to win 2 trophies from now on.' },
+    { id: 'wonder', type: C, name: 'The Wonder', text: 'First to fill all 6 spaces of a Construct.' },
+    { id: 'conquerors', type: A, name: 'The Conquerors', text: 'Most trophies.' },
+    { id: 'elders', type: A, name: 'The Elders', text: 'Most cards retired this Age.' },
+    { id: 'legends', type: A, name: 'The Legends', text: 'Most different types, in play and retired this Age.' },
+    { id: 'titans', type: A, name: 'The Titans', text: 'Most hybrids and Warlords in play.' },
   ];
+  const AGE_CARDS = [
+    ['masonry', 'ritual', 'conquerors'], ['banners', 'bulwark', 'crown'], ['host', 'mercy', 'elders'], ['alliance', 'arsenal', 'lastwar'], ['legion', 'gates', 'pair'], ['builders', 'union', 'veterans'],
+    ['plenty', 'court', 'legends'], ['harvest', 'guilds', 'conquest'], ['powers', 'war', 'titans'], ['blood', 'artisans', 'sorcery'], ['settlers', 'forge', 'wonder'], ['hoard', 'spoils', 'crowns'],
+  ].map((lines, i) => ({ id: 'age-' + (i + 1), lines }));
 
-  const api = { FACTIONS, CARDS, AGE_BONUSES, byId: Object.fromEntries(CARDS.map((c) => [c.id, c])) };
+  const api = { FACTIONS, CARDS, AGE_BONUSES, AGE_CARDS, byId: Object.fromEntries(CARDS.map((c) => [c.id, c])) };
   if (typeof module !== 'undefined') module.exports = api; else root.DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);
