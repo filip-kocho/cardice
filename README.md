@@ -1,29 +1,91 @@
-# Cardice: Ages of Power
+<div align="center">
 
-A browser version of the strategic dice and card game Cardice, for two players on one screen or one player against the computer. In development.
+<a href="https://filip-kocho.github.io/cardice/"><img src=".github/assets/banner.png" alt="Cardice: Command the Ages of Power" width="100%"></a>
 
-## Play
+<a href="https://filip-kocho.github.io/cardice/"><img src="https://img.shields.io/badge/Play-in%20your%20browser-ff9d5c?style=flat-square&labelColor=1a1030" alt="Play in your browser"></a> <img src="https://img.shields.io/badge/Players-1%E2%80%932-4b3b73?style=flat-square&labelColor=1a1030" alt="Players: 1–2"> <img src="https://img.shields.io/badge/Built%20with-JavaScript-4b3b73?style=flat-square&labelColor=1a1030" alt="Built with: JavaScript"> <img src="https://img.shields.io/badge/Status-in%20playtesting-4b3b73?style=flat-square&labelColor=1a1030" alt="Status: in playtesting">
 
-Open `index.html` in a browser. There is nothing to install or build.
+**[Play now](https://filip-kocho.github.io/cardice/)** · [How to play](#how-to-play) · [Run it yourself](#run-it-yourself) · [Development](#development)
 
-To serve it locally instead, run `node serve.js` and open http://localhost:4173/.
+</div>
 
-## Files
+## About
+
+> *Who will command the Ages of Power?*
+
+Before kingdoms, before magic, before the rise of civilization, there was the Cardice: an ancient crystalline mystery whose power shaped the world. From its energy emerged four fundamental powers: Strength, Knowledge, Creation and Unity.
+
+Roll red, blue and yellow dice and spend them to recruit cards from a shared market and summon them to your side. The dice you summon a card with decide how long it stays, so every roll is a choice between power now and time later. Place dice to attack, defend, cast spells and build. After three Ages of eight rounds, the player with the most Glory wins.
+
+| Players | 1–2 |
+| --- | --- |
+| **Type** | Dice, Card strategy |
+| **Ways to play** | Shared screen, for two players<br>Computer player |
+| **Built with** | JavaScript, HTML, CSS |
+
+## Screenshots
+
+| The market, the dice and both players' boards | Eight powers around the Cardice |
+| --- | --- |
+| <img src=".github/assets/screenshot-2.jpg" alt="The market, the dice and both players' boards"> | <img src=".github/assets/screenshot-1.jpg" alt="Eight powers around the Cardice"> |
+
+## Features
+
+- Eight powers, from Workers and Knights to Beasts and Warlords
+- Dice are your currency, your weapons and your time
+- Illustrated cards that grow stronger across three Ages
+- Play the computer, or a friend on the same screen
+
+## How to play
+
+1. **Prepare.** Your Workers produce dice, and you roll them.
+2. **Recruit.** Pay with dice to take a card from the market.
+3. **Summon.** Put dice on a card to bring it into play. They decide how long it stays.
+4. **Act and attack.** Place dice on your cards to build, cast spells, defend and strike.
+5. After three Ages of eight rounds, the most Glory wins.
+
+Full rules: [docs/RULES.md](docs/RULES.md), or **How to play** inside the game.
+
+## Run it yourself
+
+The quickest way is to **[play online](https://filip-kocho.github.io/cardice/)**. To run your own copy:
+
+Download or clone the repository and open `index.html` in a browser. There is nothing to install, and it works without an internet connection.
+
+## Development
+
+Plain HTML, CSS and JavaScript with no build step. [Node.js](https://nodejs.org) is only needed for the local server and the tests.
+
+```sh
+node serve.js                      # http://localhost:4173
+node --test test/engine.test.js    # rules engine tests
+node test/balance.js 20            # the computer plays itself, for balancing
+```
+
+### Project structure
 
 | Path | What it holds |
-|---|---|
-| `docs/RULES.md` | The rules in use; provisional choices are marked **[P]** |
+| --- | --- |
 | `js/config.js` | Adjustable rules and numbers |
-| `js/cards.js` | All card data |
-| `js/engine.js` | The rules engine |
-| `js/bot.js` | The computer player |
-| `js/ui.js`, `js/cardview.js` | The screens and card drawing |
+| `js/cards.js` | Card data |
+| `js/engine.js` | Rules engine |
+| `js/bot.js` | Computer player |
+| `js/ui.js`, `js/cardview.js` | Screens and card drawing |
+| `test/` | Engine tests and balance runs |
 
-## Test
+### Documentation
 
-```
-node --test test/engine.test.js
-node test/balance.js 20
-```
+- [The rules in use, with provisional choices marked](docs/RULES.md)
 
-The second command lets the computer play against itself and prints statistics for balancing.
+## Status
+
+Playable and in active development. Some rules are still on trial, and most of the Warlord cards are placeholders.
+
+Found a bug or have an idea? [Open an issue](https://github.com/filip-kocho/cardice/issues).
+
+## Tekton Games
+
+Part of **[Tekton Games](https://filip-kocho.github.io/tekton-games/)**, a collection of original strategy board games playable in the browser: [Chronotechnia](https://github.com/filip-kocho/chronotechnia) · [Quantum Flux](https://github.com/filip-kocho/Quantum-Flux) · [Rogue Miners](https://github.com/filip-kocho/Rogue-Miners) · [The Mirrors](https://github.com/filip-kocho/The-Mirrors) · [Tides of Ruin](https://github.com/filip-kocho/Tides-of-Ruin) · [Hesperia](https://github.com/filip-kocho/Hesperia) · [Sephturica](https://github.com/filip-kocho/Sephturica) · [Cardice](https://github.com/filip-kocho/cardice).
+
+## Credits and license
+
+Game design, rules and artwork © Filip Kochoski. All rights reserved. You are welcome to play; please ask before reusing or redistributing any part of it.
