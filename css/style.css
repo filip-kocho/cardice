@@ -48,12 +48,12 @@ h1,h2,h3,p{margin:0}
 .doing{flex-basis:100%;font-size:.95rem;opacity:.9}
 
 /* ---------- main board ---------- */
-.mb{background:#fff;border:3px solid var(--line);border-radius:12px;display:grid;grid-template-columns:repeat(21,minmax(0,1fr));grid-template-rows:26px repeat(14,minmax(24px,auto)) 26px;padding:3px}
+.mb{background:#fff;border:3px solid var(--line);border-radius:12px;display:grid;grid-template-columns:repeat(32,minmax(0,1fr));grid-template-rows:24px repeat(18,minmax(18px,auto)) 24px;padding:3px}
 .gc{background:var(--cell);border:1px solid #6e747c;margin:0 -.5px -.5px 0;position:relative;display:grid;place-items:center;font-size:.8rem;font-weight:700;color:#5a6270}
 .gc .num{font-size:1.35rem}
 .mk{position:absolute;inset:2px;border-radius:5px;background:var(--pc);color:#fff;display:grid;place-items:center;font-size:.8rem;z-index:1;border:1px solid #000}
 .mk.b{inset:2px 2px 2px 50%}.mk.a{inset:2px 50% 2px 2px}
-.inner{grid-column:2/21;grid-row:2/16;padding:8px;display:grid;gap:8px;align-content:space-between}
+.inner{grid-column:2/32;grid-row:2/20;padding:8px;display:grid;gap:8px;align-content:space-between}
 .market{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .space{border-radius:5%/3.6%;background:radial-gradient(circle at 50% 50%,#8a8a8a,#e0e0e0 85%);border:2px solid var(--line);aspect-ratio:5/7;display:grid;place-items:center;text-align:center;color:#2f343b;font-size:.85rem;padding:8px}
 .pickcard{display:block;padding:0;border:0;background:none;width:100%;border-radius:5%/3.6%;transition:transform .12s;text-align:inherit;position:relative}

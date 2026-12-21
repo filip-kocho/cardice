@@ -133,10 +133,12 @@
 
   function mainBoard() {
     const cells = [];
-    for (let i = 0; i < 70; i++) {
-      const [r, c] = i <= 20 ? [1, i + 1] : i <= 35 ? [i - 19, 21] : i <= 55 ? [16, 56 - i] : [71 - i, 1];
-      const here = G.players.filter((p) => Math.max(0, p.glory) % 70 === i);
-      const mk = here.map((p) => `<span data-mk="${p.index}" class="mk ${here.length > 1 ? (p.index ? 'b' : 'a') : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= 70 ? '×' + Math.floor(p.glory / 70) : ''}</span>`).join('');
+    // the Glory track: 100 spaces around the board, 32 across and 20 down, so every space is about square
+    const C = 32, R = 20, N = 2 * (C + R) - 4;
+    for (let i = 0; i < N; i++) {
+      const [r, c] = i < C ? [1, i + 1] : i < C + R - 1 ? [i - C + 2, C] : i < 2 * C + R - 2 ? [R, 2 * C + R - 2 - i] : [N - i + 1, 1];
+      const here = G.players.filter((p) => Math.max(0, p.glory) % N === i);
+      const mk = here.map((p) => `<span data-mk="${p.index}" class="mk ${here.length > 1 ? (p.index ? 'b' : 'a') : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= N ? '×' + Math.floor(p.glory / N) : ''}</span>`).join('');
       cells.push(`<span class="gc" style="grid-area:${r}/${c}">${i % 5 === 0 ? V.laurel(i) : ''}${mk}</span>`);
     }
     const market = Array.from({ length: CFG.marketSize + CFG.secondPlayerExtraCard }, (_, i) => {
@@ -146,7 +148,8 @@
     }).join('');
     const rounds = Array.from({ length: CFG.roundsPerAge }, (_, i) => {
       const n = i + 1;
-      return `<span class="rd ${n < G.round ? 'done' : n === G.round ? 'now' : ''}" title="Round ${n}">${n}</span>`;
+      const deal = CFG.ageCardRounds.includes(n); // a new Age Bonus card is dealt at the start of this round
+      return `<span class="rd ${n < G.round ? 'done' : n === G.round ? 'now' : ''} ${deal ? 'deal' : ''}" title="Round ${n}${deal ? ': a new Age Bonus card is dealt' : ''}">${n}</span>`;
     }).join('');
     const ages = [1, 2, 3].map((a) => {
       if (a !== G.age) return `<div class="agepad"><em>Age ${'I'.repeat(a)}</em></div>`;
@@ -597,12 +600,14 @@
     G = null; sel = null; clear(); undo = null; clearTimeout(timer); document.title = `${CFG.title}: ${CFG.subtitle}`;
     const s = store.load(), can = s && s.version === 8 && s.status === 'playing';
     beat = -1;
-    $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet" id="start">
-      <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>${Fx.buttons()}
-      <div class="seg" role="radiogroup" aria-label="Opponent"><label><input type="radio" name="mode" value="bot" checked>Play the computer</label><label><input type="radio" name="mode" value="two">Two players, one screen</label></div>
-      <label class="field">Player 1<input name="a" maxlength="16" value="Player 1"></label>
-      <label class="field" id="p2" hidden>Player 2<input name="b" maxlength="16" value="Player 2"></label>
-      <div class="acts">${can ? '<button type="button" class="btn" data-act="resume">Resume saved game</button>' : ''}<button type="button" class="btn" data-act="story">The story</button><button type="button" class="btn" data-act="rules">How to play</button><button type="button" class="btn" data-act="cards">Card catalog</button><button type="button" class="btn" data-act="credits">Credits</button><button class="btn main">Start game</button></div></form></main>`;
+    $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet menu" id="start">
+      <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>
+      <p class="orn"><span>Choose your battle</span></p>
+      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Face a rival who plays by the same rules.'], ['two', 'knight-02', 'Two players', 'Share one screen and take turns.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="background-image:url(assets/art/${art}.jpg)"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
+      <div class="names"><label class="field"><span>Player 1</span><input name="a" maxlength="16" value="Player 1"></label><label class="field" id="p2" hidden><span>Player 2</span><input name="b" maxlength="16" value="Player 2"></label></div>
+      <div class="go">${can ? '<button type="button" class="btn resume" data-act="resume">Continue<small>your saved game</small></button>' : ''}<button class="btn main begin"><span>Begin the First Age</span></button></div>
+      <nav class="links" aria-label="More">${[['story', 'The story'], ['rules', 'How to play'], ['cards', 'Card catalog'], ['credits', 'Credits']].map(([k, t]) => `<button type="button" class="lnk" data-act="${k}">${t}</button>`).join('<i class="dot" aria-hidden="true"></i>')}<i class="dot" aria-hidden="true"></i>${Fx.buttons()}</nav>
+      </form></main>`;
   }
 
   function render() {
