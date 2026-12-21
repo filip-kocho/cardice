@@ -17,9 +17,11 @@
   let undo = null;              // snapshot before the last action that rolled nothing
   let lastDice = {};            // for the roll animation
   let timer = null, doing = '';
+  // online play (js/net.js): { host, seat, code, me, friend, S: the host's own copy of the game, seq: its version, lobby: what the waiting screen shows }
+  let online = null;
 
   const store = {
-    save() { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) { /* storage may be blocked */ } },
+    save() { const s = online ? (online.host ? online.S : null) : G; if (s) try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } }, // online, only the host keeps the game
     load() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch (e) { return null; } },
     clear() { try { localStorage.removeItem(SAVE); } catch (e) { /* same */ } },
   };
@@ -27,8 +29,8 @@
   // who has to decide now: usually the current player, but a rival may react
   const actor = () => G.players[G.pending.length ? G.pending[0].p : G.current];
   // whose board is at the bottom: the human, or whoever decides
-  const bottom = () => { const b = G.players.findIndex((p) => p.bot); return b >= 0 ? G.players[1 - b] : actor(); };
-  const myTurn = () => G.status === 'playing' && !actor().bot && !G.reports.length;
+  const bottom = () => { if (online) return G.players[online.seat]; const b = G.players.findIndex((p) => p.bot); return b >= 0 ? G.players[1 - b] : actor(); };
+  const myTurn = () => G.status === 'playing' && (online ? actor().index === online.seat : !actor().bot) && !G.reports.length;
   const color = (p) => `--pc:var(--p${p.index})`;
   const clear = () => { picked = []; aim = null; trade = null; hint = null; };
 
@@ -68,6 +70,7 @@
 
   // ------------------------------------------------------------ doing things
   function act(a) {
+    if (online) return move(a);
     const shot = Fx.snap(), before = JSON.stringify(G), who = G.current, mine = bottom().index, bot = actor().bot;
     const r = E.apply(G, a);
     if (!r.ok) { say(r.error); Fx.sound('error'); return false; }
@@ -82,6 +85,100 @@
     return true;
   }
   function say(t) { $('#live').textContent = t; }
+
+  // ------------------------------------------------------------ online play
+  let noteTimer = 0;
+  function note(t) { // a short notice that everyone can see, also read aloud
+    say(t); let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = t; el.className = 'on'; clearTimeout(noteTimer); noteTimer = setTimeout(() => { el.className = ''; }, 6000);
+  }
+  // a move: checked here first for a quick answer, then the host applies it to its own copy and sends the game to both screens
+  function move(a) {
+    if (!myTurn()) return false;
+    const r = E.check(G, a);
+    if (!r.ok) { note(r.error); Fx.sound('error'); return false; }
+    clear(); doing = 'Sending your move…';
+    if (online.host) hostMove(online.seat, a);
+    else if (!Net.send({ t: 'move', a })) { doing = ''; note('You are not connected to the host. Go back to the start page and choose Rejoin.'); Fx.sound('error'); render(); return false; }
+    else render();
+    return true;
+  }
+  function hostMove(seat, a) {
+    const S = online.S, who = S.pending.length ? S.pending[0].p : S.current;
+    const no = (msg) => { if (seat === online.seat) { doing = ''; note(msg); Fx.sound('error'); render(); } else Net.send({ t: 'error', msg }); };
+    if (who !== seat) { no('It is not your move.'); return; }
+    S.reports = []; // battle windows go to each screen once; each player closes their own
+    const r = E.apply(S, a);
+    if (!r.ok) { no(r.error); return; }
+    publish();
+  }
+  function publish(fresh) {
+    if (!fresh) online.seq++;
+    const g = JSON.stringify(online.S);
+    store.save();
+    Net.send({ t: 'state', seq: online.seq, g, fresh: !!fresh });
+    if (!fresh) adopt(g, online.seq);
+  }
+  // show a game that came from the host (or from this host's own copy)
+  function adopt(g, seq, fresh) {
+    const s = JSON.parse(g), before = G, shot = before ? Fx.snap() : null, was = before && myTurn();
+    const known = online.got && seq <= online.got; online.got = Math.max(online.got || 0, seq);
+    s.reports = fresh || !before ? [] : before.reports.concat(known ? [] : s.reports);
+    G = s; undo = null; clear(); doing = ''; lastDice = lastDice || {};
+    if (sel && !zonesFor(sel.id).includes(sel.zone)) { const z = zonesFor(sel.id); sel = z.length ? { id: sel.id, zone: z[0] } : null; }
+    if (!myTurn() && !G.reports.length) sel = null;
+    if (G.status === 'over' && !online.host) Net.forget();
+    render();
+    if (before) Fx.play(shot, before, G, false);
+    if (!was && myTurn()) { note(`${bottom().name}, your turn.`); Fx.sound('page'); }
+  }
+  function onHost(e) {
+    if (!online || !online.host) return;
+    if (e.t === 'open') { online.code = e.code; if (online.S) { online.S.online = { code: e.code }; store.save(); if (online.reopen) note(`Room ${e.code} is open again: your friend can rejoin.`); online.reopen = false; render(); } else lobby(); }
+    if (e.t === 'joined') {
+      if (online.S) { // a friend coming back
+        if (e.name !== online.friend) { Net.send({ t: 'error', msg: `This game is between ${online.me} and ${online.friend}. Join with the name ${online.friend}.`, full: true }); return; }
+        publish(true); note(`${e.name} is back online.`); render();
+      } else { online.friend = e.name; lobby(); }
+    }
+    if (e.t === 'left') { if (online.S) { note(`${online.friend} lost the connection. They can rejoin with room code ${online.code} and the same name.`); render(); } else { online.friend = null; lobby(); } }
+    if (e.t === 'data' && e.d.t === 'move' && online.S) hostMove(1 - online.seat, e.d.a);
+    if (e.t === 'error') { if (online.S) note(e.msg); else { online.lobby = e.msg; lobby(); } }
+  }
+  function onGuest(e) {
+    if (!online || online.host) return;
+    if (e.t === 'connected') { online.lobby = null; if (!G) lobby(); }
+    if (e.t === 'retry' && !G) { online.lobby = null; $('#app .lob-wait') && ($('#app .lob-wait').textContent = `Looking for room ${online.code}… (try ${e.n + 1})`); }
+    if (e.t === 'data' && e.d.t === 'state' && typeof e.d.g === 'string') adopt(e.d.g, e.d.seq, e.d.fresh);
+    if (e.t === 'data' && e.d.t === 'error') { if (e.d.full) { Net.leave(); online.lobby = e.d.msg; online.joinForm = true; lobby(); return; } doing = ''; note(e.d.msg); Fx.sound('error'); render(); }
+    if (e.t === 'left') { const code = online.code; Net.leave(); online = null; home(); note(`The connection to the host was lost. Choose Rejoin room ${code} when they are back.`); }
+    if (e.t === 'error') { if (G) { note(e.msg); return; } Net.leave(); online.lobby = e.msg; online.joinForm = true; lobby(); }
+  }
+  // the waiting screens: the host's room, joining, and waiting for the host to start
+  function lobby() {
+    G = null; const o = online, L = (t) => `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power"></div><div class="sheet menu lobby">${t}</div></main>`;
+    const err = o.lobby ? `<p class="lob-err" role="alert">${esc(o.lobby)}</p>` : '';
+    if (o.joinForm) {
+      $('#app').innerHTML = L(`<p class="orn"><span>Join a friend's game</span></p>${err}<p class="why">Type the room code your friend sent you, and your name.</p>
+        <form class="names" id="joinf"><label class="field"><span>Room code</span><input name="code" maxlength="6" autocomplete="off" class="code" value="${esc(o.code || '')}" placeholder="ABC234"></label><label class="field"><span>Your name</span><input name="name" maxlength="16" value="${esc(o.me || '')}" placeholder="Your name"></label></form>
+        <div class="go"><button type="button" class="btn resume" data-act="home">Back</button><button type="submit" form="joinf" class="btn main begin"><span>Join the game</span></button></div>`);
+      const c = $('#joinf [name=code]'); if (c && !c.value) c.focus();
+      return;
+    }
+    if (!o.host) { $('#app').innerHTML = L(`<p class="orn"><span>Room ${esc(o.code)}</span></p>${err}<p class="lob-wait">${Net.linked ? `You are in. You play <b>second</b>, as <b>${esc(o.me)}</b>. Waiting for your friend to begin the game…` : 'Connecting to your friend…'}</p><div class="go"><button type="button" class="btn resume" data-act="netLeave">Leave</button></div>`); return; }
+    const open = !!o.code;
+    $('#app').innerHTML = L(`<p class="orn"><span>Online game</span></p>${err}
+      ${open ? `<p class="why">Send your friend this room code. They open Cardice, choose <b>Join a friend's game</b> and type it in.</p><button type="button" class="roomcode" data-act="copyCode" title="Click to copy">${o.code}</button>` : err ? '' : '<p class="lob-wait">Opening the room…</p>'}
+      <ul class="seats"><li style="${'--pc:var(--p0)'}"><b>${esc(o.me)}</b><small>you, first player</small></li><li style="--pc:var(--p1)">${o.friend ? `<b>${esc(o.friend)}</b><small>joined</small>` : '<i>waiting for your friend…</i>'}</li></ul>
+      <div class="go"><button type="button" class="btn resume" data-act="netLeave">Cancel</button><button type="button" class="btn main begin" data-act="netStart" ${o.friend && open ? '' : 'disabled'}><span>Begin the First Age</span></button></div>`);
+  }
+  function hostStart() {
+    const o = online, S = E.newGame({ players: [{ name: o.me }, { name: o.friend }] });
+    S.online = { code: o.code }; o.S = S; o.seq = 0; o.got = 0;
+    sel = null; clear(); undo = null; doing = ''; lastDice = {};
+    publish(true); adopt(JSON.stringify(S), 0, true);
+    Fx.sound('shuffle');
+  }
 
   function runBot() {
     clearTimeout(timer);
@@ -277,7 +374,7 @@
     }).join('');
     const live = free && sel && sel.zone !== 'none' && zonesFor(sel.id).length, r = live ? E.check(G, action()) : null;
     let todo;
-    if (!myTurn()) todo = `<p class="doing">${esc(doing || 'Thinking…')}</p>`;
+    if (!myTurn()) todo = `<p class="doing">${esc(doing || (online && G.status === 'playing' && !G.reports.length ? `Waiting for ${actor().name}… Their moves appear here as they make them.` : 'Thinking…'))}</p>`;
     else if (G.pending.length) todo = '';
     else {
       const list = GUIDE[G.phase](label);
@@ -597,16 +694,17 @@
   // ------------------------------------------------------------ screens
   function home() {
     unzoom();
+    if (online) { Net.leave(); online = null; }
     G = null; sel = null; clear(); undo = null; clearTimeout(timer); document.title = `${CFG.title}: ${CFG.subtitle}`;
-    const s = store.load(), can = s && s.version === 8 && s.status === 'playing';
+    const s = store.load(), can = s && s.version === 8 && s.status === 'playing', back = Net.remembered();
     beat = -1;
     $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet menu" id="start">
       <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>
       <p class="orn"><span>Choose your battle</span></p>
-      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Face a rival who plays by the same rules.'], ['two', 'knight-02', 'Two players', 'Share one screen and take turns.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="background-image:url(assets/art/${art}.jpg)"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
+      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Face a rival who plays by the same rules.'], ['two', 'knight-02', 'Two players', 'Share one screen and take turns.'], ['online', 'mage-03', 'Online with a friend', 'Each on their own device, with a room code.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="background-image:url(assets/art/${art}.jpg)"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
       <div class="names"><label class="field"><span>Player 1</span><input name="a" maxlength="16" value="Player 1"></label><label class="field" id="p2" hidden><span>Player 2</span><input name="b" maxlength="16" value="Player 2"></label></div>
-      <div class="go">${can ? '<button type="button" class="btn resume" data-act="resume">Continue<small>your saved game</small></button>' : ''}<button class="btn main begin"><span>Begin the First Age</span></button></div>
-      <nav class="links" aria-label="More">${[['story', 'The story'], ['rules', 'How to play'], ['cards', 'Card catalog'], ['credits', 'Credits']].map(([k, t]) => `<button type="button" class="lnk" data-act="${k}">${t}</button>`).join('<i class="dot" aria-hidden="true"></i>')}<i class="dot" aria-hidden="true"></i>${Fx.buttons()}</nav>
+      <div class="go">${back ? `<button type="button" class="btn resume" data-act="rejoin">Rejoin<small>room ${esc(back.code)} as ${esc(back.name)}</small></button>` : ''}${can ? `<button type="button" class="btn resume" data-act="resume">Continue<small>${s.online ? `reopens room ${esc(s.online.code)}` : 'your saved game'}</small></button>` : ''}<button class="btn main begin"><span>Begin the First Age</span></button></div>
+      <nav class="links" aria-label="More">${[['joinAsk', 'Join a friend’s game'], ['story', 'The story'], ['rules', 'How to play'], ['cards', 'Card catalog'], ['credits', 'Credits']].map(([k, t]) => `<button type="button" class="lnk" data-act="${k}">${t}</button>`).join('<i class="dot" aria-hidden="true"></i>')}<i class="dot" aria-hidden="true"></i>${Fx.buttons()}</nav>
       </form></main>`;
   }
 
@@ -619,7 +717,7 @@
     if (myTurn() && !G.pending.length && !aim) aim = sole();
     readyIds = findReady();
     $('#app').innerHTML = `<header class="top"><h1>${CFG.title}<small>${CFG.subtitle}</small></h1><span class="sp"></span>
-      <button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
+      ${online ? `<button class="btn ghost roomchip ${online.host && !Net.linked ? 'away' : ''}" data-act="copyCode" data-key="room" title="Room code of this online game: click to copy it${online.host ? (Net.linked ? '. Your friend is connected.' : '. Your friend is not connected.') : ''}">Room <b>${online.code}</b></button>` : ''}<button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
       <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${playerBoard(other, true)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
     const now = sel ? sel.id : '';
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
@@ -692,7 +790,18 @@
     new() { if (G.status === 'over') { home(); modal(); } else { sheet = 'new'; modal(); } },
     home() { sheet = null; home(); modal(); },
     shut() { sheet = null; modal(); runBot(); },
-    resume() { G = store.load(); render(); },
+    resume() {
+      const s = store.load();
+      if (!s.online) { G = s; render(); return; }
+      online = { host: true, seat: 0, code: s.online.code, me: s.players[0].name, friend: s.players[1].name, S: s, seq: 1, got: 0, reopen: true };
+      G = null; adopt(JSON.stringify(s), 1, true); note(`Opening room ${s.online.code} again…`);
+      Net.host(onHost, s.online.code).catch((x) => note(`${x.message} The game goes on here, without the room.`));
+    },
+    joinAsk() { online = { host: false, seat: 1, joinForm: true, me: ($('#start [name=a]') || {}).value || '' }; lobby(); },
+    rejoin() { const r = Net.remembered(); online = { host: false, seat: 1 }; joinRoom(r.code, r.name); },
+    netLeave() { home(); },
+    netStart() { hostStart(); },
+    copyCode() { const c = online && online.code; if (!c) return; const ok = () => note(`Room code ${c} copied: paste it to your friend.`); if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => note(`Room code: ${c}`)); else note(`Room code: ${c}`); },
     story() { story(); },
     beat() { if (beat < TALE.length - 1) { beat++; tell(); } else ON.leave(); },
     leave() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* storage may be blocked */ } home(); },
@@ -710,9 +819,23 @@
     if (e.key === 'Escape') { if (sheet === 'cards' && cat.pick) ON.catBack(); else if (sheet) ON.shut(); else if (G && sel && !G.reports.length) ON.close(); }
   });
   document.addEventListener('change', (e) => { if (e.target.name === 'mode') $('#p2').hidden = e.target.value !== 'two'; });
+  function joinRoom(code, name) {
+    code = String(code || '').trim().toUpperCase(); name = String(name || '').trim().slice(0, 16);
+    Object.assign(online, { code, me: name, lobby: null, joinForm: false });
+    if (code.length !== 6) { online.lobby = 'The room code has 6 letters.'; online.joinForm = true; lobby(); return; }
+    if (!name) { online.lobby = 'Type your name first.'; online.joinForm = true; lobby(); return; }
+    lobby();
+    Net.join(onGuest, code, name).catch((x) => { online.lobby = x.message; online.joinForm = true; lobby(); });
+  }
   document.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (e.target.id === 'joinf') { const j = new FormData(e.target); joinRoom(j.get('code'), j.get('name')); return; }
     const f = new FormData(e.target), two = f.get('mode') === 'two';
+    if (f.get('mode') === 'online') { // host a room, then wait for the friend
+      online = { host: true, seat: 0, me: f.get('a').trim() || 'Player 1', friend: null, code: null, S: null, lobby: null };
+      lobby(); Net.host(onHost).catch((x) => { online.lobby = x.message; lobby(); });
+      return;
+    }
     G = E.newGame({ players: [{ name: f.get('a').trim() || 'Player 1' }, { name: two ? f.get('b').trim() || 'Player 2' : 'Computer', bot: !two }] });
     sel = null; clear(); undo = null; doing = ''; lastDice = {}; store.save(); render();
     Fx.sound('shuffle');

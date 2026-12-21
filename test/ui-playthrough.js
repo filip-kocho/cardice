@@ -1,7 +1,8 @@
 /* Paste into the browser console on the start screen:
      await playthrough('two')   or   await playthrough('bot')
+   Online, in each of the two browsers once the game has begun:   await playthrough('online', seat)   (seat 0 hosts, 1 joined)
    Plays a whole game by clicking the real interface, and reports anything that went wrong. */
-window.playthrough = async function (mode) {
+window.playthrough = async function (mode, seat) {
   const errors = [], seen = {}, real = window.setTimeout;
   window.onerror = (m) => { errors.push(String(m)); };
   window.setTimeout = (f, ms) => real(f, Math.min(ms, 1)); // hurry the computer along
@@ -10,14 +11,19 @@ window.playthrough = async function (mode) {
   const click = (s, what) => { const el = q(s); if (!el) throw new Error(`missing ${what || s}`); if (el.disabled) throw new Error(`disabled ${what || s}`); el.click(); };
   const hit = (k) => { seen[k] = (seen[k] || 0) + 1; };
   if (q('[data-act=leave]')) q('[data-act=leave]').click(); // the story
-  q(`input[value=${mode}]`).click(); q('#start').requestSubmit();
-  let steps = 0;
+  if (mode !== 'online') { q(`input[value=${mode}]`).click(); q('#start').requestSubmit(); }
+  const wait = (ms) => new Promise((r) => real(r, ms));
+  let steps = 0, idle = 0;
   try {
     for (; steps < 6000; steps++) {
       const G = window.Cardice.state;
       if (G.reports.length) { hit('report ' + G.reports[0].type); click('[data-act=report]'); continue; }
       if (G.status === 'over') break;
       if (G.players[G.pending.length ? G.pending[0].p : G.current].bot) { await tick(); continue; }
+      if (mode === 'online' && (G.pending.length ? G.pending[0].p : G.current) !== seat) { // the friend's move: wait for it to arrive
+        if (++idle > 1500) throw new Error('nothing arrived for 45 seconds'); await wait(30); continue;
+      }
+      idle = 0;
       const a = window.Bot.next(G), before = JSON.stringify(G);
       if (a.type === 'endTurn') click('[data-act=end]', 'End turn');
       else if (a.type === 'nextPhase') { hit('next phase'); click('[data-act=next]', 'Next phase'); }
@@ -49,6 +55,7 @@ window.playthrough = async function (mode) {
           if (JSON.stringify(window.Cardice.state) !== before) throw new Error('undo did not restore the position');
         }
       }
+      if (mode === 'online') { for (let k = 0; k < 250 && JSON.stringify(window.Cardice.state) === before; k++) await wait(20); } // the host's answer
       if (steps % 25 === 0) await tick();
     }
   } catch (e) { errors.push(`${e.message} (step ${steps})`); }

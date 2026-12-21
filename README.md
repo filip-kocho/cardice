@@ -19,7 +19,7 @@ Roll red, blue and yellow dice and spend them to recruit cards from a shared mar
 | Players | 1–2 |
 | --- | --- |
 | **Type** | Dice, Card strategy |
-| **Ways to play** | Shared screen, for two players<br>Computer player |
+| **Ways to play** | Shared screen, for two players<br>Computer player<br>Online with a friend, using a room code |
 | **Built with** | JavaScript, HTML, CSS |
 
 ## Screenshots
@@ -33,7 +33,7 @@ Roll red, blue and yellow dice and spend them to recruit cards from a shared mar
 - Eight powers, from Workers and Knights to Beasts and Warlords
 - Dice are your currency, your weapons and your time
 - Illustrated cards that grow stronger across three Ages
-- Play the computer, or a friend on the same screen
+- Play the computer, a friend on the same screen, or a friend online with a room code
 
 ## How to play
 
@@ -49,7 +49,7 @@ Full rules: [docs/RULES.md](docs/RULES.md), or **How to play** inside the game.
 
 The quickest way is to **[play online](https://filip-kocho.github.io/cardice/)**. To run your own copy:
 
-Download or clone the repository and open `index.html` in a browser. There is nothing to install, and it works without an internet connection.
+Download or clone the repository and open `index.html` in a browser. There is nothing to install, and it works without an internet connection. Only online play with a friend needs a connection.
 
 ## Development
 
@@ -69,6 +69,7 @@ node test/balance.js 20            # the computer plays itself, for balancing
 | `js/cards.js` | Card data |
 | `js/engine.js` | Rules engine |
 | `js/bot.js` | Computer player |
+| `js/net.js` | Online play: the host's browser keeps the game; a friend joins with a room code (PeerJS, loaded only when someone plays online) |
 | `js/ui.js`, `js/cardview.js` | Screens and card drawing |
 | `js/guide.js` | Card catalog and How to play |
 | `js/fx.js` | Movement and sound |
