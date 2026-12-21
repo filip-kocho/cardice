@@ -159,15 +159,18 @@
 
   function bestSummon(st, p, id, k = 1) {
     const card = byId[id], m = card.summon.length, list = [];
+    // a full area: the card worth least for the rest of its time in play makes room
+    const victim = E.full(p, id) ? p.units.filter((u) => E.area(u.id) === E.area(id)).map((u) => ({ id: u.id, v: unitValue(st, p, byId[u.id], u.summon.length + 1) })).sort((a, b) => a.v - b.v)[0] : null;
+    const swap = victim ? { replace: victim.id } : {};
     for (let extra = 0; extra <= card.summonPenalty.length && m + extra <= p.dice.length; extra++) {
       const ok = E.sets(p.dice, m + extra, aims(st, card), (out) => out.length > 400).filter((s) => seats(card.summon, s));
       if (!ok.length) continue;
-      const c = E.check(st, { type: 'summon', id, dice: ok[0].map((d) => d.id) }, true);
+      const c = E.check(st, { type: 'summon', id, dice: ok[0].map((d) => d.id), ...swap }, true);
       if (!c.ok) continue;
-      const value = unitValue(st, p, card, m + extra + 1) + fxTotal(st, p, c.plan.bonus) - pay(st, p, -c.plan.strength);
+      const value = unitValue(st, p, card, m + extra + 1) + fxTotal(st, p, c.plan.bonus) - pay(st, p, -c.plan.strength) - (victim ? victim.v : 0);
       ok.forEach((set) => {
         const cost = sum(set.map((d, i) => (spend() ? dieWorth(st) + 0.05 * d.v : useCost(st, d, set.length - i)) + 0.04 * wantOf(p, d.c)));
-        list.push({ net: value - cost, n: set.length, action: { type: 'summon', id, dice: set.map((d) => d.id) } });
+        list.push({ net: value - cost, n: set.length, action: { type: 'summon', id, dice: set.map((d) => d.id), ...swap } });
       });
     }
     return top(st, list, k);

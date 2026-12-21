@@ -41,7 +41,8 @@ window.playthrough = async function (mode) {
         if (q('.panel .tabs')) click(`.panel [data-act=zone][data-zone=${zone}]`, 'zone ' + zone); // a lone choice has no tab
         if (q('[data-act=clear]')) click('[data-act=clear]');
         (a.dice || []).forEach((d) => click(`button[data-die="${d}"]`, 'die ' + d));
-        if (a.target || a.strike) click(`[data-act=target][data-id="${a.target || a.strike}"]`, 'target');
+        if (a.target || a.strike || a.replace) click(`[data-act=target][data-id="${a.target || a.strike || a.replace}"]`, 'target');
+        if (a.replace) hit('replace');
         click('[data-act=go]', 'confirm ' + JSON.stringify(a));
         if (q('[data-act=undo]') && steps % 7 === 0) { // undo, then do it again
           click('[data-act=undo]'); hit('undo');

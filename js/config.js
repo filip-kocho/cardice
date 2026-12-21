@@ -19,6 +19,7 @@
 
     startStrength: 30,                   // [RULE] a full track
     maxStrength: 30,                     // [CARD]
+    spaces: { front: 4, worker: 3, engineer: 2 }, // [designer] cards a player may have in play in each area; full: a new card replaces one, which retires at once (0 = no limit)
     gloryPerExtraStrength: 1,            // [designer] Glory for each point of Strength gained above maxStrength
     startGlory: 0,                       // [RULE]
     // [RULE] a price in Glory or Strength must be paid in full, or the action is not possible

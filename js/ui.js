@@ -11,7 +11,7 @@
   let picked = [];              // dice ids, in the order clicked
   let trade = null;             // a free action waiting for a colour or a die
   let hint = null;              // what Suggest shows: { key, at, list, i }
-  let aim = null;               // rival card chosen for an attack or a spell strike
+  let aim = null;               // rival card chosen for an attack or a spell strike, or own card to replace
   let sheet = null;             // 'rules' | 'cards' | 'log' | 'new' | 'credits'
   let page = 0, cat = { tab: 'knight', age: 0, pick: null }, listTop = 0; // what is open in How to play and in the catalog
   let undo = null;              // snapshot before the last action that rolled nothing
@@ -45,9 +45,13 @@
     return ts.length > 1 ? null : ts.length ? ts[0].id : 'player';
   }
 
+  // summoning into a full area: one of your cards there must make room
+  const replacing = () => !!sel && sel.zone === 'summon' && myTurn() && E.full(actor(), sel.id);
+  const rivals = () => actor().units.filter((u) => E.area(u.id) === E.area(sel.id));
   function action() {
     if (!sel) return null;
     if (sel.zone === 'attack') return { type: 'attack', id: sel.id, target: aim };
+    if (sel.zone === 'summon') return { type: 'summon', id: sel.id, dice: picked, ...(replacing() && aim ? { replace: aim } : {}) };
     const t = sel.zone.startsWith('track');
     return { type: t ? 'activate' : sel.zone, id: sel.id, dice: picked, ...(t ? { track: +sel.zone.slice(-1), ...(aim ? { strike: aim } : {}) } : {}) };
   }
@@ -100,6 +104,7 @@
     const q = G.pending[0], me = actor();
     if (q) return q.t === 'time' ? E.timeable(me).map((u) => u.id) : q.t === 'add' ? E.addable(me, q.c).map((u) => u.id) : q.t === 'refresh' ? E.refreshable(me).map((u) => u.id) : q.t === 'break' ? E.breakable(G, me, q.c).map((u) => u.id) : q.t === 'react' ? E.reactions(G, me).map((r) => r.unit.id) : [];
     if (sel && sel.zone === 'attack') return E.targets(G, me, 'attack').map((u) => u.id);
+    if (replacing()) return rivals().map((u) => u.id);
     if (casting()) return E.targets(G, me, 'spell').map((u) => u.id);
     return [];
   }
@@ -222,12 +227,13 @@
     }).join('');
     const track = Array.from({ length: CFG.maxStrength }, (_, i) => { const n = i + 1; return `<span class="${n === p.strength ? 'at' : n < p.strength ? 'fill' : ''} ${n % 10 ? '' : 'ten'}">${n % 5 === 0 || n === p.strength ? n : ''}</span>`; }).join('');
     const front = p.units.filter((u) => !isBack(u)), eng = p.units.filter((u) => byId[u.id].faction === 'engineer'), wor = p.units.filter((u) => byId[u.id].faction === 'worker');
-    const side = (f, us, name) => `<div class="side"><h3>${ic(f)}${name}</h3>${unitCards(us) || '<p class="empty">None in play</p>'}</div>`;
+    const room = (a, n) => (CFG.spaces && CFG.spaces[a] ? `<small class="room ${n >= CFG.spaces[a] ? 'full' : ''}" title="Cards in play of the ${CFG.spaces[a]} spaces">${n}/${CFG.spaces[a]}</small>` : '');
+    const side = (f, us, name) => `<div class="side"><h3>${ic(f)}${name}${room(f, us.length)}</h3>${unitCards(us) || '<p class="empty">None in play</p>'}</div>`;
     const turnTag = !mine ? '' : G.current !== p.index ? (you ? 'You may react' : 'May react') : `${you ? 'Your' : 'Their'} turn, ${G.turnOfRound ? 'second' : 'first'} this round`;
     const ages = [1, 2, 3].map((a) => `<div class="agebox" title="Cards that retired in Age ${'I'.repeat(a)}"><em>${'I'.repeat(a)}</em>${retiredBy(p, a).map(V.lower).join('')}</div>`).join('');
     const cards = (ids) => ids.map((id) => cardBtn(id)).join('');
     return `<section class="seat ${mine ? 'mine' : ''} ${foe ? 'foe' : ''}" style="${color(p)}" aria-label="${you ? 'Your table' : `${esc(p.name)}’s table`}">
-      <div class="front"><h3>${['knight', 'mage', 'beast', 'alchemist', 'machine', 'warlord'].map((f) => ic(f)).join('')}</h3><div class="units">${unitCards(front) || `<p class="empty">Knights, Mages, hybrids and Warlords ${you ? 'you summon' : 'summoned'} stand here.</p>`}</div></div>
+      <div class="front"><h3>${['knight', 'mage', 'beast', 'alchemist', 'machine', 'warlord'].map((f) => ic(f)).join('')}${room('front', front.length)}</h3><div class="units">${unitCards(front) || `<p class="empty">Knights, Mages, hybrids and Warlords ${you ? 'you summon' : 'summoned'} stand here.</p>`}</div></div>
       <div class="retired" aria-label="Retired cards">${ages}</div>
       <div class="pb">
         <div class="pbhead"><span class="who">${esc(p.name)}</span>${turnTag ? `<span class="tag">${turnTag}</span>` : ''}${gloryStat(p)}${strengthStat(p)}</div>
@@ -304,7 +310,7 @@
     if (a.type === 'trade') { sel = null; if (a.kind !== 'strength') trade = a.kind; if (a.die) picked = [a.die]; return; }
     if (a.type === 'choose') { picked = a.dice ? a.dice.slice() : a.die ? [a.die] : []; if (a.id && G.pending[0].t === 'react') aim = a.id; return; }
     if (a.type === 'nextPhase' || a.type === 'endTurn') { sel = null; return; }
-    sel = { id: a.id, zone: a.type === 'activate' ? 'track' + a.track : a.type }; picked = (a.dice || []).slice(); aim = a.target || a.strike || null;
+    sel = { id: a.id, zone: a.type === 'activate' ? 'track' + a.track : a.type }; picked = (a.dice || []).slice(); aim = a.target || a.strike || a.replace || null;
   }
   function noIdea(a) { // why nothing is possible with this card
     const p = actor(), c = byId[a.id], t = a.type === 'activate' && c.tracks[a.track];
@@ -333,7 +339,7 @@
       let msg = '';
       if (r) msg = r.ok ? `<div class="msg ${r.plan.back && r.plan.back >= r.plan.own ? 'warn' : 'good'}" role="status">${preview(a, r.plan)}</div>` : `<div class="msg ${started ? 'bad' : ''}" role="status">${started || attack || !/^(Needs|Place|Total)/.test(r.error) ? r.error : 'Click your dice to place them on the card.'}</div>`;
       const btns = myTurn() ? `<div class="acts">${started ? '<button class="btn" data-act="clear" data-key="clr">Clear</button>' : ''}<button class="btn" data-act="close" data-key="close">Back</button></div>` : '';
-      body = `${tabs}${myTurn() ? aimPanel(unit) + (attack ? '' : tray(p)) : ''}${msg}${btns}`;
+      body = `${tabs}${myTurn() ? replacePanel() + aimPanel(unit) + (attack ? '' : tray(p)) : ''}${msg}${btns}`;
       why = `<div class="why">${V.explain(sel.id, sel.zone)}</div>`;
     } else body = `<p class="why">${owner ? `In play for ${esc(owner.name)}. ${E.hasLine(sel.id, ['attack']) ? `Attack ${E.attackOf(unit)}. ` : ''}${['defense', 'ward'].filter((k) => E.hasLine(sel.id, [k])).map((k) => `${V.cn[k]} ${E.valueOf(unit, k)}.`).join(' ')}` : G.market.includes(sel.id) || p.hand.includes(sel.id) || p.reserved.includes(sel.id) ? '' : 'This card is not yours.'}${owner === p || (!owner && !E.ownerOf(G, sel.id)) ? ` ${later(p, sel.id)}` : ''}</p>`;
     return `<aside class="panel"><h2>${esc(c.name)}</h2>${body}<div class="big">${big}</div>${btnsOf(zones)}${why}${c.placeholder ? '<p class="why">Placeholder card: this Warlord still needs your design.</p>' : ''}</aside>`;
@@ -352,6 +358,11 @@
   }
 
   const aimBtn = (act, u, text) => `<button class="btn aimbtn" data-act="${act}" data-id="${u.id}" data-key="a${u.id}" aria-pressed="${aim === u.id}" style="--f:${FACTIONS[byId[u.id].faction].color}">${ic(byId[u.id].faction)}<span>${esc(shortName(u.id))}</span><small>${text}</small></button>`;
+  function replacePanel() { // which of your cards retires to make room
+    if (!replacing()) return '';
+    const a = E.area(sel.id);
+    return `<p class="why">All ${E.spacesOf(a)} of your ${E.AREA_NAME[a]} spaces are full. Choose the card to replace: it retires at once and scores its Glory when the Age ends.</p><div class="aims">${rivals().map((u) => aimBtn('target', u, `${u.summon.length} ${u.summon.length === 1 ? 'turn' : 'turns'} left, ${byId[u.id].glory} Glory`)).join('')}</div>`;
+  }
   function aimPanel(unit) { // whom to attack
     if (!unit) return '';
     const me = actor(), attack = sel.zone === 'attack';
@@ -376,7 +387,7 @@
     if (aimed === 'player' && plan.power >= foe.strength) return `${esc(foe.name)} loses the last Strength. You win the game!`;
     const blow = !aimed ? '' : aimed === 'player' ? `${esc(foe.name)} loses ${plan.power} Strength.` : `${hit(plan.strike ? 'ward' : 'defense')}.`;
     if (a.type === 'attack') return blow;
-    if (a.type === 'summon') out.push(`Total ${plan.total}`, `in play for ${plan.turns + 1} turns`);
+    if (a.type === 'summon') out.push(`Total ${plan.total}`, `in play for ${plan.turns + 1} turns`, ...(a.replace ? [`${esc(shortName(a.replace))} retires to make room`] : []));
     if (a.type === 'recruit') out.push('Joins your hand');
     if (a.type === 'reserve') out.push('Set aside for you');
     if (a.type === 'activate') {

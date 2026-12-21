@@ -451,3 +451,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .cardback.a2{--cb:#284c6e;--cg:#d6dde6}.cardback.a3{--cb:#4b2a63;--cg:#f0c75e}
 .hand.kept h3 small{font:400 .75rem var(--text);color:var(--ink-2,#7a6a55);letter-spacing:0;margin-left:4px}
 .seat.foe{margin-bottom:2px}
+
+/* how many of an area's spaces are taken */
+.seat h3 .room{font:600 .78rem/1 var(--text);letter-spacing:0;margin-left:6px;padding:2px 7px;border-radius:99px;background:#fffaf0;border:1px solid var(--edge-2);color:var(--bronze)}
+.seat h3 .room.full{background:#b8452f;border-color:#b8452f;color:#fff}

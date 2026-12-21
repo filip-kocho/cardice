@@ -94,7 +94,7 @@
     ['Your turn', () => {
       const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
         ['Recruit', 'Recruit one card: pay dice to take it from the market into your hand. You may also reserve one card: pay dice and Glory, and get the benefit printed under the lock at once.', 'You may also recruit any of your reserved cards, on this turn or later. The dice you pay go to the common pool.'],
-        ['Summon', 'Place dice on a card in your hand to bring it into play. You get its bonus for each matching card you have in play, the new one included.', 'Extra dice cost Strength, but the card stays in play longer.'],
+        ['Summon', `Place dice on a card in your hand to bring it into play. Your table has ${CFG.spaces.front} spaces for fighters, ${CFG.spaces.worker} for Workers and ${CFG.spaces.engineer} for Engineers; when they are full, the new card replaces one of yours, which retires at once. `+'You get its bonus for each matching card you have in play, the new one included.', 'Extra dice cost Strength, but the card stays in play longer.'],
         ['Actions', 'Place dice on the actions of your cards in play.', 'A yellow hand on a Spell attacks at once, with 1.'],
         ['Attack', 'Each of your warriors may attack once, one after another.', 'They can attack even without dice, with their printed 1. The defender strikes back.'],
         ['End Turn', 'Dice on white spaces return to your free pool. Then each of your cards gives one time die back.', 'A card with no time die left retires. It scores at the end of the Age.']];

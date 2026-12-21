@@ -135,7 +135,12 @@
   }
 
   // ---------------------------------------------------------------- helpers
-  const count = (p, f) => p.units.filter((u) => byId[u.id].faction === f).length;
+  const count = (p, f, skip) => p.units.filter((u) => u.id !== skip && byId[u.id].faction === f).length;
+  // the three areas of a player's table, each with a limited number of spaces
+  const area = (id) => (byId[id].faction === 'worker' || byId[id].faction === 'engineer' ? byId[id].faction : 'front');
+  const AREA_NAME = { front: 'fighter', worker: 'Worker', engineer: 'Engineer' };
+  const spacesOf = (a) => (CFG.spaces && CFG.spaces[a]) || Infinity;
+  const full = (p, id) => p.units.filter((u) => area(u.id) === area(id)).length >= spacesOf(area(id));
   const fits = (colors, d) => colors === '*' || colors.includes(d.c);
   const rival = (st, p) => st.players[1 - p.index];
   // types that count together: a hybrid with its two commons, a Warlord with all hybrids
@@ -319,8 +324,12 @@
     return { ok: true, plan: { order: dice, glory: -Math.min(card.reserve.glory, Math.max(0, p.glory)), fx: card.reserveFx } };
   }
 
-  function checkSummon(st, p, card, dice) {
+  function checkSummon(st, p, card, dice, a = {}) {
     if (!p.hand.includes(card.id)) return no('Recruit this card before summoning it.');
+    const swap = a.replace ? unitOf(p, a.replace) : null;
+    if (a.replace && (!swap || area(a.replace) !== area(card.id))) return no(`Only one of your own ${AREA_NAME[area(card.id)]} cards in play can be replaced.`);
+    if (full(p, card.id) && !swap) return no(`All ${spacesOf(area(card.id))} of your ${AREA_NAME[area(card.id)]} spaces are full: choose a card to replace. It retires at once.`);
+    if (swap && !full(p, card.id)) return no('There is still a free space: no card needs to be replaced.');
     const need = card.summon, max = need.length + card.summonPenalty.length;
     const needs = `Needs ${needText(need)}${card.summonPenalty.length ? ' first' : ''}.`;
     if (dice.length < need.length) return no(needs);
@@ -332,14 +341,14 @@
     const n = dice.length - need.length, covered = card.summonPenalty.slice(0, n);
     const s = Math.max(0, price(card.summonPenalty.map((x) => x.s), 0, n) - (n && edict(st, 'mercy') ? 1 : 0));
     if (!affords(p, s, 0)) return no(unpaid(p, s, 0));
-    return { ok: true, plan: { order, total, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: bonusFx(p, card) } };
+    return { ok: true, plan: { order, total, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: bonusFx(p, card, a.replace) } };
   }
 
-  // summon bonus, counting the arriving unit itself
-  function bonusFx(p, card) {
+  // summon bonus, counting the arriving unit itself, but not a card it replaces
+  function bonusFx(p, card, skip) {
     const out = [];
     card.bonus.forEach((b) => {
-      const n = count(p, b.per) + (card.faction === b.per ? 1 : 0);
+      const n = count(p, b.per, skip) + (card.faction === b.per ? 1 : 0);
       if (n) b.fx.forEach((f) => out.push({ ...f, times: n }));
     });
     return out;
@@ -683,11 +692,15 @@
   function exhaust(st, p, id) { // the last time die returns to the free pool; with none left the card retires
     const u = unitOf(p, id);
     if (u.summon.length) { const d = u.summon.pop(); if (CFG.timeDice !== 'supply') toFree(p, [d]); return; }
+    retire(st, p, u);
+  }
+  function retire(st, p, u, why = '') { // a card leaves play for the retired cards of this Age
+    const id = u.id;
     p.units = p.units.filter((x) => x !== u);
     emptyCard(p, u);
     p.retired.push(id); p.retiredIn[id] = st.age;
     if (edict(st, 'veterans')) glory(st, p, 2, 'Age Bonuses');
-    log(st, p, `retires ${byId[id].name} (${byId[id].glory} Glory when the Age ends).`);
+    log(st, p, `retires ${byId[id].name}${why} (${byId[id].glory} Glory when the Age ends).`);
   }
 
   // ---------------------------------------------------------------- battle
@@ -759,6 +772,7 @@
       log(st, p, `reserves ${card.name}${plan.glory ? ` (${plan.glory} Glory)` : ''}.`);
       st.pending.push(...run(st, p, plan.fx, card.id)); // the benefit printed under the lock
     } else if (a.type === 'summon') {
+      if (a.replace) retire(st, p, unitOf(p, a.replace), ` to make room for ${card.name}`);
       strength(st, p, plan.strength);
       const mixed = HYBRID[card.faction] || card.faction === 'warlord';
       if (edict(st, 'banners') && !count(p, card.faction)) strength(st, p, 1);
@@ -882,7 +896,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, bonusFx, seat, room, owned, kindName, price,
+  const api = { area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, bonusFx, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -192,6 +192,20 @@ test('Suggest offers only legal moves, best first, and says what dice are kept f
   g.p.hand = []; const last = Bot.ideas(g.st)[0]; assert.equal(last.action.type, 'nextPhase'); assert.ok(last.plan.some((x) => x.action.type === 'activate'));
 });
 
+test('summon: limited spaces; when an area is full a new card replaces one, which retires at once', () => {
+  const { st, p, ids } = rig({ dice: 'R3 R4', hand: ['Sir Aldric'], units: ['Dame Evelyne: R1', 'Sir Baldwin: R1 R1', 'Sir Cedric: R1', 'Sir Godfrey: R1', 'Lena: Y1'] }), id = p.hand[0];
+  assert.equal(E.CFG.spaces.front, 4); assert.ok(E.full(p, id), 'four fighters fill the front row');
+  assert.match(chk(st, { type: 'summon', id, dice: ids }).error, /fighter spaces are full/);
+  const old = p.units[1].id, workerId = find('Lena').id;
+  assert.match(chk(st, { type: 'summon', id, dice: ids, replace: workerId }).error, /Only one of your own fighter/);
+  assert.ok(act(st, 'summon', id, { dice: ids, replace: old }).ok);
+  assert.ok(!E.unitOf(p, old) && E.unitOf(p, id), 'the new card took its space'); assert.equal(p.units.length, 5);
+  assert.ok(p.retired.includes(old)); assert.equal(p.retiredIn[old], st.age, 'it scores Legacy Glory this Age');
+  assert.equal(p.free.filter((d) => d.c === 'R').length, 2, 'its time dice return to the free pool, as when any card retires');
+  const w = rig({ dice: 'R3 R4', hand: ['Sir Aldric'], units: ['Dame Evelyne: R1'] });
+  assert.match(chk(w.st, { type: 'summon', id: w.p.hand[0], dice: w.ids, replace: w.p.units[0].id }).error, /still a free space/);
+});
+
 test('summon: not enough Strength', () => {
   const { st, p, ids } = rig({ dice: 'R1 R1 B2 B3', hand: ['Sir Aldric'] });
   p.strength = 2;
