@@ -33,6 +33,8 @@
   const roll = (c, n = 99) => ({ t: 'reroll', c, n });    // reroll up to n single dice; 99 = one whole colour
   const gain = (s) => ({ t: 'gain', dice: s });           // 'RR*' : two red + one of choice, all to the free pool
   const again = { t: 'refresh' };                         // gears + arrow: empty one of your construction rows
+  const draw = (n) => ({ t: 'draw', n });                 // card: take n cards at random from the discard pile into your hand
+  const might = (n) => ({ t: 'strength', n });
   const max9 = (c) => ({ t: 'max', c });
 
   const slot = (fx, o = {}) => Object.assign({ fx: fx ? [].concat(fx) : [] }, o);
@@ -156,7 +158,7 @@
       abilityDice: f.dice, anchorReturns: false, income: null, art: null,
     }, extra));
   }
-  const per = (f, fx) => ({ per: f, fx });
+  // summon bonus: a list of effects, paid once when the card is summoned; it grows with the recruit dice [designer]
 
   const numbered = (type, i) => `${type}-${String(i + 1).padStart(2, '0')}`; // its own picture for every card
 
@@ -171,7 +173,7 @@
    [3,3,19,3,'Lord Thalion Skybreaker'],[3,3,20,4,'Sir Vaelrik Guardian of the Eternal Flame'],[3,3,21,6,'Sir Mortain the Black Blade'],
    [3,4,22,9,'Dame Sylvara the Red Oathbearer'],[3,4,23,18,'Sir Veylan of the Hollow Order'],[3,4,24,18,'Sir Ural Shadowsun'],
   ].forEach(([age, r, sv, g, n], i) => add('knight', age, r, sv, g, n, {
-    art: numbered('knight', i), bonus: [per('knight', [{ t: 'strength', n: r }])], reserveFx: [H],
+    art: numbered('knight', i), bonus: [might(r)], reserveFx: [H],
     tracks: [attack(r), defense(age + 1)] }));
 
   // MAGES  [age, r, sv, glory, name, spell shape, sums, closing icon: + white, yours / - yellow, the rival's]
@@ -190,33 +192,32 @@
    [3,4,23,18,'Dravios the Planesbreaker',4,[5],'-defense'],[3,4,24,18,'Zareth Herald of the Unseen',4,[5],'-attack'],
   ].forEach(([age, r, sv, g, n, sh, mins, e], i) => add('mage', age, r, sv, g, n, {
     art: numbered('mage', i),
-    bonus: [per('mage', [{ t: 'glory', n: 2 * r }])], reserveFx: [{ t: 'strength', n: 1 }],
+    bonus: [draw(r)], reserveFx: [{ t: 'strength', n: 1 }],
     tracks: [spell(sh, mins, e), ward(age + 1)] }));
 
-  // ENGINEERS  [age, r, sv, glory, name, give, get, tool shape, sums, "?" colours, construct gains, extra]
+  // ENGINEERS  [age, r, sv, glory, name, bonus dice, tool shape, sums, "?" colours, construct gains, extra]
   const ret = { anchorReturns: true };
-  [[1,1,7,1,'Garrik the Gearhand','*','R',1,[6,5,4],'BY',['***','RR']],[1,1,8,1,'Elwin Sparksmith','*','B',1,[6,5,4],'YR',['RRR','BB']],
-   [1,1,9,2,'Tessa the Ironwright','*','Y',1,[5,4,3],'RB',['BBB','**']],[1,1,10,2,'Voren Cogwhistle','R','*',1,[5,4,3],'YR',['BBB','**']],
-   [1,1,11,3,'Rurik the Brass-Touched','B','*',1,[4,3,2],'RB',['***','RR']],[1,1,12,3,'Milo the Tinkerer','Y','*',1,[4,3,2],'BY',['RRR','BB']],
-   [1,2,7,1,'Joren Boltgrip','R','B*',2,[8,7],'BY',['**B','RR']],[1,2,8,1,'Kara Steamfuse','B','Y*',2,[8,7],'RY',['**R','BB']],
-   [1,2,9,2,'Felix the Riveter','Y','R*',2,[7,6],'BR',['RRB','**']],[1,2,10,2,'Dara the Copper-Eyed','*','RR',2,[7,6],'RY',['BB*','RR'],ret],
-   [1,2,11,3,'Torren Sprocketweaver','*','BB',2,[6,5],'BR',['**R','BB']],
-   [1,2,12,3,'Nia the Mechanist','*','YY',2,[6,5],'YB',['RRB','**'],{ anchorReturns: true, summonPenalty: [{ s: 1 }, { s: 2 }, { s: 3 }, { s: 0, fx: [K] }] }],
-   [2,2,13,2,'Cedric the Ironmind','*','**',2,[8,7],'**'],[2,2,14,2,'Brenna the Clockmaker','*','**',2,[7,6],'**'],
-   [2,2,15,3,'Oswin the Arcane Mechanist','*','**',2,[6,5],'**'],[2,2,15,3,'Derrik the Siegewright','*','**',2,[6,5],'**',null,ret],
-   [2,3,16,4,'Zara the Steel Architect','**','***',3,[7,6]],[2,3,16,4,'Thalric the Automancer','**','***',3,[7,6]],
-   [2,3,17,8,'Edris the Forgebinder','**','***',3,[6,5]],[2,3,18,8,'Magnus the Steamforged','**','***',3,[6,5]],
-   [3,3,19,3,'Halric the Titan-Crafter','**','***',3,[9,8]],[3,3,20,4,'Sylva the Ethermechanic','**','***',3,[8,7]],
-   [3,3,21,6,'Dorian Master of Constructs','**','***',3,[7,6]],[3,4,22,9,'Vexis the Gearborn','***','***',4,[6],null,'B'],
-   [3,4,23,18,'Orren the Worldshaper','***','***',4,[5],null,'R'],[3,4,24,18,'Gideon the Artifice King','***','***',4,[5],null,'Y'],
-  ].forEach(([age, r, sv, g, n, give, get, sh, mins, cols, con, extra], i) => add('engineer', age, r, sv, g, n, {
+  [[1,1,7,1,'Garrik the Gearhand','R',1,[6,5,4],'BY',['***','RR']],[1,1,8,1,'Elwin Sparksmith','B',1,[6,5,4],'YR',['RRR','BB']],
+   [1,1,9,2,'Tessa the Ironwright','Y',1,[5,4,3],'RB',['BBB','**']],[1,1,10,2,'Voren Cogwhistle','R',1,[5,4,3],'YR',['BBB','**']],
+   [1,1,11,3,'Rurik the Brass-Touched','B',1,[4,3,2],'RB',['***','RR']],[1,1,12,3,'Milo the Tinkerer','Y',1,[4,3,2],'BY',['RRR','BB']],
+   [1,2,7,1,'Joren Boltgrip','B*',2,[8,7],'BY',['**B','RR']],[1,2,8,1,'Kara Steamfuse','Y*',2,[8,7],'RY',['**R','BB']],
+   [1,2,9,2,'Felix the Riveter','R*',2,[7,6],'BR',['RRB','**']],[1,2,10,2,'Dara the Copper-Eyed','BB',2,[7,6],'RY',['BB*','RR'],ret],
+   [1,2,11,3,'Torren Sprocketweaver','RR',2,[6,5],'BR',['**R','BB']],
+   [1,2,12,3,'Nia the Mechanist','YY',2,[6,5],'YB',['RRB','**'],{ anchorReturns: true, summonPenalty: [{ s: 1 }, { s: 2 }, { s: 3 }, { s: 0, fx: [K] }] }],
+   [2,2,13,2,'Cedric the Ironmind','**',2,[8,7],'**'],[2,2,14,2,'Brenna the Clockmaker','**',2,[7,6],'**'],
+   [2,2,15,3,'Oswin the Arcane Mechanist','**',2,[6,5],'**'],[2,2,15,3,'Derrik the Siegewright','**',2,[6,5],'**',null,ret],
+   [2,3,16,4,'Zara the Steel Architect','BRY',3,[7,6]],[2,3,16,4,'Thalric the Automancer','BR*',3,[7,6]],
+   [2,3,17,8,'Edris the Forgebinder','BY*',3,[6,5]],[2,3,18,8,'Magnus the Steamforged','RY*',3,[6,5]],
+   [3,3,19,3,'Halric the Titan-Crafter','B**',3,[9,8]],[3,3,20,4,'Sylva the Ethermechanic','R**',3,[8,7]],
+   [3,3,21,6,'Dorian Master of Constructs','Y**',3,[7,6]],[3,4,22,9,'Vexis the Gearborn','RRBY',4,[6],null,'B'],
+   [3,4,23,18,'Orren the Worldshaper','YYBR',4,[5],null,'R'],[3,4,24,18,'Gideon the Artifice King','BBRY',4,[5],null,'Y'],
+  ].forEach(([age, r, sv, g, n, dice, sh, mins, cols, con, extra], i) => add('engineer', age, r, sv, g, n, {
     art: numbered('engineer', i),
-    bonus: [per('engineer', [{ t: 'exchange', give, get }])], reserveFx: [roll('*', 1)],
+    bonus: [gain(dice)], reserveFx: [roll('*', 1)],
     tracks: [tool(sh, mins, cols), age === 1 ? constructI(con[0], con[1]) : age === 2 ? constructII() : constructIII(con)],
     ...extra }));
 
   // WORKERS  [age, r, sv, glory, name, rally track, income]
-  const payH = { t: 'payTime' };
   [[1,1,7,1,'Borin the Stonemason',rallyA('B',4),'R'],[1,1,8,1,'Jarek the Lumberjack',rallyA('Y',4),'R'],
    [1,1,9,2,'Tomas Ironarm',rallyA('Y',3),'B'],[1,1,10,2,'Lena the Weaver',rallyA('R',3),'B'],
    [1,1,11,3,'Harold the Grainkeeper',rallyA('B',2),'Y'],[1,1,12,3,'Finn the Ditchdigger',rallyA('R',2),'Y'],
@@ -227,26 +228,22 @@
    [2,2,15,3,'Soren the Ironforger',rallyB('*',5),'RY'],[2,3,16,4,'Marta the Architect',rallyC(6),'RR'],
    [2,3,17,8,'Brandt the Shipwright',rallyC(5),'BB'],[2,3,18,8,'Elric the Bastion Maker',rallyC(5),'YY'],
    [3,3,19,3,'Helga the Grand Overseer',rallyC(8),'**'],[3,3,20,4,'Brann the Fortress Builder',rallyC(7),'**'],
-   [3,3,21,6,'Ewald the Railmaster',rallyC(6),'**'],[3,4,22,9,'Duncan the Iron Fist',rallyD(),null],
-   [3,4,23,18,'Wilhelm the Warfounder',rallyD(),null],[3,4,24,18,'Thorne the Titan Hauler',rallyD(),null],
+   [3,3,21,6,'Ewald the Railmaster',rallyC(6),'**'],[3,4,22,9,'Duncan the Iron Fist',rallyD(),'***'],
+   [3,4,23,18,'Wilhelm the Warfounder',rallyD(),'***'],[3,4,24,18,'Thorne the Titan Hauler',rallyD(),'***'],
   ].forEach(([age, r, sv, g, n, rally, inc], i) => add('worker', age, r, sv, g, n, {
     art: numbered('worker', i),
-    bonus: [per('worker', age === 1 ? (r === 1 ? [payH] : [H]) : r === 2 ? [K, H] : [{ t: 'glory', n: r === 3 ? 2 : 4 }, K, H])],
+    bonus: [time(r)],
     reserveFx: [set('*')], tracks: [rally],
-    income: inc ? { dice: inc } : { perWorker: true, glory: 2, dice: '*' } }));
+    income: { dice: inc } }));
 
-  // HYBRIDS  bonus grows with the recruit dice: 2 / 3 / 4
-  const HB = { 2: { g: 2, s: 2, ga: 4, give: '*', get: '**', own: 5 }, 3: { g: 6, s: 3, ga: 6, give: '**', get: '***', own: 7 },
-    4: { g: 8, s: 4, ga: 8, give: '***', get: '***', own: 10 } };
-  const own = (f, n) => per(f, [{ t: 'glory', n }, { t: 'strength', n }]);
+  // HYBRIDS  the bonuses of both parents: Strength, dice or cards
   const shapeOf = (sv) => (sv <= 15 ? 1 : sv <= 21 ? 2 : 3);
-  const swap = (r) => per('engineer', [{ t: 'exchange', give: HB[r].give, get: HB[r].get }]);
 
   [[2,2,13,2,'Ironfang MK-II',8],[2,2,14,2,'Hexforge Sentinel',7],[2,2,15,3,'Dreadclank',6],[2,3,16,4,'Tremor-9',7],[2,3,17,8,'Blitzgear Strider',6],
    [2,3,18,8,'Pyron Core',6],[3,3,19,3,'Omega-Vault',9],[3,3,20,4,'Harbinger-X',8],[3,3,21,6,'Eon-Forge',7],[3,4,22,9,'Aetherion Prime',6],
    [3,4,23,18,'Warlord-Null',5],[3,4,24,18,'Godframe Titan',5],
   ].forEach(([age, r, sv, g, n, m], i) => add('machine', age, r, sv, g, n, { art: numbered('machine', i),
-    bonus: [per('knight', [{ t: 'strength', n: HB[r].s }]), swap(r), own('machine', HB[r].own)],
+    bonus: [might(r), gain('*'.repeat(r))],
     reserveFx: [], tracks: [machineOff(shapeOf(sv), m), machineDef(age)] }));
 
   [[2,2,13,2,'Bloodfang the War Wolf',8,'+attack'],[2,2,14,2,'Gorath the Ironhide Bear',7,'-attack'],[2,2,15,3,'Ravik the Deathclaw Raptor',6,'+defense'],
@@ -254,7 +251,7 @@
    [3,3,19,3,'Morvok the Doom Serpent',9,'+ward'],[3,3,20,4,'Varkhul the Night Howler',8,'-ward'],[3,3,21,6,'Tzaryx the Storm Phoenix',7,'+defense'],
    [3,4,22,9,'Bragthorn the Titan Mammoth',6,'+attack'],[3,4,23,18,'Zyrax the Abyssal Chimera',5,'-defense'],[3,4,24,18,'Ulgrak the World-Eater',5,'-attack'],
   ].forEach(([age, r, sv, g, n, m, e], i) => add('beast', age, r, sv, g, n, { art: numbered('beast', i),
-    bonus: [per('mage', [{ t: 'glory', n: HB[r].g }]), per('knight', [{ t: 'strength', n: HB[r].s }]), own('beast', HB[r].own)],
+    bonus: [draw(r), might(r)],
     reserveFx: [], tracks: [beastOff(shapeOf(sv), m, e), beastDef(age + 1)] }));
 
   [[2,2,13,2,'Veyron the Emberhand',[8,7],'+attack'],[2,2,14,2,'Selara the Gilded',[7,6],'-attack'],[2,2,15,2,'Draven Mireborn',[6,5],'+defense'],
@@ -262,7 +259,7 @@
    [3,3,19,3,'Xylaris the Ætherborn',[9,8],'+ward'],[3,3,20,4,'Zorvath the Fleshshaper',[8,7],'-ward'],[3,3,21,6,'Vaelstryx the Eclipse Binder',[7,6],'+defense'],
    [3,4,22,9,'Kaelith the Voidforger',[6]],[3,4,23,18,'Ormund the Philosopher King',[5]],[3,4,24,18,'Syrris the Godflame',[5]],
   ].forEach(([age, r, sv, g, n, m, e], i) => add('alchemist', age, r, sv, g, n, { art: numbered('alchemist', i),
-    bonus: [per('mage', [{ t: 'glory', n: HB[r].ga }]), swap(r), own('alchemist', HB[r].own)],
+    bonus: [draw(r), gain('*'.repeat(r))],
     reserveFx: [], tracks: [alchOff(shapeOf(sv), m, e), alchDef(age)] }));
 
   // WARLORDS  all three hybrids in one card [PROPOSAL, to be tested]: each line is three pairs, one from each hybrid, in the order
@@ -279,7 +276,7 @@
    [22,9,'Warlord of Bones',[6,5,4],'-defense'],[23,18,'Warlord of Night',[5,4,3],'-attack'],[24,18,'Warlord of Souls',[5,4,3],'+ward']]
     .forEach(([sv, g, n, m, e], i) => add('warlord', 3, 4, sv, g, n, { art: numbered('warlord', i),
       recruit: ['R', 'B', 'Y', 'RBY', 'RBY'], recruitGlory: [], summon: ['R', 'R', 'B', 'B', 'Y', 'Y'], summonPenalty: [], reserve: null, reserveFx: [], abilityDice: 'RBY',
-      bonus: [per('machine', [{ t: 'exchange', give: '***', get: '***' }]), per('beast', [{ t: 'strength', n: 4 }]), per('alchemist', [{ t: 'glory', n: 8 }]), own('warlord', 6)], // one part for each hybrid in play, like a hybrid's parts for its commons
+      bonus: [gain('***'), might(4), draw(4)],
       tracks: [warlordOff(m, effect(e)), warlordDef()] }));
   // Sums are exact [RULE], but on a few hybrids the signs make the printed number impossible: those use the lowest total that can be made [PROV].
   const OKAY = { '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '=': (a, b) => a === b, '!=': (a, b) => a !== b };

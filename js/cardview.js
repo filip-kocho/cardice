@@ -11,6 +11,7 @@
     const one = (cls) => `<span class="mini d-${c === '*' ? 'any' : c}${cls}">${/^[^<]+$/.test(String(inner)) ? `<b>${inner}</b>` : inner}</span>`;
     return n > 18 ? one(' stack') : n > 1 ? `<span class="minis">${one('').repeat(n)}</span>` : one('');
   };
+  const cards = (n) => `<span class="cards"><b>${n}</b></span>`; // take n cards
   const REL = { '<': '&lt;', '>': '&gt;', '=': '=', '!=': '≠', '<=': '≤', '>=': '≥' };
 
   const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
@@ -24,9 +25,9 @@
   }
 
   // dice given as 'RR*' -> grouped mini dice with counts
-  function diceGroup(spec) {
+  function diceGroup(spec, all) { // all: a lone die shows its 1 too
     const n = {}; [...spec].forEach((c) => { n[c] = (n[c] || 0) + 1; });
-    return Object.entries(n).map(([c, k]) => mini(c, k > 1 || spec === '*' ? k : '')).join(''); // a lone die of any colour shows its 1, or it vanishes on a grey space
+    return Object.entries(n).map(([c, k]) => mini(c, all || k > 1 || spec === '*' ? k : '')).join(''); // a lone die of any colour shows its 1, or it vanishes on a grey space
   }
 
   function fxIcon(f) {
@@ -58,8 +59,10 @@
     }).join('');
     const rels = track.slots.map((s, i) => (s.rel ? `<em class="rel" style="left:${i * 6.2 - 0.3}em"><b>${REL[s.rel]}</b></em>` : '')).join('');
     const mins = track.groups.map((g) => `<em class="min ${track.slots[g.from].opt ? 'opt' : ''}" style="left:${((g.from + g.to) / 2) * 6.2 + 2.95}em"><b>${g.sum}</b></em>`).join('');
+    const links = track.groups.flatMap((g) => Array.from({ length: g.to - g.from }, (_, k) => g.from + k + 1) // empty circles tie linked spaces together, where no sign or total stands
+      .filter((i) => !track.slots[i].rel && 2 * i !== g.from + g.to + 1).map((i) => `<em class="link ${track.slots[g.from].opt ? 'opt' : ''}" style="left:${i * 6.2 - 0.3}em"></em>`)).join('');
     return `<div class="track k-${track.kind.join('-')} ${o.zone === 'track' + t ? 'on' : ''}" ${o.live ? `data-act="zone" data-zone="track${t}"` : ''}>
-      ${kindHTML(track, o.unit)}<span class="slots">${slots}${rels}${mins}</span></div>`;
+      ${kindHTML(track, o.unit)}<span class="slots">${slots}${links}${rels}${mins}</span></div>`;
   }
 
   // black box: the value printed on the card; in play it shows the total with dice
@@ -70,7 +73,7 @@
 
   const incomeHTML = (card) => {
     const i = card.income;
-    return `<div class="track k-income"><span class="kind">${ic('income')}</span><span class="inc">${i.glory ? laurel('+' + i.glory) : ''}${diceGroup(i.dice)}${i.perWorker ? `<b>/</b>${ic('worker')}` : ''}</span></div>`;
+    return `<div class="track k-income"><span class="kind">${ic('income')}</span><span class="inc">${diceGroup(i.dice)}</span></div>`;
   };
 
   const fxWord = (f) => {
@@ -78,9 +81,9 @@
       case 'glory': return laurel('+' + f.n);
       case 'strength': return fist('+' + f.n);
       case 'add': return ic(f.c);
-      case 'time': return ic('hourglass');
-      case 'payTime': return mini('*') + '<b>:</b>' + ic('hourglass');
-      case 'exchange': return diceGroup(f.give) + '<b>:</b>' + diceGroup(f.get);
+      case 'time': return (f.n > 1 ? `<b class="tall">${f.n}</b>` : '') + ic('hourglass');
+      case 'gain': return diceGroup(f.dice, true);
+      case 'draw': return cards(f.n);
       case 'reroll': return mini(f.c, ic('reroll'), f.n);
       case 'set': return mini(f.c, '?');
     }
@@ -109,14 +112,14 @@
       ${laurel('−' + c.reserve.glory)}${c.reserveFx.map(fxWord).join('')}</div>` : '';
     const summon = c.summon.map((x, i) => `<span class="slot ${tint(x)}">${put('summon', i) || (i === 0 ? ic(c.anchorReturns ? 'refresh' : 'anchor') : '')}</span>`).join('')
       + c.summonPenalty.map((s, i) => `<span class="slot s-any opt">${put('summon', ns + i) || (s.fx ? ic('construct') : fist('−' + s.s))}</span>`).join('');
-    const bonus = c.bonus.map((b) => `<span>${b.fx.map(fxWord).join('')}<b>/</b>${ic(b.per)}</span>`).join('');
+    const bonus = `<span>${c.bonus.map(fxWord).join('')}</span>`;
     const art = c.art ? `<img src="assets/art/${c.art}.jpg" alt="" draggable="false">` : `<span class="noart">${ic('warlord')}${c.placeholder ? '<small>placeholder</small>' : ''}</span>`;
     return `<div class="card f-${c.faction} ${c.look}" style="--f:${f.color}"><div class="in">
       <div class="art">${art}</div><span class="notch">${ic(c.faction)}</span>
       <div class="recruit ${on('recruit')}" ${zone('recruit')}><span class="no">${c.no}</span>${recruit}</div>${reserve}
       <div class="summon ${on('summon')}" ${zone('summon')}><span class="sv"><b>${c.summonValue}</b></span>${summon}${ic('hourglass', 'orange')}</div>
       <div class="name ${c.name.length > 27 ? 'xl' : c.name.length > 21 ? 'l' : ''}"><span>${nameHTML(c.name)}</span></div>
-      <div class="bonus b${c.bonus.length}">${ic('summon')}<div>${bonus}</div></div>
+      <div class="bonus">${ic('summon')}<div>${bonus}</div></div>
       <div class="tracks">${trackHTML(c, 0, o)}${c.tracks[1] ? trackHTML(c, 1, o) : incomeHTML(c)}</div>
       <div class="foot"><span class="age"><b>${'I'.repeat(c.age)}</b></span>${ic(c.faction)}${laurel(c.glory)}</div>
     </div></div>`;
@@ -141,19 +144,17 @@
     return Object.entries(n).map(([c, k]) => `${k} ${c === '*' ? 'any-colour' : E.COLOR_NAME[c]}`).join(' + ') + (spec.length > 1 ? ' dice' : ' die');
   };
   function say(f) {
-    const n = f.times || 1;
     switch (f.t) {
-      case 'glory': return `${signed(f.n * n)} Glory`;
-      case 'strength': return `${signed(f.n * n)} Strength`;
-      case 'add': return `add ${n} ${cn[f.c]} ${n > 1 ? 'dice' : 'die'} to your cards`;
-      case 'break': return f.c === 'ward' ? 'attack with 1' : `remove 1 ${cn[f.c]} die from a rival card`;
-      case 'time': return `gain ${f.n * n} Time (${f.n * n > 1 ? 'dice' : 'a die'} on your cards’ summon spaces)`;
-      case 'payTime': return `discard a die to gain ${n} Time`;
+      case 'glory': return `${signed(f.n)} Glory`;
+      case 'strength': return `${signed(f.n)} Strength`;
+      case 'add': return `add 1 ${cn[f.c]} die to one of your cards`;
+      case 'break': return f.c === 'ward' ? `attack: 1 Ward die or ${E.CFG.spellStrength} Strength` : `remove 1 ${cn[f.c]} die from a rival card`;
+      case 'time': return `gain ${f.n} Time (${f.n > 1 ? 'dice' : 'a die'} on your cards’ summon spaces)`;
+      case 'draw': return `take ${f.n} random ${f.n > 1 ? 'cards' : 'card'} from the discard pile into your hand`;
       case 'set': return `set a ${colorWord(f.c)}die to any value`;
       case 'reroll': return f.n > 18 ? (f.c === '*' ? 'reroll all dice of one colour' : `reroll all ${colorWord(f.c)}dice`) : `reroll up to ${f.n} ${colorWord(f.c)}${f.n > 1 ? 'dice' : 'die'}`;
       case 'gain': return `gain ${diceWord(f.dice)}`;
-      case 'exchange': return `discard ${diceWord(f.give)} to gain ${diceWord(f.get.repeat(n))}`;
-      case 'refresh': return 'refresh: empty one of your Construct rows';
+      case 'refresh': return 'refresh: empty one of your Construct rows; its building dice go to your free pool';
       case 'max': return `your active pool may hold ${E.CFG.raisedMaxDice} ${E.COLOR_NAME[f.c]} dice`;
     }
     return '';
@@ -179,9 +180,9 @@
     const stay = white ? 'These dice return to your free pool at the end of your turn.' : build ? (bs.includes('k') ? 'These dice stay. You can go on building on later turns, but fill neighbouring black spaces in one turn: you cannot add more to them later. The gears' : 'These dice stay; add more on later turns. The gears') + ' with an arrow let you empty a Construct row, so its benefits can be earned again.' : black ? 'These dice are spent: they stay on the card and go to the common pool when it leaves play. Place them all in one turn: you cannot add more later.' : 'Dice on black spaces are spent: they stay until the card leaves play, then go to the common pool. Fill neighbouring black spaces in one turn: you cannot add more later. Dice on white spaces return at the end of your turn. A black and white space belongs to both actions and its die is spent.';
     const k = track.kind, what = k.includes('attack') ? ' The card already has 1 Attack; each die here adds 1. You may leave spaces empty.' : k.includes('defense') || k.includes('ward') ? ` The card already has 1 ${k.filter((x) => x !== 'construct').map((x) => cn[x]).join(' and 1 ')}; each die here${bs.includes('g') ? ' on a black space' : ''} adds 1. You may leave spaces empty.` : '';
     const only = track.slots.some((s) => s.as) ? ' A space with a faint shield counts only as Defense, one with a faint hand only as Ward.' : '';
-    const bolt = k.includes('spell') ? ` Each yellow hand you complete attacks with 1. The rival card you choose loses one Ward die; with no Ward dice it is defeated. If your rival has no card with Ward, they lose 1 Strength. A rival Mage, Beast or Alchemist strikes back with ${root.CONFIG.spellStrikeBack} against this card’s Ward.` : '';
+    const bolt = k.includes('spell') ? ` Each yellow hand you complete attacks. The rival card you choose loses one Ward die; with no Ward dice it is defeated. If your rival has no card with Ward, they lose ${root.CONFIG.spellStrength} Strength. Nothing strikes back at a spell.` : '';
     return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${only}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on your rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 
-  root.View = { esc, ic, die, mini, card, strip, lower, say, sayAll, explain, laurel, fist, signed, cn, pips };
+  root.View = { esc, ic, die, mini, cards, card, strip, lower, say, sayAll, explain, laurel, fist, signed, cn, pips };
 })(window);

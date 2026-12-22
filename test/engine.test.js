@@ -82,7 +82,7 @@ test('steps with nothing to do are skipped', () => {
 test('spell dice belong to Actions: they give benefits and attack at once', () => {
   const g = rig({ dice: 'B2 B4', units: ['Aldwin: B1'], rival: ['Sir Aldric: R1'], rivalDice: '' }), cast = { type: 'activate', id: g.p.units[0].id, track: 0, dice: g.ids };
   g.st.phase = 4; assert.match(E.check(g.st, cast).error, /Actions step/); assert.equal(E.nextPhase({ ...g.st, phase: 3 }), 5, 'no warrior: the Attack step is skipped');
-  g.st.phase = 3; assert.ok(E.apply(g.st, cast).ok); assert.equal(g.q.strength, 9, 'no Mage: one yellow hand, one Strength');
+  g.st.phase = 3; assert.ok(E.apply(g.st, cast).ok); assert.equal(g.q.strength, 7, 'no Mage: one yellow hand, three Strength');
   assert.deepEqual(g.st.reports.map((r) => [r.how, r.target]), [['spell', 'player']]);
 });
 
@@ -128,7 +128,7 @@ test('a round: five cards, one more for the second player, the rest discarded, a
 test('any number of summons in one turn', () => {
   const { st, p, ids } = rig({ dice: 'R1 R2 R3 R4 R4 R4', hand: ['Sir Aldric', 'Dame Evelyne'] }), [a, b] = p.hand;
   assert.ok(act(st, 'summon', a, { dice: ids.slice(2, 4) }).ok); assert.ok(act(st, 'summon', b, { dice: ids.slice(4, 6) }).ok);
-  assert.equal(p.units.length, 2); assert.equal(p.strength, 10 + 1 + 2, 'bonus counts the same type, itself included');
+  assert.equal(p.units.length, 2); assert.equal(p.strength, 10 + 1 + 1, 'each bonus once, whatever is in play');
 });
 
 test('reserve: pay a die and Glory, get the benefit at once; only its owner recruits it later', () => {
@@ -189,7 +189,7 @@ test('Suggest offers only legal moves, best first, and says what dice are kept f
   assert.ok(list.every((x, i) => !i || list[i - 1].score >= x.score));
   assert.ok(!list[0].action.dice.includes(g.ids[5]), 'the dice of the spell are left alone');
   Bot.ideas(g.st).forEach((x) => assert.ok(E.check(g.st, x.action).ok));
-  g.p.hand = []; const last = Bot.ideas(g.st)[0]; assert.equal(last.action.type, 'nextPhase'); assert.ok(last.plan.some((x) => x.action.type === 'activate'));
+  g.p.strength = 30; g.p.hand = []; const last = Bot.ideas(g.st)[0]; assert.equal(last.action.type, 'nextPhase'); assert.ok(last.plan.some((x) => x.action.type === 'activate'));
 });
 
 test('summon: limited spaces; when an area is full a new card replaces one, which retires at once', () => {
@@ -241,6 +241,13 @@ test('cards stay in play across an Age', () => {
   const { st, p } = rig({ units: ['Sir Aldric: R3 R4 R5 R6'] });
   st.round = 8; end(st); end(st);
   assert.equal(st.age, 2); assert.equal(p.units.length, 1); assert.equal(p.units[0].summon.length, 3);
+});
+
+test('worker: the three 4-cost Workers produce 3 dice of any colour', () => {
+  CARDS.filter((c) => c.faction === 'worker' && c.recruit.length === 4).forEach((c) => assert.deepEqual(c.income, { dice: '***' }, c.no));
+  const { st, p } = rig({ units: ['Duncan: R1 R1 R1', 'Borin: R1 R1 R1'], dice: '', rivalDice: '' }), g = p.glory; end(st);
+  assert.ok(E.apply(st, { type: 'endTurn' }).ok); while (st.current !== 0) E.apply(st, st.phase ? { type: 'endTurn' } : { type: 'nextPhase' }); p.free = [];
+  E.apply(st, { type: 'nextPhase' }); assert.deepEqual(st.pending.filter((q) => q.t === 'gain').length, 3, 'three, however many Workers are in play'); assert.equal(p.glory, g);
 });
 
 test('worker: income each turn; Rally dice return at the end of the turn', () => {
@@ -303,7 +310,14 @@ test('construct: filled over several turns, gained dice go to the free pool, the
   assert.ok(act(g.st, 'activate', id, { track: 1, dice: g.ids.slice(2) }).ok);
   assert.equal(g.p.glory, 6); assert.equal(g.p.free.length, 3 + 2); assert.equal(g.p.dice.length, 0);
   assert.equal(g.st.pending[0].t, 'refresh'); E.apply(g.st, { type: 'choose', id });
-  assert.equal(g.p.units[0].tracks[1].filter(Boolean).length, 0); assert.equal(g.p.free.length, 5, 'its dice go to the common pool');
+  assert.equal(g.p.units[0].tracks[1].filter(Boolean).length, 0); assert.equal(g.p.free.length, 5 + 6, 'its six dice go to the free pool'); assert.equal(g.p.free.filter((d) => d.c === 'Y').length >= 6, true);
+});
+
+test('construct: a refreshed hybrid row gives back the dice on grey spaces; dice on black spaces are spent', () => {
+  const g = rig({ dice: '', units: ['Aetherion: R1 R1 / / '] }), u = g.p.units[0], i = byId[u.id].tracks.findIndex((t) => t.kind.includes('construct')), grey = byId[u.id].tracks[i].slots.filter((s) => s.b === 'g').length;
+  assert.ok(grey > 0 && grey < 6); u.tracks[i] = Array.from({ length: 6 }, (_, k) => ({ id: 9000 + k, c: 'Y', v: 1 })); g.p.free = [];
+  g.st.pending = [{ t: 'refresh', p: 0, src: u.id }]; assert.ok(E.apply(g.st, { type: 'choose', id: u.id }).ok);
+  assert.equal(g.p.free.length, grey); assert.equal(u.tracks[i].filter(Boolean).length, 0);
 });
 
 // a battle between two Knights, written as Attack/Defense; returns what is left
@@ -333,12 +347,12 @@ test('battle: trophies, the report, and where the dice go', () => {
   assert.match(chk(g.st, { type: 'attack', id: g.u, target: g.v }).error, /Already attacked/);
 });
 
-test('spell: a defending Mage, Beast or Alchemist strikes back with 1 against Ward', () => {
+test('spell: nothing strikes back; the target loses a Ward die, or is defeated without one', () => {
   const cast = (me, rival) => { const g = rig({ dice: 'B2 B4', units: [me], rival: [rival], rivalDice: '' }); act(g.st, 'activate', g.p.units[0].id, { track: 0, dice: g.ids }); while (g.st.pending.length) E.apply(g.st, { type: 'choose', skip: true }); const r = g.st.reports[0]; return [r.power, r.guard, r.back, r.own, g.p.units.length, g.q.units.length]; };
-  assert.deepEqual(cast('Aldwin: B1 B1', 'Selene: B1'), [1, 1, 1, 1, 0, 0], 'without Ward dice the caster falls too');
-  assert.deepEqual(cast('Aldwin: B1 B1 / / B2', 'Selene: B1'), [1, 1, 1, 2, 1, 0], 'one Ward die saves it');
-  assert.deepEqual(cast('Aldwin: B1 B1 / / B2', 'Selene: B1 / / B3 B3'), [1, 3, 1, 2, 1, 1]);
-  for (const n of ['Bloodfang', 'Veyron']) assert.equal(cast('Aldwin: B1 B1', n + ': R1')[2], 1, n);
+  assert.deepEqual(cast('Aldwin: B1 B1', 'Selene: B1'), [1, 1, 0, 1, 1, 0], 'a caster without Ward dice is safe');
+  assert.deepEqual(cast('Aldwin: B1 B1 / / B2', 'Selene: B1'), [1, 1, 0, 2, 1, 0]);
+  assert.deepEqual(cast('Aldwin: B1 B1 / / B2', 'Selene: B1 / / B3 B3'), [1, 3, 0, 2, 1, 1]);
+  for (const n of ['Bloodfang', 'Veyron']) assert.equal(cast('Aldwin: B1 B1', n + ': R1')[2], 0, n);
   const g = rig({ dice: 'B2 B4', units: ['Aldwin: B1'], rival: ['Sir Aldric: R1'], rivalDice: '' }); act(g.st, 'activate', g.p.units[0].id, { track: 0, dice: g.ids }); assert.equal(g.p.units.length, 1, 'Strength does not strike back');
 });
 
@@ -390,21 +404,26 @@ test('attacks are possible in every round', () => {
   }
 });
 
-test('spell: a yellow hand attacks with 1, whatever the number of dice', () => {
+test('spell: a yellow hand takes one Ward die, whatever the number of dice', () => {
   const start = (rival) => rig({ dice: 'B2 B4', units: ['Aldwin: B1 B1'], rival, rivalDice: '' });
   let g = start(['Selene: B1 B1 / / B2 B2 B2 B2', 'Sir Aldric: R1']); const id = g.p.units[0].id;
   const cast = () => { act(g.st, 'activate', id, { track: 0, dice: g.ids }); };
   assert.match(chk(g.st, { type: 'activate', id, track: 0, dice: g.ids, strike: g.q.units[1].id }).error, /rival Mage/);
   cast(); assert.equal(E.guardOf(g.q.units[0], 'spell'), 4, 'one Ward die is lost; it holds'); assert.equal(g.q.strength, 10);
   g = start(['Selene: B1']); cast();
-  assert.equal(g.p.units.length + g.q.units.length, 0, 'no Ward dice: 1 against 1, both are defeated'); assert.equal(g.q.trophies[0], id);
+  assert.equal(g.q.units.length, 0, 'no Ward dice: defeated'); assert.equal(g.p.units.length, 1, 'the caster stays'); assert.equal(g.q.trophies.length, 0);
   g = start(['Selene: B1', 'Lyra: B1']); assert.match(chk(g.st, { type: 'activate', id, track: 0, dice: g.ids }).error, /Choose a rival Mage/);
   act(g.st, 'activate', id, { track: 0, dice: g.ids, strike: g.q.units[1].id }); assert.deepEqual(g.q.units.length, 1); assert.equal(g.p.trophies.length, 1);
 });
 
-test('spell: two yellow hands hit for 2, and a quick one attacks on the rival’s turn', () => {
+test('spell: two yellow hands take 6 Strength or 2 Ward dice, and a quick one attacks on the rival’s turn', () => {
   const n = (c) => c.tracks[0].slots.flatMap((s) => s.fx).filter((f) => f.t === 'break' && f.c === 'ward').length;
   CARDS.filter((c) => c.tracks[0].kind.includes('spell')).forEach((c) => assert.ok(n(c) >= 1 && n(c) <= 3, c.name));
+  for (const [rival, power, left] of [[['Sir Aldric: R1'], 6, 4], [['Selene: B1 / / B2 B2 B2'], 2, 10]]) {
+    const g = rig({ dice: 'B1 B1 B3 B2', units: ['Nyssa: B1 B1'], rival, rivalDice: '' }), r = act(g.st, 'activate', g.p.units[0].id, { track: 0, dice: g.ids });
+    assert.ok(r.ok, r.error); assert.equal(r.plan.power, power); while (g.st.pending.length) E.apply(g.st, { type: 'choose', skip: true });
+    assert.equal(g.q.strength, left); if (power === 2) assert.equal(E.lineDice(g.q.units[0], ['ward']).length, 1);
+  }
   const quick = (rival) => {
     const g = rig({ dice: '', units: rival, rival: ['Vaelin: B1'], rivalDice: '' }), m = g.q.units[0], t = find('Vaelin').tracks[0].thunder;
     const want = t.sum; g.q.dice = [{ id: 901, c: 'B', v: Math.min(6, want - 1) }, { id: 902, c: 'B', v: want - Math.min(6, want - 1) }];
@@ -412,7 +431,7 @@ test('spell: two yellow hands hit for 2, and a quick one attacks on the rival’
     assert.ok(E.apply(g.st, { type: 'choose', id: m.id, dice: [901, 902] }).ok);
     return g;
   };
-  let g = quick(['Sir Aldric: R1']); assert.equal(g.p.strength, 9, 'no card with Ward: 1 Strength');
+  let g = quick(['Sir Aldric: R1']); assert.equal(g.p.strength, 7, 'no card with Ward: 3 Strength');
   g = quick(['Aldwin: B1 B1']); assert.equal(g.p.units.length, 0, 'no Ward dice: defeated');
   g = quick(['Aldwin: B1 B1', 'Selene: B1 B1 / / B2 B2']); assert.equal(g.st.pending[0].t, 'break', 'two possible targets: choose');
   assert.ok(E.apply(g.st, { type: 'choose', id: g.p.units[1].id }).ok); assert.equal(g.p.units.length, 2); assert.equal(E.lineDice(g.p.units[1], ['ward']).length, 1);
@@ -437,18 +456,37 @@ test('icons: yellow removes one from the rival, white adds one die to your card'
   assert.deepEqual(g.st.pending.map((q) => q.t), ['gain', 'gain', 'gain'], 'the space pays its benefit');
 });
 
-test('gained dice go to the free pool; one discarded die pays for every card', () => {
-  let g = rig({ dice: 'Y3 Y4 B1 B2', hand: ['Garrik'], units: ['Elwin: Y1'] });
+test('Engineers give dice and Workers give Time, once', () => {
+  let g = rig({ dice: 'Y3 Y4 B1 B2', hand: ['Joren'], units: ['Elwin: Y1'] });
+  assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 2) }).ok);
+  assert.deepEqual(g.p.free.map((d) => d.c), ['B'], 'one blue die, although another Engineer is in play'); assert.deepEqual(g.st.pending.map((q) => q.t), ['gain'], 'and one of any colour');
+  E.apply(g.st, { type: 'choose', color: 'R' }); assert.deepEqual(g.p.free.map((d) => d.c), ['B', 'R']); assert.equal(g.p.dice.length, 2, 'nothing is discarded');
+  g = rig({ dice: 'Y3 Y4 B1 B2', hand: ['Otis'], units: ['Jarek: Y1'] });
   act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 2) });
-  assert.ok(E.apply(g.st, { type: 'choose', dice: [g.ids[2]] }).ok);
-  assert.deepEqual(g.p.free.map((d) => d.c), ['R', 'R'], 'two Engineers, two red dice'); assert.equal(g.p.dice.length, 1); assert.equal(g.st.pending.length, 0);
-  g = rig({ dice: 'Y3 Y4 B1 B2', hand: ['Borin'], units: ['Jarek: Y1'] });
-  act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 2) });
-  E.apply(g.st, { type: 'choose', die: g.ids[2] });
-  assert.deepEqual(g.st.pending.map((q) => q.t), ['time', 'time'], 'two Workers, two Time');
+  assert.deepEqual(g.st.pending.map((q) => q.t), ['time', 'time'], 'two Time');
   const u = g.p.units[0]; E.apply(g.st, { type: 'choose', id: u.id });
   assert.equal(g.st.pending[0].on, u.id, 'a grey space takes any colour'); E.apply(g.st, { type: 'choose', color: 'R' });
   assert.deepEqual(u.summon.map((d) => d.c), ['Y', 'R']);
+});
+
+test('summon bonuses: the designer\'s list, all 144 cards', () => {
+  const nos = (code) => CARDS.filter((c) => c.no.startsWith(code)), text = (c) => c.bonus.map((f) => f.t + (f.dice || f.n)).join(' ');
+  const all = (code, f) => nos(code).forEach((c) => assert.equal(text(c), f(c.recruit.length), c.no)), any = (n) => 'gain' + '*'.repeat(n);
+  all('KN', (n) => 'strength' + n); all('MG', (n) => 'draw' + n); all('WR', (n) => 'time' + n);
+  all('MC', (n) => `strength${n} ${any(n)}`); all('BS', (n) => `draw${n} strength${n}`); all('AL', (n) => `draw${n} ${any(n)}`); all('WL', () => 'gain*** strength4 draw4');
+  assert.deepEqual(nos('EN').map((c) => [...c.bonus[0].dice].sort().join('')), ['R', 'B', 'Y', 'R', 'B', 'Y', '*B', '*Y', '*R', 'BB', 'RR', 'YY', '**', '**', '**', '**', 'BRY', '*BR', '*BY', '*RY', '**B', '**R', '**Y', 'BRRY', 'BRYY', 'BBRY']);
+});
+
+test('Mages bring back cards nobody took', () => {
+  const g = rig({ dice: 'B3 B4', hand: ['Isara'], units: ['Selene: B1'], market: ['Sir Aldric', 'Garrik', 'Borin'] }), left = g.st.market.slice();
+  assert.equal(g.st.discard.length, 0); end(g.st); end(g.st);
+  assert.ok(left.every((id) => g.st.discard.includes(id)), 'the market of the last round'); assert.equal(g.st.discard.length, 4, 'and the extra card');
+  g.st.current = 0; g.p.dice = dice('B3 B4'); g.st.discard = left.concat(find('Otis').id, find('Dara').id);
+  const pile = g.st.discard.slice();
+  assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.p.dice.map((d) => d.id) }).ok);
+  assert.equal(g.p.hand.length, 2, 'two cards, although another Mage is in play'); assert.ok(g.p.hand.every((id) => pile.includes(id))); assert.equal(g.st.discard.length, 3); assert.equal(new Set([...g.p.hand, ...g.st.discard]).size, 5);
+  g.st.discard.length = 1; g.p.hand = [find('Orwin').id]; g.p.dice = dice('B3 B5'); act(g.st, 'summon', g.p.hand[0], { dice: g.p.dice.map((d) => d.id) });
+  assert.equal(g.p.hand.length, 1, 'only one was left'); assert.equal(g.st.discard.length, 0);
 });
 
 test('gained dice pay the printed penalty, and are refused when it cannot be paid', () => {
@@ -551,27 +589,27 @@ test('common cards and hybrids can attack each other', () => {
   }
 });
 
-test('hybrid summon bonus: each faction pays its own part', () => {
-  const g = rig({ dice: 'R6 R4 B3', hand: ['Bloodfang'], units: ['Sir Aldric: R1', 'Aldwin: B1', 'Selene: B1'] });
+test('hybrid summon bonus: both parts, once', () => {
+  const g = rig({ dice: 'R6 R4 B3', hand: ['Bloodfang'], units: ['Sir Aldric: R1', 'Aldwin: B1', 'Gorath: B1'] }); g.st.discard = ['Garrik', 'Borin', 'Otis', 'Dara', 'Joren'].map((n) => find(n).id);
   act(g.st, 'summon', g.p.hand[0], { dice: g.ids });
-  assert.equal(g.p.glory, 10 + 2 * 2 + 5); assert.equal(g.p.strength, 10 + 2 + 5);
+  assert.equal(g.p.glory, 10); assert.equal(g.p.strength, 10 + 2, 'once, although another Beast is in play'); assert.equal(g.p.hand.length, 2);
 });
 
 test('Warlords: all three hybrids in one card', () => {
   const W = CARDS.filter((c) => c.faction === 'warlord');
   assert.equal(W.length, 6);
   W.forEach((c) => { assert.deepEqual(c.tracks.map((t) => t.kind.join('+')), ['attack+spell+tool', 'defense+ward+construct'], c.name); assert.equal(c.abilityDice, 'RBY'); });
-  // the bonus: one part for each hybrid in play, and its own
-  let g = rig({ dice: 'R6 R5 B2 B2 Y2 Y2 R1 R1 R1', hand: ['Warlord of Ash'], units: ['Ironfang: R1', 'Bloodfang: R1', 'Veyron: B1'] });
+  // the bonus: 3 dice, 4 Strength and 4 cards
+  let g = rig({ dice: 'R6 R5 B2 B2 Y2 Y2 R1 R1 R1', hand: ['Warlord of Ash'], units: ['Ironfang: R1', 'Bloodfang: R1', 'Veyron: B1'] }); g.st.discard = ['Garrik', 'Borin', 'Otis', 'Dara', 'Joren'].map((n) => find(n).id);
   assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 6) }).ok);
-  assert.deepEqual([g.p.glory, g.p.strength], [10 + 8 + 6, 10 + 4 + 6]); assert.equal(g.st.pending[0].t, 'exchange', 'the Machine part');
+  assert.deepEqual([g.p.glory, g.p.strength, g.p.hand.length], [10, 10 + 4, 4]); assert.deepEqual(g.st.pending.map((q) => q.t), ['gain', 'gain', 'gain']);
   // Command, three pairs: Machine (Attack + Tool), Beast (Attack + Spell), Alchemist (Spell + Tool), each with its own sum
   g = rig({ dice: 'R3 R3 B2 Y3', units: ['Warlord of Bones: R1'], rival: ['Sir Aldric: R1'], rivalDice: '' });
   const u = g.p.units[0];
   assert.match(chk(g.st, { type: 'activate', id: u.id, track: 0, dice: g.ids.slice(0, 3) }).error, /Place/, 'pairs are placed whole');
   assert.ok(act(g.st, 'activate', u.id, { track: 0, dice: g.ids }).ok);
   while (g.st.pending.length) E.apply(g.st, { type: 'choose', skip: true });
-  assert.equal(E.attackOf(u), 4, '1 printed + a black and two shared spaces'); assert.equal(g.q.strength, 9, 'no card with Ward: the yellow hand takes 1 Strength');
+  assert.equal(E.attackOf(u), 4, '1 printed + a black and two shared spaces'); assert.equal(g.q.strength, 7, 'no card with Ward: the yellow hand takes 3 Strength');
   // Dominion: its black spaces count as Defense and Ward; every space gives a benefit, none costs anything
   const val = (x) => { const n = unit(x); return [E.guardOf(n, 'attack'), E.guardOf(n, 'spell')]; };
   assert.deepEqual(val('Warlord of Night: R1 / / R3'), [2, 2]); assert.deepEqual(val('Warlord of Night: R1 / / R3 Y2 R4 R4 R4'), [5, 5]);

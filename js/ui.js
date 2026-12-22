@@ -4,7 +4,7 @@
   const { byId, FACTIONS, AGE_BONUSES } = window.DATA;
   const { ic, esc, die } = V;
   const $ = (s) => document.querySelector(s);
-  const SAVE = 'cardice-save-v8';
+  const SAVE = 'cardice-save-v9';
 
   let G = null;                 // game state
   let sel = null;               // { id, zone }
@@ -260,7 +260,7 @@
     }).join('');
     return `<section class="mb" aria-label="Main board">${cells.join('')}<div class="inner">
       <div class="market">${market}</div>
-      <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck</div></div>
+      <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck<small title="Cards nobody took. Mages, Beasts, Alchemists and Warlords bring some of them back">${G.discard.length} discarded</small></div></div>
       <div class="ages a${G.age}">${ages}</div></div></section>`;
   }
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
@@ -297,7 +297,6 @@
     const q = G.pending[0];
     if (!myTurn()) return 'idle';
     if (q) {
-      if (q.t === 'payTime' || q.t === 'exchange') return 'can';
       if (q.t === 'reroll' && q.n > 18) return 'no';
       if (q.t === 'set' || q.t === 'reroll') return E.fits(q.c, d) ? 'can' : 'no';
       if (q.t === 'react') return d.c === 'B' ? 'can' : 'no';
@@ -471,7 +470,7 @@
       if (!E.attackOf(unit)) return '';
       return `<div class="aims">${E.targets(G, me, 'attack').map((u) => aimBtn('target', u, `Attack ${E.attackOf(u)}, Defense ${E.guardOf(u, 'attack')}`)).join('')}${body('attack')}</div>`;
     }
-    return casting() ? `<div class="aims">${E.targets(G, me, 'spell').map((u) => aimBtn('target', u, `Strikes back ${E.backOf(u, 'spell')}, Ward ${E.guardOf(u, 'spell')}`)).join('')}${body('spell')}</div>` : '';
+    return casting() ? `<div class="aims">${E.targets(G, me, 'spell').map((u) => aimBtn('target', u, `Ward ${E.guardOf(u, 'spell')}`)).join('')}${body('spell')}</div>` : '';
   }
 
   function preview(a, plan) {
@@ -514,11 +513,9 @@
   const blank = (d) => `<span class="die d-${d.c} wait"></span>`;
   function prepareList(p) { // step 0
     const rows = [];
-    const workers = E.count(p, 'worker');
     p.units.forEach((u) => {
       const inc = byId[u.id].income; if (!inc) return;
-      const n = inc.perWorker ? workers : 1, g = inc.glory ? `+${inc.glory * n} Glory` : '';
-      rows.push(todoRow(ic(byId[u.id].faction), `${esc(shortName(u.id))} brings ${[inc.dice ? V.say({ t: 'gain', dice: inc.dice.repeat(n) }).replace('gain ', '') : '', g].filter(Boolean).join(', ')}`));
+      rows.push(todoRow(ic(byId[u.id].faction), `${esc(shortName(u.id))} brings ${V.say({ t: 'gain', dice: inc.dice }).replace('gain ', '')}`));
     });
     if (CFG.prepareDice) rows.push(todoRow(V.mini('*', CFG.prepareDice), `You gain ${count(CFG.prepareDice)} of any colour`));
     if (p.free.length) rows.push(todoRow(E.COLORS.flatMap((c) => p.free.filter((d) => d.c === c)).map(blank).join(''), `${count(p.free.length)} in your free pool${rows.length ? '; everything is rolled together' : ' to roll'}`));
@@ -549,17 +546,16 @@
       ${readyIds.length ? `<h3>Choose a card, here or on the table</h3><div class="aims">${readyIds.map((id) => `<button class="btn aimbtn" data-act="card" data-id="${id}" data-key="r${id}" style="--f:${FACTIONS[byId[id].faction].color}">${ic(byId[id].faction)}<span>${esc(shortName(id))}</span><small>${note(id)}</small></button>`).join('')}</div>` : `<p class="msg">${none}</p>`}${mine}`;
   }
 
+  const more = (t) => { const i = G.pending.findIndex((x) => x.t !== t || x.on), n = i < 0 ? G.pending.length : i; return n > 1 ? ` (${n} left)` : ''; }; // the same choice several times in a row
   const CHOICE = {
-    gain: (q) => (q.on ? ['Choose the time die', `Which colour goes on the next summon space of ${esc(shortName(q.on))}?`] : ['Choose a colour', 'You gain one die. It goes to your free pool and is rolled in your next Prepare step.']),
-    time: () => ['Gain Time', 'Choose one of your cards. A die from the common pool goes on its next summon space, so it stays in play one turn longer. A penalty printed on that space is paid.'],
-    payTime: (q) => [`Discard a die to gain ${q.times} Time?`, `Click a die to discard it. Then ${q.times > 1 ? `${q.times} dice` : 'one die'} from the common pool ${q.times > 1 ? 'go' : 'goes'} on summon spaces of your cards.`],
+    gain: (q) => (q.on ? ['Choose the time die', `Which colour goes on the next summon space of ${esc(shortName(q.on))}?`] : [`Choose a colour${more('gain')}`, 'You gain one die. It goes to your free pool and is rolled in your next Prepare step.']),
+    time: () => [`Gain Time${more('time')}`, 'Choose one of your cards. A die from the common pool goes on its next summon space, so it stays in play one turn longer. A penalty printed on that space is paid.'],
     add: (q) => [`Gain one ${V.cn[q.c]}`, `Choose one of your cards. A die from the common pool goes on its next ${V.cn[q.c]} space, with a value that fits. A penalty printed on that space is paid.`],
     value: (q) => [`Choose the ${V.cn[q.c]} value`, `This die goes on ${esc(shortName(q.id))}. The next dice must fit with it.`],
-    refresh: () => ['Refresh a Construct', `Choose one of your cards. Its Construct row is emptied, so you can earn its benefits again. The dice go to ${CFG.constructRefresh === 'pool' ? 'your free pool' : 'the common pool'}.`],
+    refresh: () => ['Refresh a Construct', `Choose one of your cards. Its Construct row is emptied, so you can earn its benefits again. Dice on grey spaces go to your free pool; dice on black spaces are spent.`],
     break: (q) => q.c === 'ward' ? ['The yellow hand attacks', 'Choose a rival card. It loses one Ward die; with no Ward dice it is defeated.'] : [`Remove one rival ${V.cn[q.c]}`, 'Choose a rival card. The last die of that line goes to the common pool.'],
     set: (q) => [`Set a ${q.c === '*' ? '' : E.COLOR_NAME[q.c] + ' '}die`, 'Click a die in your pool, then its new value.'],
     reroll: (q) => q.n > 18 ? ['Reroll a whole colour', q.c === '*' ? 'Choose one colour. Every die of that colour in your pool is rerolled.' : `Every ${E.COLOR_NAME[q.c]} die in your pool is rerolled.`] : ['Reroll dice', `Click up to ${q.n} ${q.c === '*' ? '' : E.COLOR_NAME[q.c] + ' '}${q.n === 1 ? 'die' : 'dice'}.`],
-    exchange: (q) => ['Exchange dice', `${V.say(q).replace(/^d/, 'D')}. Click what you discard. Gained dice go to your free pool.`],
     react: (q) => {
       const b = q.battle;
       if (!b) return [`${esc(actor().name)}, a quick action?`, 'Your rival is about to end their turn. You may place blue dice on a lightning group. They return to your free pool.'];
@@ -584,10 +580,10 @@
       const now = rs.find((x) => x.unit.id === aim), sl = now.t.slots.slice(now.t.thunder.from), g = sl.reduce((n, x) => n + (x.g || 0), 0);
       body = `<div class="aims">${rs.map((x) => aimBtn('reactor', x.unit, `${x.t.thunder.to - x.t.thunder.from + 1} blue${x.t.thunder.sum ? `, total exactly ${x.t.thunder.sum}` : ''}`)).join('')}</div><p class="why">${esc(shortName(aim))}: ${V.sayAll(sl.flatMap((x) => x.fx)).join(', ')}${g ? `, −${g} Glory` : ''}.</p>`;
     }
-    if (['set', 'payTime', 'reroll', 'exchange', 'react'].includes(q.t) && !(q.n > 18)) body += tray(p);
-    if (['reroll', 'exchange', 'react'].includes(q.t) && !(q.n > 18)) {
+    if (['set', 'reroll', 'react'].includes(q.t) && !(q.n > 18)) body += tray(p);
+    if (['reroll', 'react'].includes(q.t) && !(q.n > 18)) {
       const r = E.check(G, { type: 'choose', dice: picked, id: aim });
-      body += `${!r.ok && picked.length ? `<div class="msg bad">${r.error}</div>` : ''}<div class="acts"><button class="btn main" data-act="choose" data-key="cho" ${r.ok ? '' : 'disabled'}>${{ reroll: 'Reroll', exchange: 'Exchange', react: 'React' }[q.t]}</button></div>`;
+      body += `${!r.ok && picked.length ? `<div class="msg bad">${r.error}</div>` : ''}<div class="acts"><button class="btn main" data-act="choose" data-key="cho" ${r.ok ? '' : 'disabled'}>${{ reroll: 'Reroll', react: 'React' }[q.t]}</button></div>`;
     }
     return `<h2>${h}</h2><p>${t}</p>${body}${q.t !== 'gain' && q.t !== 'value' ? '<button class="btn" data-act="skip" data-key="skip">' + (q.t === 'react' ? 'Do nothing' : 'Skip') + '</button>' : ''}${src ? `<p class="why">From ${esc(src.name)}${G.pending.length > 1 ? `; ${G.pending.length - 1} more to resolve` : ''}.</p>` : ''}`;
   }
@@ -595,18 +591,18 @@
   // ------------------------------------------------------------ sheets
   // a card in a battle, with the dice it had, and where its numbers come from
   function fighter(id, u, rows) {
-    const line = ([name, n, kind]) => { const d = kind && kind !== 'hand' ? E.lineDice(u, [kind]).length : 0; return `<span><b>${name} ${n}</b>${kind === 'hand' ? ` = ${n} yellow hand${n > 1 ? 's' : ''}` : kind ? ` = 1 printed + ${count(d)}` : ''}</span>`; };
+    const line = ([name, n, kind, hands = n]) => { const d = kind && kind !== 'hand' ? E.lineDice(u, [kind]).length : 0; return `<span><b>${name} ${n}</b>${kind === 'hand' ? ` = ${hands} yellow hand${hands > 1 ? 's' : ''}` : kind ? ` = 1 printed + ${count(d)}` : ''}</span>`; };
     return `<figure class="fighter">${V.card(id, u ? { unit: u } : {})}<figcaption>${rows.filter(Boolean).map(line).join('')}</figcaption></figure>`;
   }
   function reportSheet(r) {
     const [a, b] = G.players;
     if (r.type === 'battle') {
       const by = G.players[r.by], o = G.players[1 - r.by], verb = r.how === 'spell' ? 'cast a spell' : 'attacked';
-      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack']])}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
+      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand', r.power / CFG.spellStrength] : ['Attack', r.power, 'attack']])}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
       const A = esc(shortName(r.from)), T = esc(shortName(r.target)), kind = V.cn[r.line], how = r.how === 'spell' ? 'Spell' : 'Attack';
       const lost = [[T, r.dead, r.dice], [A, r.fell, r.worn]].filter((x) => !x[1] && x[2]).map((x) => `${x[0]} loses ${count(x[2])} of ${kind}. `).join('');
       const prize = [[r.dead, T, r.target, by], [r.fell, A, r.from, o]].filter((x) => x[0]).map((x) => `${x[1]} is now ${esc(x[3].name)}’s trophy, worth ${byId[x[2]].glory} Glory or more at the end. `).join('');
-      return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack'], [kind, r.own, r.line]])}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${fighter(r.target, r.cards && r.cards.target, [[kind, r.guard, r.line], r.back ? (r.how === 'spell' ? ['Strikes back', r.back] : ['Attack', r.back, 'attack']) : null])}</div>
+      return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack'], r.how === 'spell' ? null : [kind, r.own, r.line]])}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${fighter(r.target, r.cards && r.cards.target, [[kind, r.guard, r.line], r.back ? ['Attack', r.back, 'attack'] : null])}</div>
         <p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}.${r.back ? ' Both cards strike at once.' : ''} ${lost}${prize}${prize ? 'Time dice left on a defeated card return to its owner’s free pool; its other dice are discarded.' : ''}</p>`;
     }
     if (r.type === 'fall') return `<h2>${esc(G.players[r.by].name)} wins</h2><p>${esc(G.players[1 - r.by].name)} has no Strength left and loses the game at once. Glory is not compared.</p>`;
@@ -696,7 +692,7 @@
     unzoom();
     if (online) { Net.leave(); online = null; }
     G = null; sel = null; clear(); undo = null; clearTimeout(timer); document.title = `${CFG.title}: ${CFG.subtitle}`;
-    const s = store.load(), can = s && s.version === 8 && s.status === 'playing', back = Net.remembered();
+    const s = store.load(), can = s && s.version === 9 && s.status === 'playing', back = Net.remembered();
     beat = -1;
     $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet menu" id="start">
       <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>
@@ -744,8 +740,7 @@
       const id = +el.dataset.die, q = G.pending[0];
       if (!myTurn()) return;
       if (q) {
-        if (!['payTime', 'set', 'reroll', 'exchange', 'react'].includes(q.t)) return;
-        if (q.t === 'payTime') { act({ type: 'choose', die: id }); return; }
+        if (!['set', 'reroll', 'react'].includes(q.t)) return;
         if (q.t === 'set') { picked = [id]; render(); return; }
       } else if (trade === 'reroll') { if (act({ type: 'trade', kind: 'reroll', die: id }) !== false && myTurn() && !canTrade('reroll')) { trade = 'reroll'; render(); } return; } else if (!sel) { say('Choose a card first, then place dice on it.'); const h = $('.clicks .on'); if (h) { h.classList.remove('nudge'); void h.offsetWidth; h.classList.add('nudge'); } return; }
       hint = null; picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];

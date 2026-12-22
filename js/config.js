@@ -30,12 +30,10 @@
     // warriors fight warriors, Mages fight Mages; with none to defend, the rival loses Strength
     printedValue: 1,                     // [RULE] the black box on Attack, Defense and Ward: every such card already has 1, without dice
     blackOnce: true,                     // [RULE] neighbouring black spaces are filled in one go; nothing can be added to them later (false = add more on later turns)
-    spellStrikeBack: 1,                  // [RULE] each yellow hand attacks with 1; a defending card with a Spell line strikes back at a spell with this much, against the caster's Ward
+    spellStrength: 3,                    // [designer] Strength each yellow hand takes from a player with no card that has Ward; against a card it takes one Ward die, or defeats it; nothing strikes back at a spell
     attacksPerUnit: 1,                   // [PROV] per turn
     timeDice: 'pool',                    // [RULE] time dice lie on white spaces: each one spent returns to its owner's free pool
                                          // ('supply' = time dice, and every die on a card that leaves play, are lost)
-
-    constructRefresh: 'supply',          // [CARD list] dice of a refreshed construction row go to the common pool ('pool' = to your free pool, as first described)
 
     ageCardRounds: [1, 5],               // [RULE] an Age Bonus card is dealt at the start of these rounds
     ageBonusReward: [0, 4, 6, 8],        // [PROV] Glory for a Challenge or an Achievement, by Age

@@ -9,7 +9,7 @@
 
   const roundsLeft = (st) => (CFG.ages - st.age) * CFG.roundsPerAge + CFG.roundsPerAge - st.round;
   // what owning one more die is worth, and what tying one up for `turns` turns costs
-  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 90, guard: 2, spell: 1.2, str: 0.8, buy: 0.6, look: 6, keep: 0.9 }; // found by playing the computer against itself
+  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 120, guard: 2, spell: 1.2, str: 1.5, buy: 0.6, look: 6, keep: 0.9, card: 5 }; // found by playing the computer against itself
   const dieWorth = (st) => Math.min(CFG.timeDice === 'supply' ? TUNE.die : 3.6, TUNE.rise * roundsLeft(st));
   const spend = () => CFG.timeDice === 'supply'; // summoning dice never come back
   const useCost = (st, d, turns) => (roundsLeft(st) ? Math.min(turns, roundsLeft(st)) * 0.16 + 0.05 * d.v + 0.05 : 0.02);
@@ -22,25 +22,24 @@
   const pay = (st, p, n) => (n ? might(st, p.strength) - might(st, p.strength - n) : 0);
 
   function fxValue(st, p, f) {
-    const n = f.times || 1, o = st.players[1 - p.index], w = dieWorth(st);
+    const o = st.players[1 - p.index], w = dieWorth(st);
     switch (f.t) {
-      case 'glory': return f.n * n;
-      case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n * n)) - might(st, p.strength) + Math.max(0, p.strength + f.n * n - CFG.maxStrength) * CFG.gloryPerExtraStrength;
-      case 'add': return Math.max(0, ...E.addable(p, f.c).map((u) => addNet(st, p, u, f.c))) * n;
+      case 'glory': return f.n;
+      case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n)) - might(st, p.strength) + Math.max(0, p.strength + f.n - CFG.maxStrength) * CFG.gloryPerExtraStrength;
+      case 'add': return Math.max(0, ...E.addable(p, f.c).map((u) => addNet(st, p, u, f.c)));
       case 'break': return E.breakable(st, p, f.c).length ? 1.2 : 0;
-      case 'gain': return Math.min(f.dice.length, space(p)) * w;
-      case 'time': return timeValue(st, p) * f.n * n;
-      case 'payTime': return p.dice.length ? Math.max(0, timeValue(st, p) * n - w) : 0;
-      case 'exchange': return Math.max(0.15, Math.min(f.get.length * n - f.give.length, space(p)) * w);
+      case 'gain': { const k = f.dice.length, fit = Math.min(k, space(p)); return fit * w + (roundsLeft(st) ? k - fit : 0) * CFG.trade.glory; } // dice with no room become Glory
+      case 'draw': return Math.min(3, roundsLeft(st)) / 3 * sum(Array.from({ length: Math.min(f.n, st.discard.length) }, (_, i) => TUNE.card * 0.75 ** (p.hand.length + i))); // the more cards in hand, the less one more helps
+      case 'time': return timeValue(st, p) * f.n;
       case 'set': return 0.4;
       case 'reroll': return 0.25;
-      case 'refresh': return 0.4;
+      case 'refresh': return 0.4 + 0.8 * Math.min(6, space(p)) * dieWorth(st); // the row it closes is full: its dice come back
       case 'max': return 0.5;
     }
     return 0;
   }
   // one more turn for a card, and a die that comes back later
-  const turnWorth = (p, u) => { const c = byId[u.id]; return 0.5 + (c.income ? 1.5 * (c.income.perWorker ? E.count(p, 'worker') : c.income.dice.length) : 0) + 0.4 * E.attackOf(u) + 0.2 * E.cardDice(u).length; };
+  const turnWorth = (p, u) => { const c = byId[u.id]; return 0.5 + (c.income ? 1.5 * c.income.dice.length : 0) + 0.4 * E.attackOf(u) + 0.2 * E.cardDice(u).length; };
   const timeNet = (st, p, u) => (roundsLeft(st) > 1 ? 1.5 + 0.5 * dieWorth(st) - pay(st, p, E.timeCost(u).s) : 0);
   const timeValue = (st, p) => Math.max(0, ...E.timeable(p).map((u) => timeNet(st, p, u)), st.phase < 3 ? (roundsLeft(st) > 1 ? 1.2 + 0.5 * dieWorth(st) : 0) : 0);
   const addNet = (st, p, u, c) => { const x = E.spot(u, c); return (c === 'construct' ? 0.5 * dieWorth(st) : 1.2) - x.g - pay(st, p, x.s); };
@@ -49,7 +48,7 @@
   // gain from hitting a card with `power`
   function hitValue(st, p, t, power, how, u) { // u: the card that attacks
     const o = st.players[1 - p.index];
-    if (t.id === 'player') return might(st, o.strength) - might(st, o.strength - power);
+    if (t.id === 'player') return might(st, o.strength) - might(st, o.strength - power * (how === 'spell' ? CFG.spellStrength : 1));
     const g = E.guardOf(t, how), prize = (x, by) => 3 * byId[x.id].glory + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
     const back = E.backOf(t, how), own = E.guardOf(u, how); // both strike at once
     return (power >= g ? prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));
@@ -61,9 +60,10 @@
   function options(st, u, i, dice) {
     const track = byId[u.id].tracks[i], spaces = u.tracks[i];
     const out = [], used = new Set(), seq = [], start = E.firstFree(spaces), stops = E.stopsFor(st, u, i), max = Math.max(0, ...stops);
+    const most = track.kind.includes('rally') ? 200 : 1500; // Rally takes every colour: thousands of ways, all worth about the same
     const go = () => {
       if (stops.includes(seq.length) && E.trackFits(track, spaces, start, seq.map((d) => d.v))) out.push(seq.slice());
-      if (seq.length >= max || out.length > 1500) return;
+      if (seq.length >= max || out.length > most) return;
       const at = start + seq.length, g = track.groups.find((x) => at >= x.from && at <= x.to);
       let left = 0; // what the linked spaces still need: values that overshoot it, or cannot reach it, are not tried
       if (g) { left = g.sum; for (let i = g.from; i < at; i++) left -= (i < start ? spaces[i] : seq[i - start]).v; }
@@ -139,7 +139,7 @@
   function unitValue(st, p, card, turns) { // value of having the card in play for that many turns
     const t = Math.min(turns, roundsLeft(st) + 1), w = dieWorth(st);
     let v = card.glory + 0.25 * t;
-    if (card.income) { const n = card.income.perWorker ? E.count(p, 'worker') + 1 : 1; v += (t - 1) * (Math.min(card.income.dice.length * n, space(p) + 2) * w + (card.income.glory || 0) * n); }
+    if (card.income) v += (t - 1) * Math.min(card.income.dice.length, space(p) + 2) * w;
     if (card.faction === 'engineer' && t > 1) v += 1.6 * w;
     if (card.tracks.some((x) => x.kind.includes('construct')) && card.faction !== 'engineer' && t > 1) v += w;
     if (E.hasLine(card.id, ['attack'])) v += 1.2 + TUNE.warrior * t; // it can attack every turn, even without dice
@@ -147,7 +147,7 @@
     ['attack', 'spell'].forEach((how) => { // someone must stand between the rival and our Strength
       if (!E.hasLine(card.id, [how === 'spell' ? 'ward' : 'defense'])) return;
       const cover = p.units.filter((u) => E.guardOf(u, how)).reduce((n, u) => Math.max(n, u.summon.length), 0), more = Math.max(0, Math.min(t, 4) - cover); // turns it protects beyond what is there
-      const o = st.players[1 - p.index], threat = how === 'attack' ? maxAttack(st, o) || 0.4 : o.units.some((u) => E.hasLine(u.id, ['spell'])) ? 2 : 0.1;
+      const o = st.players[1 - p.index], threat = how === 'attack' ? maxAttack(st, o) || 0.4 : o.units.some((u) => E.hasLine(u.id, ['spell'])) ? CFG.spellStrength : 0.1;
       v += TUNE.guard * more * Math.min(3, pay(st, p, Math.min(threat, p.strength - 0.5)));
     });
     return v;
@@ -158,7 +158,7 @@
   const seats = (need, set) => !!E.seat(set, need);
 
   function bestSummon(st, p, id, k = 1) {
-    const card = byId[id], m = card.summon.length, list = [];
+    const card = byId[id], m = card.summon.length, list = [], want = Object.fromEntries(E.COLORS.map((c) => [c, wantOf(p, c)]));
     // a full area: the card worth least for the rest of its time in play makes room
     const victim = E.full(p, id) ? p.units.filter((u) => E.area(u.id) === E.area(id)).map((u) => ({ id: u.id, v: unitValue(st, p, byId[u.id], u.summon.length + 1) })).sort((a, b) => a.v - b.v)[0] : null;
     const swap = victim ? { replace: victim.id } : {};
@@ -169,7 +169,7 @@
       if (!c.ok) continue;
       const value = unitValue(st, p, card, m + extra + 1) + fxTotal(st, p, c.plan.bonus) - pay(st, p, -c.plan.strength) - (victim ? victim.v : 0);
       ok.forEach((set) => {
-        const cost = sum(set.map((d, i) => (spend() ? dieWorth(st) + 0.05 * d.v : useCost(st, d, set.length - i)) + 0.04 * wantOf(p, d.c)));
+        const cost = sum(set.map((d, i) => (spend() ? dieWorth(st) + 0.05 * d.v : useCost(st, d, set.length - i)) + 0.04 * want[d.c]));
         list.push({ net: value - cost, n: set.length, action: { type: 'summon', id, dice: set.map((d) => d.id), ...swap } });
       });
     }
@@ -203,7 +203,7 @@
     const fit = sum(E.COLORS.filter((c) => E.fits(card.summon[0], { c })).map((c) => E.owned(p, c))) - need.length;
     const odds = !left ? 0 : 0.85 * chance(m, spare, Math.min(9, Math.max(0, fit)), Math.min(9, ownNow - need.length - Math.max(0, fit)), card.summonValue);
     const hold = p.hand.length >= 3 ? 0.2 : p.hand.length === 2 ? 0.6 : 1;
-    const worth = hold * (unitValue(st, p, card, m + 1) + fxTotal(st, p, E.bonusFx(p, card)) - (spend() ? m * dieWorth(st) : 1));
+    const worth = hold * (unitValue(st, p, card, m + 1) + fxTotal(st, p, card.bonus) - (spend() ? m * dieWorth(st) : 1));
     const scarce = ownNow <= 5 && !spend() ? 1.6 : 1; // a small pool is dangerous
     const list = [];
     bases.forEach((base) => {
@@ -221,7 +221,7 @@
     if (!c || p.dice.length < c.dice || !E.affords(p, 0, c.glory)) return [];
     const m = card.summon.length, own = sum(E.COLORS.map((x) => E.owned(p, x))) - c.dice - card.recruit.length, fit = sum(E.COLORS.filter((x) => E.fits(card.summon[0], { c: x })).map((x) => E.owned(p, x))) - card.recruit.length;
     const odds = roundsLeft(st) < 2 ? 0 : 0.85 * chance(m, Math.min(2, card.summonPenalty.length), Math.min(9, Math.max(0, fit)), Math.min(9, Math.max(0, own - fit)), card.summonValue);
-    const later = odds * (unitValue(st, p, card, m + 1) + fxTotal(st, p, E.bonusFx(p, card)) - 1) - card.recruit.length * dieWorth(st);
+    const later = odds * (unitValue(st, p, card, m + 1) + fxTotal(st, p, card.bonus) - 1) - card.recruit.length * dieWorth(st);
     const value = fxTotal(st, p, card.reserveFx) + TUNE.keep * (n > 2 ? 0.2 : n === 2 ? 0.6 : 1) * Math.max(0, later) - c.glory - c.dice * dieWorth(st);
     return top(st, E.sets(p.dice, c.dice, null, (out) => out.length >= 30).map((set) => ({ net: value - 0.04 * sum(set.map((d) => wantOf(p, d.c))), n: c.dice, action: { type: 'reserve', id, dice: set.map((d) => d.id) } })), k);
   }
@@ -278,7 +278,6 @@
         const worth = (u) => turnWorth(p, u) / life(u) - pay(st, p, E.timeCost(u).s), u = E.timeable(p).slice().sort((a, b) => worth(b) - worth(a))[0];
         return timeNet(st, p, u) > 0 || !roundsLeft(st) && !E.timeCost(u).s ? { type: 'choose', id: u.id } : skip;
       }
-      case 'payTime': return timeValue(st, p) * q.times > dieWorth(st) && p.dice.length > 1 ? { type: 'choose', die: p.dice.slice().sort((a, b) => a.v - b.v || want(a.c) - want(b.c))[0].id } : skip;
       case 'add': {
         const worth = (u) => addNet(st, p, u, q.c) + 0.1 * life(u), u = E.addable(p, q.c).slice().sort((a, b) => worth(b) - worth(a))[0];
         return addNet(st, p, u, q.c) > 0 ? { type: 'choose', id: u.id } : skip;
@@ -287,8 +286,9 @@
         const n = (v) => p.dice.filter((d) => d.v === v && E.fits(byId[q.id].abilityDice, d)).length;
         return { type: 'choose', value: q.vals.slice().sort((a, b) => n(b) - n(a) || b - a)[0] };
       }
-      case 'refresh': { // only a full row: its dice are spent anyway
-        const u = E.refreshable(p).find((x) => E.buildDice(x).length === 6 && byId[x.id].faction === 'engineer');
+      case 'refresh': { // building dice come back, dice on black spaces are lost, and so is the way to the next gain
+        const gainOf = (x) => { const t = byId[x.id].tracks.findIndex((y) => y.kind.includes('construct')), s = byId[x.id].tracks[t].slots, ds = x.tracks[t]; return ds.reduce((n, d, i) => n + (!d ? 0 : s[i].b === 'g' ? 1 : -1.5), 0) * (s.some((y, i) => !ds[i] && y.fx.some((f) => f.t === 'gain')) ? 0.3 : 1); };
+        const u = E.refreshable(p).filter((x) => gainOf(x) > 0).sort((a, b) => gainOf(b) - gainOf(a))[0];
         return u ? { type: 'choose', id: u.id } : skip;
       }
       case 'break': {
@@ -312,11 +312,6 @@
         const bad = E.COLORS.filter((c) => E.fits(q.c, { c })).map((c) => { const ds = p.dice.filter((d) => d.c === c); return { c, gain: ds.filter((d) => !kept.has(d.id)).length - 3 * ds.filter((d) => kept.has(d.id)).length }; }).sort((a, b) => b.gain - a.gain)[0];
         return bad.gain > 0 ? { type: 'choose', color: bad.c } : skip;
       } else { const ds = p.dice.filter((x) => E.fits(q.c, x) && !kept.has(x.id)).slice(0, q.n); return ds.length ? { type: 'choose', dice: ds.map((d) => d.id) } : skip; } }
-      case 'exchange': {
-        const ds = p.dice.slice().sort((a, b) => want(a.c) - want(b.c) || a.v - b.v), s = E.seat(ds, [...q.give]).slice(0, q.give.length);
-        const worth = (q.get.length * (q.times || 1) > q.give.length && space(p) > 0) || E.pips(s) < 3 * s.length;
-        return worth ? { type: 'choose', dice: s.map((d) => d.id) } : skip;
-      }
       case 'react': return react(st, p, q) || skip;
     }
     return skip;

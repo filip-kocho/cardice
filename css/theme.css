@@ -519,3 +519,10 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .strip .name{padding-left:.5em;gap:.8em}.strip .name>*{flex:none}.strip .name>span:not(.no){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .strip .name .no{order:-1;font:700 2.4em/1 var(--text);background:#fffaf0;color:var(--f);border-radius:.3em;padding:.14em .3em;text-shadow:none}
 .cno{font:700 .72em/1 var(--text);color:var(--f);background:#fffaf0;border:1px solid var(--f);border-radius:5px;padding:2px 5px;vertical-align:2px;white-space:nowrap}
+/* summon bonus: take cards */
+.cards{position:relative;display:inline-grid;place-items:center;width:3em;height:4.1em;border-radius:.5em;background:#fffaf0;border:.2em solid #2a1b10;box-shadow:.45em -.4em 0 -.05em #b98a4a,.45em -.4em 0 .12em #2a1b10;margin:.4em .7em 0 0;flex:none}
+.bonus .cards b,.legend .cards b{font:800 2.4em/1 var(--text);color:#2a1b10}.legend .cards{font-size:.45rem}
+.bonus>div>span{gap:.7em;zoom:1.22}.bonus .tall{font-size:5.3em;line-height:.72}
+.deck small{font-weight:500;font-size:.8em;opacity:.8}
+/* linked spaces */
+.track .link{position:absolute;top:50%;width:2.5em;height:2.5em;transform:translate(-50%,-50%);border-radius:50%;background:var(--f);border:.35em solid #fff}.track .link.opt{border-style:dotted}

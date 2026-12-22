@@ -49,9 +49,9 @@
   // ---------------------------------------------------------------- setup
   function newGame(opts = {}) {
     const st = {
-      version: 8, rng: (opts.seed === undefined ? Math.floor(Math.random() * 2 ** 31) : opts.seed) | 0,
+      version: 9, rng: (opts.seed === undefined ? Math.floor(Math.random() * 2 ** 31) : opts.seed) | 0,
       status: 'playing', age: 0, round: 0, first: 0, current: 0, turnOfRound: 0, phase: 0,
-      market: [], deck: [], bonuses: [], usedBonuses: [], pending: [], reports: [], log: [], nextDie: 1, players: [],
+      market: [], deck: [], discard: [], bonuses: [], usedBonuses: [], pending: [], reports: [], log: [], nextDie: 1, players: [],
     };
     for (let i = 0; i < 2; i++) {
       const o = (opts.players || [])[i] || {};
@@ -116,14 +116,10 @@
     const p = st.players[st.current];
     st.phase = 1;
     gainDice(st, p, '*'.repeat(CFG.prepareDice));
-    const workers = count(p, 'worker');
-    if (workers && edict(st, 'harvest')) glory(st, p, 1, 'Age Bonuses');
+    if (count(p, 'worker') && edict(st, 'harvest')) glory(st, p, 1, 'Age Bonuses');
     p.units.forEach((u) => {
       const inc = byId[u.id].income;
-      if (!inc) return;
-      const times = inc.perWorker ? workers : 1;
-      if (inc.glory) glory(st, p, inc.glory * times, 'Workers');
-      gainDice(st, p, inc.dice.repeat(times), u.id);
+      if (inc) gainDice(st, p, inc.dice, u.id);
     });
     st.pending.push({ t: 'roll', p: p.index });
     settle(st);
@@ -135,7 +131,7 @@
   }
 
   // ---------------------------------------------------------------- helpers
-  const count = (p, f, skip) => p.units.filter((u) => u.id !== skip && byId[u.id].faction === f).length;
+  const count = (p, f) => p.units.filter((u) => byId[u.id].faction === f).length;
   // the three areas of a player's table, each with a limited number of spaces
   const area = (id) => (byId[id].faction === 'worker' || byId[id].faction === 'engineer' ? byId[id].faction : 'front');
   const AREA_NAME = { front: 'fighter', worker: 'Worker', engineer: 'Engineer' };
@@ -200,7 +196,7 @@
   const valueOf = (u, kind) => (hasLine(u.id, [kind]) ? CFG.printedValue + lineDice(u, [kind]).length : 0); // printed value + number of dice
   const attackOf = (u) => valueOf(u, 'attack');
   const guardOf = (u, how) => valueOf(u, GUARD[how]);
-  const backOf = (u, how) => (how === 'attack' ? attackOf(u) : hasLine(u.id, ['spell']) ? CFG.spellStrikeBack : 0); // what a defending card strikes back with
+  const backOf = (u, how) => (how === 'attack' ? attackOf(u) : 0); // what a defending card strikes back with: nothing against a spell [designer]
   const clash = (u, t, how) => (t ? { guard: guardOf(t, how), back: backOf(t, how), own: guardOf(u, how) } : { guard: 0, back: 0, own: 0 });
   // warriors fight warriors, Mages fight Mages; nobody there: the blow lands on the rival's Strength
   const targets = (st, p, how) => rival(st, p).units.filter((u) => hasLine(u.id, [GUARD[how]]));
@@ -341,17 +337,7 @@
     const n = dice.length - need.length, covered = card.summonPenalty.slice(0, n);
     const s = Math.max(0, price(card.summonPenalty.map((x) => x.s), 0, n) - (n && edict(st, 'mercy') ? 1 : 0));
     if (!affords(p, s, 0)) return no(unpaid(p, s, 0));
-    return { ok: true, plan: { order, total, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: bonusFx(p, card, a.replace) } };
-  }
-
-  // summon bonus, counting the arriving unit itself, but not a card it replaces
-  function bonusFx(p, card, skip) {
-    const out = [];
-    card.bonus.forEach((b) => {
-      const n = count(p, b.per, skip) + (card.faction === b.per ? 1 : 0);
-      if (n) b.fx.forEach((f) => out.push({ ...f, times: n }));
-    });
-    return out;
+    return { ok: true, plan: { order, total, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: card.bonus } };
   }
 
   // does placing vals from space `start` on respect the signs and sums?
@@ -441,6 +427,7 @@
     if (track.kind.includes('spell') && plan.power) { // the yellow hands attack a rival card with Ward, or else the rival's Strength
       const ts = targets(st, p, 'spell'), strike = a.strike || (ts.length > 1 ? null : ts.length ? ts[0].id : 'player'), e = aimError(st, p, 'spell', strike);
       if (e) return no(e);
+      if (strike === 'player') plan.power *= CFG.spellStrength;
       plan.strike = strike; Object.assign(plan, clash(unit, strike === 'player' ? null : unitOf(rival(st, p), strike), 'spell'));
     } else if (a.strike && !track.kind.includes('spell')) return no('Only a Spell can attack a Mage.');
     return { ok: true, plan };
@@ -458,29 +445,33 @@
   }
 
   // ---------------------------------------------------------------- effects
-  const ORDER = { gain: 1, exchange: 2, payTime: 3, time: 4, add: 5, reroll: 6, set: 7, break: 8, refresh: 9 };
+  const ORDER = { gain: 1, time: 4, add: 5, reroll: 6, set: 7, break: 8, refresh: 9 };
 
   // runs what needs no decision; returns the effects that do
   function run(st, p, fx, src) {
     const waiting = [], push = (q) => waiting.push({ ...q, p: p.index, src });
     fx.forEach((f) => {
-      const n = f.times || 1;
       switch (f.t) {
-        case 'glory': glory(st, p, f.n * n, 'Summon bonuses'); break;
-        case 'strength': strength(st, p, f.n * n); break;
-        case 'add': for (let i = 0; i < n; i++) push({ t: 'add', c: f.c }); break;
+        case 'glory': glory(st, p, f.n, 'Summon bonuses'); break;
+        case 'strength': strength(st, p, f.n); break;
+        case 'add': push({ t: 'add', c: f.c }); break;
         case 'max': p.maxDice[f.c] = CFG.raisedMaxDice; break;
         case 'break': push({ t: 'break', c: f.c }); break;
         case 'gain': for (const c of f.dice) { if (c === '*') push({ t: 'gain' }); else gainDie(st, p, c); } break;
-        case 'time': for (let i = 0; i < f.n * n; i++) push({ t: 'time' }); break;
-        case 'payTime': push({ t: 'payTime', times: n }); break;
+        case 'draw': draw(st, p, f.n); break;
+        case 'time': for (let i = 0; i < f.n; i++) push({ t: 'time' }); break;
         case 'refresh': push({ t: 'refresh' }); break;
-        case 'exchange': push({ t: 'exchange', give: f.give, get: f.get, times: n }); break;
         case 'set': push({ t: 'set', c: f.c }); break;
         case 'reroll': push({ t: 'reroll', c: f.c, n: f.n }); break;
       }
     });
     return waiting.sort((a, b) => ORDER[a.t] - ORDER[b.t]);
+  }
+
+  function draw(st, p, want) { // cards at random from the discard pile, free of charge; the pile may hold fewer
+    const n = Math.min(want, st.discard.length);
+    for (let i = 0; i < n; i++) p.hand.push(...st.discard.splice(Math.floor(rand(st) * st.discard.length), 1));
+    log(st, p, n ? `takes ${n} ${n > 1 ? 'cards' : 'card'} from the discard pile.` : 'finds the discard pile empty.');
   }
 
   // gain Time: one of your cards with an empty summon space; the space decides the colour
@@ -551,17 +542,14 @@
     switch (q.t) {
       case 'gain': case 'value': case 'battle': return true;
       case 'time': return timeable(p).length > 0;
-      case 'payTime': return p.dice.length > 0 && timeable(p).length > 0;
       case 'add': return addable(p, q.c).length > 0;
       case 'refresh': return refreshable(p).length > 0;
       case 'set': case 'reroll': return p.dice.some((d) => fits(q.c, d));
-      case 'exchange': return !!exchangeSeat(p.dice, q.give);
       case 'break': return breakable(st, p, q.c).length > 0;
       case 'react': return reactions(st, p).length > 0;
     }
     return false;
   }
-  const exchangeSeat = (dice, give) => (dice.length >= give.length ? seat(dice, [...give]) : null);
 
   function settle(st) { // resolve battles, drop effects that can do nothing, answer forced ones, check challenges
     for (;;) {
@@ -589,7 +577,6 @@
       case 'add': return addable(p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose one of your cards with room for ${cap(q.c)}.`);
       case 'value': return q.vals.includes(a.value) ? yes : no(`Choose ${q.vals.join(', ')}.`);
       case 'refresh': return refreshable(p).some((u) => u.id === a.id) ? yes : no('Choose one of your cards with dice on Construct.');
-      case 'payTime': return die ? yes : no('Choose a die to give up.');
       case 'break': return breakable(st, p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose a rival card with ${cap(q.c)}${q.c === 'ward' ? '' : ' dice'}.`);
       case 'set':
         if (!die || !fits(q.c, die)) return no(`Choose a ${q.c === '*' ? '' : COLOR_NAME[q.c] + ' '}die from your pool.`);
@@ -600,11 +587,6 @@
         if (!ds || !ds.length) return no('Choose dice to reroll.');
         if (ds.length > q.n) return no(`Reroll at most ${q.n}.`);
         return ds.every((d) => fits(q.c, d)) ? yes : no(`Only ${COLOR_NAME[q.c]} dice.`);
-      }
-      case 'exchange': {
-        const ds = pick(p, a.dice || []);
-        if (!ds || ds.length !== q.give.length) return no(`Choose ${q.give.length} to give up.`);
-        return exchangeSeat(ds, q.give) ? yes : no(`Give up ${needText([...q.give])}.`);
       }
       case 'react': {
         const r = reactions(st, p).find((x) => x.unit.id === a.id), ds = pick(p, a.dice || []);
@@ -620,7 +602,7 @@
     return no('Unknown effect.');
   }
 
-  const handAt = (p, from, target) => ({ t: 'battle', p: p.index, by: p.index, how: 'spell', from, target, power: 1 }); // a yellow hand of a quick action
+  const handAt = (p, from, target) => ({ t: 'battle', p: p.index, by: p.index, how: 'spell', from, target, power: target === 'player' ? CFG.spellStrength : 1 }); // a yellow hand of a quick action
   function applyChoice(st, a, plan) {
     const q = st.pending.shift(), p = st.players[q.p];
     if (a.skip) { settle(st); return; }
@@ -632,7 +614,6 @@
         if (colors.length === 1) addTime(st, p, u, colors[0], q.src); else st.pending.unshift({ t: 'gain', p: q.p, src: q.src, on: a.id, colors });
         break;
       }
-      case 'payTime': take(p, [die]); st.pending.unshift(...Array.from({ length: q.times }, () => ({ t: 'time', p: q.p, src: q.src }))); break; // one die pays for all
       case 'add': {
         const u = unitOf(p, a.id), s = spot(u, q.c);
         if (s.ask) st.pending.unshift({ t: 'value', p: q.p, src: q.src, id: a.id, c: q.c, vals: s.vals }); else grow(st, p, u, q.c, s.best, q.src);
@@ -641,7 +622,7 @@
       case 'value': grow(st, p, unitOf(p, q.id), q.c, a.value, q.src); break;
       case 'refresh': {
         const u = unitOf(p, a.id), i = lineOf(byId[u.id], ['construct']);
-        if (CFG.constructRefresh === 'pool') toFree(p, buildDice(u));
+        toFree(p, u.tracks[i].filter((d, k) => d && byId[u.id].tracks[i].slots[k].b === 'g')); // building dice come back [designer]; dice on black spaces are spent, as always
         u.tracks[i] = Array(6).fill(null);
         u.shut = (u.shut || []).filter((x) => !x.startsWith(i + ':')); // the whole line starts afresh
         log(st, p, `refreshes the Construct of ${byId[u.id].name}.`);
@@ -656,13 +637,6 @@
       }
       case 'set': die.v = a.value; break;
       case 'reroll': p.dice.filter((d) => (q.n > 18 ? d.c === a.color : a.dice.includes(d.id))).forEach((d) => { d.v = d6(st); }); break;
-      case 'exchange': {
-        p.dice = p.dice.filter((d) => !a.dice.includes(d.id));
-        const next = [];
-        for (const c of q.get.repeat(q.times || 1)) { if (c === '*') next.push({ t: 'gain', p: q.p, src: q.src }); else gainDie(st, p, c); } // one payment, paid out for each card
-        st.pending.unshift(...next);
-        break;
-      }
       case 'react': {
         const u = unitOf(p, a.id);
         take(p, plan.order); u.quick = roundNo(st);
@@ -858,7 +832,7 @@
     st.players.forEach(whites); // the rival's too: dice they used for a reaction
     p.units.map((u) => u.id).forEach((id) => exhaust(st, p, id));
     if (st.turnOfRound === 0) { st.turnOfRound = 1; st.current = 1 - st.current; startTurn(st); return; }
-    st.market = [];
+    st.discard.push(...st.market.splice(0)); // cards nobody took: Mages can bring them back
     if (st.round < CFG.roundsPerAge) { startRound(st); return; }
     endAge(st);
   }
@@ -896,7 +870,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, bonusFx, seat, room, owned, kindName, price,
+  const api = { area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -125,7 +125,7 @@
     db.forEach((n, id) => { const w = da.get(id); if (!w || w.at !== n.at) moves.push([id, w, n]); });
     da.forEach((w, id) => { if (!db.has(id)) moves.push([id, w, null]); });
     const rolled = moves.filter(([, w, n]) => n && n.at === 'active'), placed = moves.filter(([, w, n]) => n && w && w.at === 'active' && n.at.startsWith('card'));
-    const dealt = B.market.filter((id) => !A.market.includes(id)), changed = [...cb].filter(([id, n]) => ca.has(id) && ca.get(id).at !== n.at);
+    const dealt = B.market.filter((id) => !A.market.includes(id)), changed = [...cb].filter(([id, n]) => ca.has(id) && ca.get(id).at !== n.at), drawn = [...cb].filter(([id, n]) => n.at === 'hand' && !ca.has(id));
 
     // sound
     if (shown) report(B.reports[A.reports.length], B);
@@ -133,7 +133,7 @@
       const went = (at) => changed.some(([, n]) => n.at === at);
       if (rolled.length) sound('roll');
       else if (went('play')) sound('summon');
-      else if (went('hand')) sound('take');
+      else if (went('hand') || drawn.length) sound('take');
       else if (placed.length) {
         placed.slice(0, 3).forEach((_, i) => sound('die', i * 90));
         if (placed.some(([, , n]) => n.row && root.DATA.byId[n.unit.id].tracks[n.row - 1].kind.includes('construct'))) sound('build', 260);
@@ -167,6 +167,7 @@
       fly(w.unit ? V.strip(id, { unit: w.unit }) : V.card(id), shot.cards.get(id), rect(el), { ms: 520, arc: 46, fade: small || n.at === 'play' });
       if (!small) hide(el, n.at === 'play' ? 330 : 500);
     });
+    drawn.forEach(([id], i) => { const el = now.cards.get(id); fly(V.card(id), rect(now.deck), rect(el), { ms: 520, arc: 46, wait: i * 90 }); hide(el, 500 + i * 90); }); // from the discard pile
     moves.slice(0, 30).forEach(([id, w, n], i) => {
       const el = n && n.at !== 'free' ? now.dice.get(id) : null, roll = n && n.at === 'active' && (!w || w.at === 'free'), wait = roll ? i * 35 : i * 22, ms = roll ? 620 : 430;
       const from = w ? (w.at === 'free' ? shot.pools.get(String(w.p)) : shot.dice.get(id)) : rect(now.deck), to = n ? (n.at === 'free' ? poolAt(n.p) : rect(el)) : rect(now.deck);

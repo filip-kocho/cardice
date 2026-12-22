@@ -27,7 +27,7 @@
 
   function detail(c) {
     const x = byId[c.pick], list = shown(c), i = list.indexOf(x), inc = x.income;
-    const bonus = x.bonus.map((b) => `<li>${V.sayAll(b.fx).join(', ')} for each ${FACTIONS[b.per].one} in play</li>`).join('');
+    const bonus = V.sayAll(x.bonus).map((t) => `<li>${t[0].toUpperCase() + t.slice(1)}</li>`).join('');
     const part = (icon, name, body) => `<section>${ic(icon)}<div><h3>${name}</h3>${body}</div></section>`;
     return `<div class="catone"><div class="catbig">${V.card(x.id)}<div class="acts"><button class="btn" data-act="catStep" data-n="-1" data-key="cprev" ${i ? '' : 'disabled'}>Previous</button><button class="btn" data-act="catStep" data-n="1" data-key="cnext" ${i < list.length - 1 ? '' : 'disabled'}>Next</button></div></div>
       <div class="catwords"><button class="btn" data-act="catBack" data-key="cback">Back to all ${FACTIONS[c.tab].name}</button>
@@ -35,7 +35,7 @@
       ${part('antenna', 'Recruit', `<p>${V.explain(x.id, 'recruit')}</p>`)}${x.reserve ? part('lock', 'Reserve', `<p>${V.explain(x.id, 'reserve')}</p>`) : ''}${part('anchor', 'Summon', `<p>${V.explain(x.id, 'summon')}</p>`)}
       ${bonus ? part('summon', 'Bonus when summoned', `<ul>${bonus}</ul>`) : ''}
       ${x.tracks.map((t, n) => (t ? part(t.kind[0], trackName(t), `<div>${V.explain(x.id, 'track' + n)}</div>`) : '')).join('')}
-      ${inc ? part('income', 'Produce', `<p>In each of your Prepare steps: ${[inc.glory ? `+${inc.glory} Glory` : '', inc.dice ? V.say({ t: 'gain', dice: inc.dice }) : ''].filter(Boolean).join(', ')}${inc.perWorker ? ' for each Worker you have in play' : ''}.</p>`) : ''}</div></div>`;
+      ${inc ? part('income', 'Produce', `<p>In each of your Prepare steps: ${V.say({ t: 'gain', dice: inc.dice })}.</p>`) : ''}</div></div>`;
   }
 
   function catalog(c) {
@@ -89,13 +89,13 @@
       <h3>Two ways to win</h3><div class="tiles two">${tile(ic('laurel'), 'Most Glory', 'Have the most Glory after Age III.')}${tile(ic('fist'), 'Defeat your rival', 'Bring your rival to 0 Strength. They lose at once, whatever the Glory.')}</div>
       <h3>You start with</h3><div class="tiles three">${tile(ic('laurel'), `${CFG.startGlory} Glory`, 'It wins the game, and pays for some spaces.')}${tile(ic('fist'), `${CFG.startStrength} Strength`, 'Your life. It also pays for some spaces.')}${tile(`<span class="dice3">${die('R', 5)}${die('B', 3)}${die('Y', 4)}</span>`, 'Nine dice', 'Three red, three blue and three yellow.')}</div>
       <h3>One game</h3><div class="ages3">${[1, 2, 3].map((a) => `<div><b>Age ${I(a)}</b><span>${[1, 2, 3, 4, 5, 6, 7, 8].map((r) => `<i class="${CFG.ageCardRounds.includes(r) ? 'deal' : ''}">${r}</i>`).join('')}</span><small>Then score the Age</small></div>`).join('')}</div>
-      <p>In each round ${CFG.marketSize} cards are dealt to the market. The first player takes a full turn, one more card is dealt, and the second player takes a full turn. Cards left over are discarded, and the player with the most Glory goes first in the next round (if you are equal, the order swaps). An Age Bonus card is dealt in the golden rounds.</p>`],
+      <p>In each round ${CFG.marketSize} cards are dealt to the market. The first player takes a full turn, one more card is dealt, and the second player takes a full turn. Cards left over go to the discard pile, where Mages can find them again, and the player with the most Glory goes first in the next round (if you are equal, the order swaps). An Age Bonus card is dealt in the golden rounds.</p>`],
 
     ['Your turn', () => {
       const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
         ['Recruit', 'Recruit one card: pay dice to take it from the market into your hand. You may also reserve one card: pay dice and Glory, and get the benefit printed under the lock at once.', 'You may also recruit any of your reserved cards, on this turn or later. The dice you pay go to the common pool.'],
-        ['Summon', `Place dice on a card in your hand to bring it into play. Your table has ${CFG.spaces.front} spaces for fighters, ${CFG.spaces.worker} for Workers and ${CFG.spaces.engineer} for Engineers; when they are full, the new card replaces one of yours, which retires at once. `+'You get its bonus for each matching card you have in play, the new one included.', 'Extra dice cost Strength, but the card stays in play longer.'],
-        ['Actions', 'Place dice on the actions of your cards in play.', 'A yellow hand on a Spell attacks at once, with 1.'],
+        ['Summon', `Place dice on a card in your hand to bring it into play. Your table has ${CFG.spaces.front} spaces for fighters, ${CFG.spaces.worker} for Workers and ${CFG.spaces.engineer} for Engineers; when they are full, the new card replaces one of yours, which retires at once. `+'You get its bonus once.', 'Extra dice cost Strength, but the card stays in play longer.'],
+        ['Actions', 'Place dice on the actions of your cards in play.', 'A yellow hand on a Spell attacks at once.'],
         ['Attack', 'Each of your warriors may attack once, one after another.', 'They can attack even without dice, with their printed 1. The defender strikes back.'],
         ['End Turn', 'Dice on white spaces return to your free pool. Then each of your cards gives one time die back.', 'A card with no time die left retires. It scores at the end of the Age.']];
       return `<p class="lead">Every turn follows the same six steps. The coloured path on the right of the screen shows where you are and what to click.</p>
@@ -106,7 +106,7 @@
     ['Read a card', () => {
       const P = [['.recruit', 'l', 'Recruit price', 'Dice to pay, any values. Each extra die earns the Glory printed on its space.'], ['.reserve', 'l', 'Reserve', 'Pay these dice and this Glory to keep the card for later. You get the benefit below at once.'],
         ['.summon .sv', 'r', 'Summoning number', 'The dice you place must make exactly this total.'], ['.summon .slot:nth-of-type(4)', 'r', 'Summoning dice', 'Colours first, then extra dice that cost Strength. They become the card’s time dice.'],
-        ['.bonus', 'l', 'Bonus', 'You get it once, when you summon the card, for each matching card in play.'], ['.track:nth-child(1)', 'l', 'First action', 'Place dice here in the Actions step.'],
+        ['.bonus', 'l', 'Bonus', 'You get it once, when you summon the card.'], ['.track:nth-child(1)', 'l', 'First action', 'Place dice here in the Actions step.'],
         ['.track:nth-child(2)', 'l', 'Second action', 'A black box with a 1 is printed value: the card has it even without dice.'], ['.foot', 'r', 'Age, type and Glory', 'The Glory counts when the card retires, or for your rival if they defeat it.']];
       return `<div class="anatomy"><figure class="pins" data-pins='${JSON.stringify(P.map((x) => [x[0], x[1]]))}'>${V.card(GO)}</figure><ol class="pinlist">${P.map((x, i) => `<li><b>${i + 1}</b><div><strong>${x[2]}</strong><p>${x[3]}</p></div></li>`).join('')}</ol></div>
       <h3>The eight types</h3><div class="tiles two">${Object.keys(FACTIONS).map((f) => tile(fac(f), FACTIONS[f].name, `${JOB[f]}${FACTIONS[f].age > 1 ? ` From Age ${I(FACTIONS[f].age)}.` : ''}`)).join('')}</div>`;
@@ -119,7 +119,7 @@
       <h3>The border tells you when a die returns</h3><div class="tiles two">
       ${tile(box('w', 'B', 5), 'White', 'Returns to your free pool at the end of your turn.')}
       ${tile(box('k', 'R', 5), 'Black', 'Spent. It stays on the card, and is lost when the card leaves play. Place all the dice you want there in one turn: you cannot add more later.')}
-      ${tile(box('g', 'Y', 5), 'Grey', `Construction. It stays, and you can add more on later turns. When you refresh the row, its dice go to ${CFG.constructRefresh === 'pool' ? 'your free pool' : 'the common pool'} and you can build it again.`)}
+      ${tile(box('g', 'Y', 5), 'Grey', `Construction. It stays, and you can add more on later turns. When you refresh the row, its dice go to your free pool and you can build it again.`)}
       ${tile(box('t', 'R', 2), 'Black and white', 'Shared by both actions of a hybrid. Spent, like black.')}</div>
       <h3>Signs and sums</h3><div class="eg"><div class="side3">${V.strip(GO, { unit: unit(GO, 3, 2) })}</div><p>A sign compares each die with the one before it. On this Attack every die must be <b>higher</b> than the last. On this Defense every die must be <b>lower</b>. On other cards, a number between spaces is the <b>exact</b> total those dice must make: not less, and not more. Spaces with a dotted border are optional.</p></div>
       <h3>Time</h3><p>The dice you summon a card with are its time dice. The card gives one back at the end of each of your turns, and retires when none are left. Gain Time ${ic('hourglass')} adds one more.</p>
@@ -132,7 +132,7 @@
       ${fight([2, 1], [1, 3], 'Only the attacker is defeated.', 'The attacker: 1 − 1 = 0. The defender: 3 − 2 = 1, so it loses two dice and survives as 1/1.')}
       ${fight([3, 3], [2, 1], 'Only the defender is defeated.', 'The defender: 1 − 3 = −2. The attacker: 3 − 2 = 1, so it loses two dice and survives as 3/1.')}
       <h3>Nobody to defend?</h3><p>If your rival has no warriors, they lose 1 Strength for each point of attack.</p>
-      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Each <b>yellow hand</b> ${ic('ward', 'gold')} you complete on a Spell attacks with 1, right after the other benefits. Choose a rival Mage, Beast or Alchemist: it loses one <b>Ward</b> die, and with no Ward dice it is defeated. If your rival has no such card, they lose 1 Strength. Two yellow hands attack the same target with 2. The card you attack strikes back with ${CFG.spellStrikeBack} against your card’s Ward.</p></div>
+      <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Each <b>yellow hand</b> ${ic('ward', 'gold')} you complete on a Spell attacks right after the other benefits. Choose a rival Mage, Beast or Alchemist: it loses one <b>Ward</b> die, and with no Ward dice it is defeated. If your rival has no such card, they lose <b>${CFG.spellStrength} Strength</b>. Two yellow hands hit the same target twice. Nothing strikes back at a spell.</p></div>
       <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. A yellow hand in it attacks then too.</p>
       ${tip(`Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength. Strength stops at ${CFG.maxStrength}: each point gained above it becomes ${CFG.gloryPerExtraStrength} Glory.`)}`],
 
@@ -167,8 +167,8 @@
       const m = V.mini, L = (rows) => `<div class="legend">${rows.map(([i, t]) => `<div><span class="sy">${/^[a-z]+$/.test(i) ? ic(i) : i}</span><span>${t}</span></div>`).join('')}</div>`;
       return `<h3>Actions</h3>${L([['attack', 'Attack'], ['defense', 'Defense'], ['spell', 'Spell'], ['ward', 'Ward'], ['tool', 'Repair'], ['construct', 'Construct'], ['rally', 'Rally'], ['income', 'Produce: dice in your Prepare step']])}
       <h3>On the cards and boards</h3>${L([['antenna', 'Die needed to recruit'], ['lock', 'Reserve the card'], ['anchor', 'Summoning price'], ['summon', 'Bonus when summoned'], ['laurel', 'Glory'], ['fist', 'Strength'], ['bolt', 'Quick action, once per round'], ['skull', 'Trophies']])}
-      <h3>Benefits</h3>${L([['hourglass', 'Gain Time: add a time die to one of your cards'], [m('B', '?'), 'Set a die to any value'], [m('R', ic('reroll')), 'Reroll one die'], [m('R', ic('reroll'), 99), 'Reroll every die of that colour (grey: one colour you choose)'], [m('*', '3'), 'Gain three dice of any colour, to your free pool'], [`${m('*')}<b>:</b>${m('R')}<b>/</b>${ic('engineer')}`, 'Discard one die; gain one red die for each Engineer you have'],
-        [ic('ward', 'silver'), 'White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits'], [ic('ward', 'gold'), 'Yellow hand: attack with 1. A rival card loses a Ward die, or is defeated if it has none. With no such card, your rival loses 1 Strength'], [ic('attack', 'gold') + ic('defense', 'gold'), 'Yellow sword or shield: remove one such die from a rival card'], [ic('construct') + ic('refresh'), 'Refresh: empty one of your Construct rows, to build it again']])}
+      <h3>Benefits</h3>${L([['hourglass', 'Gain Time: add a time die to one of your cards'], [m('B', '?'), 'Set a die to any value'], [m('R', ic('reroll')), 'Reroll one die'], [m('R', ic('reroll'), 99), 'Reroll every die of that colour (grey: one colour you choose)'], [m('*', '3'), 'Gain three dice of any colour, to your free pool'], [V.cards(2), 'Take two random cards from the discard pile into your hand, free. The pile holds the market cards nobody took; if it has fewer, you take what is there'],
+        [ic('ward', 'silver'), 'White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits'], [ic('ward', 'gold'), `Yellow hand: a rival card loses a Ward die, or is defeated if it has none. If your rival has no card with Ward, they lose ${CFG.spellStrength} Strength`], [ic('attack', 'gold') + ic('defense', 'gold'), 'Yellow sword or shield: remove one such die from a rival card'], [ic('construct') + ic('refresh'), 'Refresh: empty one of your Construct rows, to build it again. Dice on its grey spaces go to your free pool']])}
       ${tip('Open the card catalog to read any card in words.')}`;
     }],
   ];

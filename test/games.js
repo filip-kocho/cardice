@@ -13,8 +13,8 @@ for (let seed = from; seed < to; seed++) {
     if (st.round === 8 && st.turnOfRound === 1) assert.equal(st.deck.length, 0);
     const ids = st.players.flatMap((p) => [...p.dice, ...p.free, ...p.units.flatMap(E.cardDice)].map((d) => d.id));
     assert.equal(new Set(ids).size, ids.length, 'a die is in two places');
-    const cards = st.players.flatMap((p) => [...p.hand, ...p.reserved, ...p.units.map((u) => u.id), ...p.retired, ...p.trophies]);
-    assert.equal(new Set(cards).size, cards.length, 'a card is in two places');
+    const cards = st.players.flatMap((p) => [...p.hand, ...p.reserved, ...p.units.map((u) => u.id), ...p.retired, ...p.trophies]).concat(st.market, st.deck, st.discard);
+    assert.equal(new Set(cards).size, cards.length, 'a card is in two places'); assert.equal(cards.length, 48 * st.age, 'no card is lost');
     st.players.forEach((p) => {
       assert.ok(p.strength <= 30 && p.glory >= 0 && (p.strength > 0 || st.fallen === p.index));
       E.COLORS.forEach((c) => assert.ok(p.dice.filter((d) => d.c === c).length <= p.maxDice[c]));
