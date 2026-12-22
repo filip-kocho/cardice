@@ -339,6 +339,10 @@
     ['plenty', 'court', 'legends'], ['harvest', 'guilds', 'conquest'], ['powers', 'war', 'titans'], ['blood', 'artisans', 'sorcery'], ['settlers', 'forge', 'wonder'], ['hoard', 'spoils', 'crowns'],
   ].map((lines, i) => ({ id: 'age-' + (i + 1), lines }));
 
+  // card numbers: KN01 to KN26 and so on, in the order of the sheets, Age I first
+  const CODE = { knight: 'KN', mage: 'MG', engineer: 'EN', worker: 'WR', machine: 'MC', beast: 'BS', alchemist: 'AL', warlord: 'WL' }, last = {};
+  CARDS.forEach((c) => { last[c.faction] = (last[c.faction] || 0) + 1; c.no = CODE[c.faction] + String(last[c.faction]).padStart(2, '0'); });
+
   const api = { FACTIONS, CARDS, AGE_BONUSES, AGE_CARDS, byId: Object.fromEntries(CARDS.map((c) => [c.id, c])) };
   if (typeof module !== 'undefined') module.exports = api; else root.DATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

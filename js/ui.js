@@ -442,7 +442,7 @@
       body = `${tabs}${myTurn() ? replacePanel() + aimPanel(unit) + (attack ? '' : tray(p)) : ''}${msg}${btns}`;
       why = `<div class="why">${V.explain(sel.id, sel.zone)}</div>`;
     } else body = `<p class="why">${owner ? `In play for ${esc(owner.name)}. ${E.hasLine(sel.id, ['attack']) ? `Attack ${E.attackOf(unit)}. ` : ''}${['defense', 'ward'].filter((k) => E.hasLine(sel.id, [k])).map((k) => `${V.cn[k]} ${E.valueOf(unit, k)}.`).join(' ')}` : G.market.includes(sel.id) || p.hand.includes(sel.id) || p.reserved.includes(sel.id) ? '' : 'This card is not yours.'}${owner === p || (!owner && !E.ownerOf(G, sel.id)) ? ` ${later(p, sel.id)}` : ''}</p>`;
-    return `<aside class="panel"><h2>${esc(c.name)}</h2>${body}<div class="big">${big}</div>${btnsOf(zones)}${why}${c.placeholder ? '<p class="why">Placeholder card: this Warlord still needs your design.</p>' : ''}</aside>`;
+    return `<aside class="panel"><h2>${esc(c.name)} <small class="cno" style="--f:${FACTIONS[c.faction].color}">${c.no}</small></h2>${body}<div class="big">${big}</div>${btnsOf(zones)}${why}${c.placeholder ? '<p class="why">Placeholder card: this Warlord still needs your design.</p>' : ''}</aside>`;
   }
 
   const btnsOf = (zones) => (zones.length && myTurn() ? '' : '<div class="acts"><button class="btn" data-act="close" data-key="close">Back</button></div>');

@@ -513,3 +513,9 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 @media (max-width:640px){.modes:has(> :nth-child(3)){grid-template-columns:1fr}.modes:has(> :nth-child(3)) .mode{grid-template-columns:70px 1fr;justify-items:start;text-align:left;padding:12px}.lobby .seats{grid-template-columns:1fr}}
 #toast{position:fixed;left:50%;bottom:22px;z-index:60;max-width:min(92vw,560px);padding:12px 18px;border-radius:12px;background:#3b2412f2;color:#fff4d6;font:500 1rem/1.35 var(--text);box-shadow:0 8px 24px #0006;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+/* card numbers */
+.recruit{padding-top:.7em;padding-bottom:.6em}.recruit .slot{font-size:.9em;margin-left:.25em}
+.recruit .no{font:700 2.4em/1 var(--text);color:var(--f);letter-spacing:-.03em;margin:0 0 0 -.1em;white-space:nowrap}
+.strip .name{padding-left:.5em;gap:.8em}.strip .name>*{flex:none}.strip .name>span:not(.no){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.strip .name .no{order:-1;font:700 2.4em/1 var(--text);background:#fffaf0;color:var(--f);border-radius:.3em;padding:.14em .3em;text-shadow:none}
+.cno{font:700 .72em/1 var(--text);color:var(--f);background:#fffaf0;border:1px solid var(--f);border-radius:5px;padding:2px 5px;vertical-align:2px;white-space:nowrap}

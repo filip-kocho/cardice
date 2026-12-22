@@ -22,7 +22,7 @@
     knight: 'Attack and defend.', mage: 'Cast spells, and protect you with Ward.', engineer: 'Repair for quick benefits, or construct over several turns.', worker: 'Rally, and produce dice in every Prepare step.',
     machine: 'Knight and Engineer in one card.', beast: 'Knight and Mage in one card.', alchemist: 'Mage and Engineer in one card.', warlord: 'All three forces united.',
   };
-  const shown = (c) => CARDS.filter((x) => x.faction === c.tab && (!c.age || x.age === c.age)).sort((a, b) => a.age - b.age || a.summonValue - b.summonValue);
+  const shown = (c) => CARDS.filter((x) => x.faction === c.tab && (!c.age || x.age === c.age)).sort((a, b) => (a.no < b.no ? -1 : 1));
   const trackName = (t) => t.kind.map((k) => (k === 'tool' ? 'Repair' : k[0].toUpperCase() + k.slice(1))).join(' and ');
 
   function detail(c) {
@@ -31,7 +31,7 @@
     const part = (icon, name, body) => `<section>${ic(icon)}<div><h3>${name}</h3>${body}</div></section>`;
     return `<div class="catone"><div class="catbig">${V.card(x.id)}<div class="acts"><button class="btn" data-act="catStep" data-n="-1" data-key="cprev" ${i ? '' : 'disabled'}>Previous</button><button class="btn" data-act="catStep" data-n="1" data-key="cnext" ${i < list.length - 1 ? '' : 'disabled'}>Next</button></div></div>
       <div class="catwords"><button class="btn" data-act="catBack" data-key="cback">Back to all ${FACTIONS[c.tab].name}</button>
-      <h2>${esc(x.name)}</h2><p class="sub">${FACTIONS[x.faction].one}, Age ${I(x.age)}, worth ${x.glory} Glory. Card ${i + 1} of ${list.length}.</p>${x.placeholder ? '<p class="note">Placeholder: this card is waiting for its final design.</p>' : ''}
+      <h2>${esc(x.name)} <small class="cno" style="--f:${FACTIONS[x.faction].color}">${x.no}</small></h2><p class="sub">${FACTIONS[x.faction].one}, Age ${I(x.age)}, worth ${x.glory} Glory. Card ${i + 1} of ${list.length}.</p>${x.placeholder ? '<p class="note">Placeholder: this card is waiting for its final design.</p>' : ''}
       ${part('antenna', 'Recruit', `<p>${V.explain(x.id, 'recruit')}</p>`)}${x.reserve ? part('lock', 'Reserve', `<p>${V.explain(x.id, 'reserve')}</p>`) : ''}${part('anchor', 'Summon', `<p>${V.explain(x.id, 'summon')}</p>`)}
       ${bonus ? part('summon', 'Bonus when summoned', `<ul>${bonus}</ul>`) : ''}
       ${x.tracks.map((t, n) => (t ? part(t.kind[0], trackName(t), `<div>${V.explain(x.id, 'track' + n)}</div>`) : '')).join('')}
@@ -49,7 +49,7 @@
     else {
       const ages = [...new Set(CARDS.filter((x) => x.faction === c.tab).map((x) => x.age))].sort();
       body = `<div class="catbar"><p class="sub"><b>${FACTIONS[c.tab].name}.</b> ${JOB[c.tab]} Click a card to read it in words.</p>${ages.length > 1 ? `<div class="agepick" role="group" aria-label="Age">${[0, ...ages].map((a) => `<button class="btn" data-act="catAge" data-n="${a}" data-key="ca${a}" aria-pressed="${c.age === a}">${a ? 'Age ' + I(a) : 'All Ages'}</button>`).join('')}</div>` : ''}</div>
-        <div class="catgrid">${shown(c).map((x) => `<button class="catcard" data-act="catPick" data-pick="${x.id}" data-key="cp${x.id}" aria-label="${esc(x.name)}, Age ${I(x.age)}">${V.card(x.id)}</button>`).join('')}</div>`;
+        <div class="catgrid">${shown(c).map((x) => `<button class="catcard" data-act="catPick" data-pick="${x.id}" data-key="cp${x.id}" aria-label="${x.no}, ${esc(x.name)}, Age ${I(x.age)}">${V.card(x.id)}</button>`).join('')}</div>`;
     }
     return `${head('Card catalog', `<span class="sub">${CARDS.length} cards and ${AGE_CARDS.length} Age Bonus cards</span>`)}<nav class="cattabs" role="tablist">${tabs}</nav><div class="bookbody" data-at="${c.tab}${c.age}${c.pick || ''}">${body}</div>`;
   }

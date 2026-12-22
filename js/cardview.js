@@ -113,7 +113,7 @@
     const art = c.art ? `<img src="assets/art/${c.art}.jpg" alt="" draggable="false">` : `<span class="noart">${ic('warlord')}${c.placeholder ? '<small>placeholder</small>' : ''}</span>`;
     return `<div class="card f-${c.faction} ${c.look}" style="--f:${f.color}"><div class="in">
       <div class="art">${art}</div><span class="notch">${ic(c.faction)}</span>
-      <div class="recruit ${on('recruit')}" ${zone('recruit')}>${recruit}</div>${reserve}
+      <div class="recruit ${on('recruit')}" ${zone('recruit')}><span class="no">${c.no}</span>${recruit}</div>${reserve}
       <div class="summon ${on('summon')}" ${zone('summon')}><span class="sv"><b>${c.summonValue}</b></span>${summon}${ic('hourglass', 'orange')}</div>
       <div class="name ${c.name.length > 27 ? 'xl' : c.name.length > 21 ? 'l' : ''}"><span>${nameHTML(c.name)}</span></div>
       <div class="bonus b${c.bonus.length}">${ic('summon')}<div>${bonus}</div></div>
@@ -127,7 +127,7 @@
     const c = byId[id], u = o.unit;
     const col = u ? `<div class="col">${ic('hourglass', 'orange')}${u.summon.map((d) => die(d)).join('') || '<b>retires next</b>'}<span class="gl">${laurel(c.glory)}</span></div>` : '';
     return `<div class="card strip f-${c.faction}" style="--f:${FACTIONS[c.faction].color}"><div class="in">
-      <div class="name">${ic(c.faction)}<span>${nameHTML(c.name)}</span></div>${col}
+      <div class="name">${ic(c.faction)}<span>${nameHTML(c.name)}</span><span class="no">${c.no}</span></div>${col}
       <div class="tracks">${trackHTML(c, 0, o)}${c.tracks[1] ? trackHTML(c, 1, o) : incomeHTML(c)}</div></div></div>`;
   }
   // retired cards and trophies show only their lower edge
