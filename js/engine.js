@@ -108,7 +108,7 @@
     st.market.push(...dealt);
     if (dealt.length) log(st, p, `goes ${['first', 'second', 'third', 'last'][st.turnOfRound === st.turns - 1 && st.turns > 2 ? 3 : st.turnOfRound]} and ${dealt.length > 1 ? 'new cards are' : 'a new card is'} dealt: ${dealt.map((id) => byId[id].name).join(', ')}.`);
     p.units.forEach((u) => { u.attacks = 0; });
-    if (!p.free.length && !CFG.prepareDice && !p.units.some((u) => byId[u.id].income) && !affords(p, CFG.trade.die, 0)) st.phase = 1; // nothing to prepare, and no die can be bought
+    if (!p.free.length && !CFG.prepareDice && !p.units.some((u) => byId[u.id].income) && !affords(p, CFG.trade.die, 0) && !(CFG.trade.card && p.hand.length)) st.phase = 1; // nothing to prepare, and no die can be bought or gained
     settle(st);
   }
 
@@ -297,15 +297,24 @@
     if (a.kind === 'strength') return p.strength >= CFG.maxStrength ? no('Your Strength is at its highest.') : unpaid(p, 0, n) ? no(unpaid(p, 0, n)) : ok;
     if (a.kind === 'die') return !COLORS.includes(a.color) ? no('Choose a colour.') : unpaid(p, n, 0) ? no(unpaid(p, n, 0)) : ok;
     if (a.kind === 'glory') return p.free.some((d) => d.c === a.color) ? ok : no(p.free.length ? 'Choose a colour from your free pool.' : 'Your free pool is empty.');
+    if (a.kind === 'card') return !n ? no('Unknown action.') : p.hand.includes(a.id) ? ok : no(p.hand.length ? 'Choose a card in your hand.' : 'You have no cards in your hand.');
     if (a.kind === 'reroll') return !p.dice.some((d) => d.id === a.die) ? no(p.dice.length ? 'Choose a die in your active pool.' : 'Your active pool is empty.') : unpaid(p, 0, n) ? no(unpaid(p, 0, n)) : ok;
     return no('Unknown action.');
   }
+  // the dice a discarded card gives: how many, and the colours of its recruit cost to choose from
+  const refund = (card) => ({ n: CFG.trade.card * card.age, colors: COLORS.filter((c) => card.recruit.some((x) => fits(x, { c }))) });
   function applyTrade(st, p, a) {
     const n = CFG.trade[a.kind], from = 'Free actions';
     st.traded[a.kind] = (st.traded[a.kind] || 0) + 1;
     if (a.kind === 'strength') { glory(st, p, -n, from); strength(st, p, 1); log(st, p, `exchanges ${n} Glory for 1 Strength.`); }
     if (a.kind === 'die') { strength(st, p, -n); gainDie(st, p, a.color); log(st, p, `exchanges ${n} Strength for a ${COLOR_NAME[a.color]} die.`); }
     if (a.kind === 'glory') { p.free.splice(p.free.findIndex((d) => d.c === a.color), 1); glory(st, p, n, from); log(st, p, `exchanges a ${COLOR_NAME[a.color]} die for ${n} Glory.`); }
+    if (a.kind === 'card') {
+      const { n: k, colors } = refund(byId[a.id]);
+      p.hand = p.hand.filter((id) => id !== a.id); st.discard.push(a.id);
+      log(st, p, `discards ${byId[a.id].name} for ${k} ${k > 1 ? 'dice' : 'die'}.`);
+      for (let i = 0; i < k; i++) if (colors.length > 1) st.pending.push({ t: 'gain', p: p.index, src: a.id, colors }); else { gainDie(st, p, colors[0]); receipt(st, p, a.id).got += colors[0]; }
+    }
     if (a.kind === 'reroll') { const d = p.dice.find((x) => x.id === a.die), was = d.v; glory(st, p, -n, from); d.v = d6(st); log(st, p, `pays ${n} Glory to reroll a ${COLOR_NAME[d.c]} ${was}: ${d.v}.`); }
   }
 
@@ -738,13 +747,13 @@
     log(st, o, 'has no Strength left and loses the game.');
     if (rivals(st, p).length < 2) {
       st.status = 'over'; st.pending = []; st.winner = p.index; st.fallen = o.index;
-      st.reports.push({ type: 'fall', by: p.index, who: o.index, final: true }); return;
+      st.reports.push({ type: 'fall', by: p.index, who: o.index, final: true, sides: st.players.map((x) => tally(st, x)) }); return;
     }
-    o.out = roundNo(st);
+    o.tally = tally(st, o); o.out = roundNo(st);
     o.gone = [...o.units.map((u) => u.id), ...o.hand, ...o.reserved]; // these cards leave the game
     o.units = []; o.hand = []; o.reserved = []; o.kept = {}; o.dice = []; o.free = [];
     st.pending = st.current === o.index ? [{ t: 'pass', p: p.index }] : st.pending.filter((x) => x.p !== o.index); // a quick action can end the game of the player whose turn it is
-    st.reports.push({ type: 'fall', by: p.index, who: o.index });
+    st.reports.push({ type: 'fall', by: p.index, who: o.index, sides: [o.tally] });
   }
 
   // ---------------------------------------------------------------- actions
@@ -891,6 +900,12 @@
     return [['Legacy Glory', cardGlory(retiredNow(st, p))], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))],
       ...(st.age === CFG.ages ? [['Strength left', CFG.gloryPerStrength * p.strength], ['Battle Glory', battleGlory(p)]] : [])];
   }
+  // the Glory a player would have if the scoring of the game took place now: to compare the players when somebody is defeated [designer]
+  function tally(st, p) {
+    if (p.tally) return p.tally; // counted when this player lost
+    const rows = [['Legacy Glory', cardGlory(retiredNow(st, p))], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))], ['Strength left', CFG.gloryPerStrength * Math.max(0, p.strength)], ['Battle Glory', battleGlory(p)]].filter((x) => x[1]);
+    return { base: p.glory, rows, total: p.glory + sum(rows.map((x) => x[1])) };
+  }
   const promised = (st, p) => sum(ageGlory(st, p).map((x) => x[1]));
 
   function endAge(st) {
@@ -906,6 +921,7 @@
     st.players.forEach((p) => {
       if (!p.out) ageGlory(st, p).forEach(([name, n]) => score(p, name, n, name));
       rep.sides[p.index].total = p.glory;
+      if (final && p.tally) rep.sides[p.index] = { rows: p.tally.rows, total: p.tally.total };
     });
     st.reports.push(rep);
     if (!final) { startAge(st, st.age + 1); return; }
@@ -915,7 +931,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
+  const api = { tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

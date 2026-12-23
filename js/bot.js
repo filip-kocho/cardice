@@ -9,7 +9,7 @@
 
   const roundsLeft = (st) => (CFG.ages - st.age) * CFG.roundsPerAge + CFG.roundsPerAge - st.round;
   // what owning one more die is worth, and what tying one up for `turns` turns costs
-  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 120, guard: 2, spell: 1.2, str: 1.5, buy: 0.6, look: 6, keep: 0.9, card: 5, edict: 1, first: 1, most: 1 }; // found by playing the computer against itself
+  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 120, guard: 2, spell: 1.2, str: 1.5, buy: 0.6, look: 6, keep: 0.9, card: 5, edict: 1, first: 1, most: 1, now: 2, wait: 0.35, toss: 0 }; // found by playing the computer against itself
   const dieWorth = (st) => Math.min(CFG.timeDice === 'supply' ? TUNE.die : 3.6, TUNE.rise * roundsLeft(st));
   const spend = () => CFG.timeDice === 'supply'; // summoning dice never come back
   const useCost = (st, d, turns) => (roundsLeft(st) ? Math.min(turns, roundsLeft(st)) * 0.16 + 0.05 * d.v + 0.05 : 0.02);
@@ -306,6 +306,15 @@
   }
 
   // ---------------------------------------------------------------- free actions of the player board
+  // a card in hand that is worth less than the dice it gives back
+  function tossed(st, p) {
+    if (st.phase || !p.hand.length || (st.traded || {}).card) return null; // before the roll, so the dice can be used in this turn
+    const seen = {}, list = p.hand.map((id) => ({ id, v: Math.max(0, handValue(st, p, byId[id])) })).sort((a, b) => b.v - a.v).map((x, i) => {
+      const a = E.area(x.id), k = seen[a] = (seen[a] || 0) + 1, n = E.refund(byId[x.id]).n, fit = Math.min(n, space(p));
+      return { id: x.id, net: fit * Math.max(dieWorth(st), TUNE.now) + (n - fit) * CFG.trade.glory - x.v * TUNE.wait ** i * 0.8 ** (k - 1) }; // the more cards in hand, the later each one is summoned
+    }).sort((a, b) => b.net - a.net);
+    return list[0].net > TUNE.toss ? list[0].id : null;
+  }
   function trade(st, p) {
     const can = (o) => { const a = { type: 'trade', ...o }; return E.check(st, a).ok ? a : null; }, s = p.strength;
     const best = E.COLORS.slice().sort((a, b) => wantOf(p, b) - wantOf(p, a));
@@ -314,6 +323,7 @@
       const c = best.find((x) => E.room(p, x));
       if (c && dieWorth(st) - pay(st, p, CFG.trade.die) > TUNE.buy) { const a = can({ kind: 'die', color: c }); if (a) return a; }
     }
+    const card = CFG.trade.card && tossed(st, p); if (card) { const a = can({ kind: 'card', id: card }); if (a) return a; }
     if (st.phase && !roundsLeft(st) && p.free.length) return can({ kind: 'glory', color: p.free[0].c }); // no more use for them
     if (st.phase === 2 && p.glory > 4) { // is there a die whose reroll is likely to make a card's exact number?
       let best = null; const seen = new Set();

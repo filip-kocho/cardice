@@ -122,6 +122,9 @@ They are on the player board. A player may use each of them once per turn, in an
 | 1 Strength | 1 die of any colour in the free pool |
 | 1 die from the free pool | 1 Glory |
 | 1 Glory | Reroll 1 die in the active pool |
+| Discard 1 card from your hand | 1 die for each Age of the card (Age III: 3 dice) in the free pool, each in a colour of its recruit cost **[designer]** |
+
+The discarded card goes to the discard pile, where cards that take from it can bring it back. Reserved cards cannot be discarded **[P]**.
 
 When the free pool is rolled, each die over the limit of its colour is exchanged for 1 Glory automatically. Prices are in `trade` in `js/config.js`; `tradesPerTurn` sets how often each may be used (1).
 
@@ -144,7 +147,7 @@ When the free pool is rolled, each die over the limit of its colour is exchanged
 
 ## How the game ends
 
-- A player with 0 Strength loses at once. Glory is not compared. The last player standing wins.
+- A player with 0 Strength loses at once, whatever the Glory. The last player standing wins. The final results show a total Glory for every player, also the defeated ones, for comparison only **[designer]**.
 - Otherwise the most Glory among the players still in the game after Age III wins. After the three steps above, add:
   - 2 Glory for each Strength left;
   - **Battle Glory:** each trophy gives its Glory once.

@@ -140,9 +140,9 @@
     ['Free actions', () => {
       const t = CFG.trade, any = '<span class="die wait any"></span>', L = ic('laurel'), F = ic('fist');
       const row = (a, x, b, y, text) => `<div class="swap"><span>${a}${x}</span><i>→</i><span>${b}${y}</span><p>${text}</p></div>`;
-      return `<p class="lead">Four exchanges are printed on your player board. Use each one once per turn, in any step of your turn.</p>
-      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row(1, any, t.glory, L, 'A die from your free pool for Glory')}${row(t.reroll, L, 1, ic('reroll'), 'Glory to reroll one die in your active pool')}</div>
-      ${tip('Buy dice in the Prepare step, before you roll. A die bought later waits in your free pool until your next turn.')}`;
+      return `<p class="lead">Five exchanges are printed on your player board. Use each one once per turn, in any step of your turn.</p>
+      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row(1, any, t.glory, L, 'A die from your free pool for Glory')}${row(t.reroll, L, 1, ic('reroll'), 'Glory to reroll one die in your active pool')}${row(1, '<span class="cardpic"></span>', t.card, `${any}<small>per Age</small>`, 'Discard a card from your hand for dice in the colours of its recruit cost, into your free pool: 1 die for an Age I card, 2 for Age II, 3 for Age III')}</div>
+      ${tip('Buy dice, or discard a card, in the Prepare step, before you roll. A die gained later waits in your free pool until your next turn.')}`;
     }],
 
     ['Age Bonus cards', () => `<p class="lead">In every Age, one card is dealt at the start of round ${CFG.ageCardRounds[0]} and one at the start of round ${CFG.ageCardRounds[1]}. They count for all players.</p>

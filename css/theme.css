@@ -284,7 +284,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 @media(prefers-reduced-motion:reduce){#zoom.on{transition:none}}
 
 /* free actions on the player board */
-.trades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px;background:#fff6df;border:1px solid var(--edge);border-radius:12px}
+.trades{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding:10px 12px;background:#fff6df;border:1px solid var(--edge);border-radius:12px}
 .trades>b{grid-column:1/-1;color:var(--bronze)}.trades small{font:400 .88rem/1 var(--text);color:var(--soft);margin-left:6px}
 .trade{display:flex;align-items:center;justify-content:center;gap:7px;padding:4px;min-height:44px;font-weight:700;font-size:1.05rem}
 .trade span{display:inline-flex;align-items:center;gap:3px}.trade .ic{font-size:1.45rem}.trade .die{--s:24px;width:24px;height:24px;border-radius:6px}.trade i{font:700 1.1rem/1 var(--text);color:var(--bronze)}
@@ -561,3 +561,10 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .order .now{background:var(--pc);border-color:var(--pc);color:#fff;box-shadow:0 0 0 2px #fff}.order .now i{background:#fff;color:var(--pc)}
 .order .done{opacity:.62}.order .out span{text-decoration:line-through}
 .msg.got{background:#e3f0dc;border:1px solid #9fc58c;color:#2f5a22}
+/* free action: a card for dice */
+.cardpic{display:inline-block;width:17px;height:24px;border-radius:3px;background:linear-gradient(#fffaf0 55%,#e2b45c 55%);border:1.5px solid #8a5216;box-shadow:0 1px 2px #5b3d2440}
+.trade small{font:600 .74rem/1 var(--text);margin:0}
+.die.mini{--s:16px;width:16px;height:16px;border-radius:4px;display:inline-block;vertical-align:-3px;margin-left:3px}
+.trade{grid-column:span 2}.trade[data-kind=reroll],.trade[data-kind=card]{grid-column:span 3}
+@media(min-width:1500px){.trades{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.35fr)}.trades .trade{grid-column:auto}}
+@media(max-width:700px){.trades{grid-template-columns:1fr 1fr}.trades .trade{grid-column:auto}.trades .trade[data-kind=card]{grid-column:1/-1}}

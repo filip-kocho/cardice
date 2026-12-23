@@ -808,6 +808,27 @@ test('Construct: several dice at once give every printed benefit, and what is no
   });
 });
 
+test('free action: discard a card for 1 die per Age, in the colours of its recruit cost', () => {
+  for (const c of CARDS) { const x = E.refund(c); assert.equal(x.n, c.age); assert.ok(x.n <= c.recruit.length, 'never more than the card costs'); }
+  const bear = CARDS.find((c) => c.age === 3 && c.faction === 'beast'), worker = CARDS.find((c) => c.age === 1 && c.faction === 'worker'), knight = CARDS.find((c) => c.age === 3 && c.faction === 'knight');
+  const { st, p } = rig({ dice: '' }), go = (id) => E.apply(st, { type: 'trade', kind: 'card', id }); p.free = [];
+  assert.match(go().error, /no cards/); p.hand = [knight.id, bear.id]; assert.match(go(worker.id).error, /in your hand/);
+  assert.ok(go(knight.id).ok); assert.deepEqual(p.free.map((d) => d.c), ['R', 'R', 'R']); assert.deepEqual(p.hand, [bear.id]); assert.ok(st.discard.includes(knight.id)); assert.equal(st.receipt.got, 'RRR');
+  assert.match(go(bear.id).error, /already used/); st.traded = {}; p.free = [];
+  assert.ok(go(bear.id).ok); assert.equal(st.pending.length, 3);
+  assert.ok(!E.apply(st, { type: 'choose', color: 'Y' }).ok, 'not a colour of its cost'); for (const color of ['R', 'B', 'B']) assert.ok(E.apply(st, { type: 'choose', color }).ok);
+  assert.deepEqual(p.free.map((d) => d.c), ['R', 'B', 'B']); assert.equal(st.pending.length, 0);
+});
+
+test('a defeated player also gets a total Glory score, but cannot win with it', () => {
+  const st = table(3, [], ['Sir Aldric: R1 R1 / R1', 'Bloodfang: R1 R1']), [me, a, b] = st.players;
+  a.strength = 1; a.glory = 90; b.strength = 1; a.units = [unit('Sir Baldwin: ')]; a.units = []; a.trophies = [find('Borin').id];
+  assert.ok(act(st, 'attack', me.units[0].id, { target: 'player1' }).ok); pass(st);
+  const total = 90 + find('Borin').glory; assert.equal(st.reports.at(-1).sides[0].total, total); assert.equal(a.tally.total, total); assert.equal(a.glory, 90);
+  assert.ok(act(st, 'attack', me.units[1].id, { target: 'player2' }).ok); pass(st);
+  const r = st.reports.at(-1); assert.ok(r.final); assert.equal(st.winner, 0); assert.deepEqual(r.sides.map((s) => s.total), [10 + 2 * me.strength, total, 10]);
+});
+
 test('full games: no die is in two places, 48 turns, decks run out, save/load is exact', async () => {
   const { Worker } = require('node:worker_threads');
   await Promise.all(Array.from({ length: 20 }, (_, i) => i * 3).map((from) => new Promise((ok, fail) => { // 60 games, three on each thread
