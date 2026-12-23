@@ -1,8 +1,8 @@
 /* Paste into the browser console on the start screen:
-     await playthrough('two')   or   await playthrough('bot')
+     await playthrough('two')   or   await playthrough('bot')      three or four players:   await playthrough('two', 0, 4)
    Online, in each of the two browsers once the game has begun:   await playthrough('online', seat)   (seat 0 hosts, 1 joined)
    Plays a whole game by clicking the real interface, and reports anything that went wrong. */
-window.playthrough = async function (mode, seat) {
+window.playthrough = async function (mode, seat, count = 2) {
   const errors = [], seen = {}, real = window.setTimeout;
   window.onerror = (m) => { errors.push(String(m)); };
   window.setTimeout = (f, ms) => real(f, Math.min(ms, 1)); // hurry the computer along
@@ -11,7 +11,7 @@ window.playthrough = async function (mode, seat) {
   const click = (s, what) => { const el = q(s); if (!el) throw new Error(`missing ${what || s}`); if (el.disabled) throw new Error(`disabled ${what || s}`); el.click(); };
   const hit = (k) => { seen[k] = (seen[k] || 0) + 1; };
   if (q('[data-act=leave]')) q('[data-act=leave]').click(); // the story
-  if (mode !== 'online') { q(`input[value=${mode}]`).click(); q('#start').requestSubmit(); }
+  if (mode !== 'online') { q(`input[value=${mode}]`).click(); q(`input[name=count][value="${count}"]`).click(); q('#start').requestSubmit(); }
   const wait = (ms) => new Promise((r) => real(r, ms));
   let steps = 0, idle = 0;
   try {
@@ -36,7 +36,7 @@ window.playthrough = async function (mode, seat) {
         else if (a.color) click(`.panel [data-act=gain][data-c=${a.color}]`);
         else if (t === 'value') click(`[data-act=val][data-v="${a.value}"]`);
         else if (t === 'react') { if (q(`[data-act=reactor][data-id="${a.id}"]`).getAttribute('aria-pressed') !== 'true') click(`[data-act=reactor][data-id="${a.id}"]`); a.dice.forEach((d) => click(`button[data-die="${d}"]`)); click('[data-act=choose]'); }
-        else if (a.id) steps % 2 ? click(`[data-act=pick][data-id="${a.id}"]`) : click(`.stage .pickcard.aim[data-id="${a.id}"]`);
+        else if (a.id) steps % 2 || !q(`.stage .pickcard.aim[data-id="${a.id}"]`) ? click(`[data-act=pick][data-id="${a.id}"]`) : click(`.stage .pickcard.aim[data-id="${a.id}"]`);
         else if (a.cards) { if (!q('.pilebar')) click('[data-act=pile]'); a.cards.forEach((id) => click(`[data-act=pileCard][data-pick="${id}"]`, 'pile card')); click('[data-act=takeCards]'); }
         else if (a.dice) { a.dice.forEach((d) => click(`[data-die="${d}"]`)); click('[data-act=choose]'); }
         else { click(`[data-die="${a.die}"]`); if (a.value) click(`[data-act=val][data-v="${a.value}"]`); }
@@ -44,7 +44,7 @@ window.playthrough = async function (mode, seat) {
         hit(a.type);
         click(`[data-act=card][data-id="${a.id}"]`, 'card ' + a.id);
         const zone = a.type === 'activate' ? 'track' + a.track : a.type;
-        if (a.strike) hit('strike'); if ((a.strike || a.target) === 'player') hit('hit Strength');
+        if (a.strike) hit('strike'); if (/^player/.test(a.strike || a.target || '')) hit('hit Strength');
         if (q('.panel .tabs')) click(`.panel [data-act=zone][data-zone=${zone}]`, 'zone ' + zone); // a lone choice has no tab
         if (q('[data-act=clear]')) click('[data-act=clear]');
         (a.dice || []).forEach((d) => click(`button[data-die="${d}"]`, 'die ' + d));
@@ -62,5 +62,5 @@ window.playthrough = async function (mode, seat) {
   } catch (e) { errors.push(`${e.message} (step ${steps})`); }
   window.setTimeout = real;
   const G = window.Cardice.state;
-  return { mode, steps, status: G.status, glory: G.players.map((p) => p.glory), seen, errors };
+  return { mode, count, steps, out: G.players.map((p) => !!p.out), status: G.status, glory: G.players.map((p) => p.glory), seen, errors };
 };

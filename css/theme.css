@@ -3,7 +3,7 @@
 :root{
   --ink:#463020; --soft:#775c40; --bronze:#8a5216; --edge:#cfa666; --edge-2:#e6cd9f; --paper:#fffaf0; --cream:#f9eed8; --sand:#f1dfbd;
   --line:#5b3d24; --board:#fdf5e4; --table:#f5e4c4; --pad:#ecd9b6;
-  --R:#dc4238; --B:#3d82d8; --Y:#f5b92e; --any:#a3968a; --p0:#1f8a73; --p1:#bf4a80;
+  --R:#dc4238; --B:#3d82d8; --Y:#f5b92e; --any:#a3968a; --p0:#1f8a73; --p1:#bf4a80; --p2:#5a5ab8; --p3:#b5601a;
   --display:Cinzel,"Trajan Pro","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
   --text:"Palatino Linotype",Palatino,Constantia,"Book Antiqua",Georgia,serif;
   --script:var(--display);
@@ -531,3 +531,24 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .catcard[aria-pressed=true]{position:relative;outline:5px solid #f0a92f;outline-offset:3px;border-radius:12px;filter:none}
 .catcard[aria-pressed=true]::after{content:"✓";position:absolute;z-index:3;left:50%;top:32%;translate:-50% -50%;width:64px;height:64px;border-radius:50%;background:#2f8f4e;color:#fff;border:3px solid #fff;font:700 2.2rem/56px var(--text);text-align:center;box-shadow:0 2px 6px #4a2a0c66}
 .pilebar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;flex:none}.pilebar p{flex:1 1 220px;margin:0}
+
+/* ---------------------------------------------------------------- three and four players */
+.mk.q0{inset:2px 50% 50% 2px}.mk.q1{inset:2px 2px 50% 50%}.mk.q2{inset:50% 50% 2px 2px}.mk.q3{inset:50% 2px 2px 50%}.mk[class*=" q"]{border-radius:4px;font-size:.6rem}
+.rivals{display:flex;gap:10px;flex-wrap:wrap}
+.rivaltab{flex:1 1 200px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:9px 14px;border-radius:12px;border:1px solid var(--edge-2);border-left:7px solid var(--pc);background:#fffaf0;color:var(--ink);font:600 1rem/1.2 var(--text);cursor:pointer;box-shadow:var(--lift)}
+.rivaltab b{font:700 1.05rem/1.2 var(--display);margin-right:auto}.rivaltab span{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:lining-nums}
+.rivaltab .ic{font-size:1.15rem}
+.rivaltab small{font-size:.8rem;padding:2px 8px;border-radius:99px;background:var(--pc);color:#fff}
+.rivaltab:hover{background:color-mix(in srgb,var(--pc) 9%,#fffaf0)}
+.rivaltab.on{background:color-mix(in srgb,var(--pc) 17%,#fffaf0);border-color:var(--pc)}
+.rivaltab.acting{box-shadow:0 0 0 2px var(--pc),var(--lift)}
+.rivaltab.out{opacity:.65}.seat.gone{filter:saturate(.35);opacity:.8}
+.aims .whom{margin:8px 0 0;padding-left:9px;border-left:5px solid var(--pc);font-size:.92rem}.aims .whom:first-child{margin-top:0}
+.howmany{display:flex;align-items:center;justify-content:center;gap:10px}
+.howmany>span{font:700 .82rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--bronze);margin-right:4px}
+.howmany label{cursor:pointer}.howmany input{position:absolute;opacity:0;pointer-events:none}
+.howmany b{display:grid;place-items:center;width:52px;height:42px;border-radius:11px;border:1px solid var(--edge);background:linear-gradient(#fffdf8,#f5e3c0);font:700 1.15rem/1 var(--display);color:#54301a}
+.howmany label:hover b{border-color:#b5761f}
+.howmany :checked+b{border-color:#b5761f;background:linear-gradient(#ffe39b,#f3b548);box-shadow:0 0 0 3px #f3b54873}
+.howmany :focus-visible+b{outline:3px solid var(--bronze);outline-offset:3px}
+.names .field[hidden]{display:none}

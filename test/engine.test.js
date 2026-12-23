@@ -699,6 +699,78 @@ test('Age Bonus lines: Edicts, Challenges and Achievements', () => {
   end(g.st); assert.equal(g.p.glory, 14 + 4 + 4); assert.equal(g.q.glory, 10);
 });
 
+// three or four players, player 0 to move; units: the cards of players 1, 2 and 3
+function table(n, units = [], mine = []) {
+  const st = E.newGame({ seed: 1, first: 0, count: n });
+  st.bonuses = []; st.players.forEach((p, i) => { p.strength = 10; p.glory = 10; p.units = (i ? units[i - 1] || [] : mine).map(unit); });
+  E.apply(st, { type: 'nextPhase' }); st.players.forEach((p) => { p.dice = []; p.free = []; });
+  return st;
+}
+const pass = (st) => { while (st.pending.length) assert.ok(E.apply(st, { type: 'choose', skip: true }).ok); };
+
+test('2, 3 and 4 players: 5, 4 and 3 cards, and one more for each next turn', () => {
+  for (const n of [2, 3, 4]) {
+    const st = E.newGame({ seed: 3, first: n - 1, count: n }), order = [], market = [];
+    for (let i = 0; i < n; i++) { order.push(st.current); market.push(st.market.length); assert.equal(st.turnOfRound, i); assert.ok(E.apply(st, { type: 'nextPhase' }).ok); assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st); }
+    assert.deepEqual(order, Array.from({ length: n }, (_, i) => (n - 1 + i) % n), 'clockwise');
+    assert.deepEqual(market, Array.from({ length: n }, (_, i) => 7 - n + i)); assert.equal(st.round, 2); assert.equal(st.deck.length, 48 - 6 - (7 - n));
+  }
+  assert.equal(E.newGame({ seed: 1 }).players.length, 2); assert.equal(E.newGame({ seed: 1, count: 9 }).players.length, 4);
+});
+
+test('4 players: the most Glory goes first; equal: the next of them clockwise', () => {
+  const next = (glory, first) => {
+    const st = table(4); st.first = first; st.current = (first + 3) % 4; st.turnOfRound = 3; st.players.forEach((p, i) => { p.glory = glory[i]; });
+    assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st); return st.first;
+  };
+  assert.equal(next([1, 2, 9, 4], 0), 2); assert.equal(next([9, 2, 9, 4], 0), 2); assert.equal(next([9, 2, 9, 4], 2), 0); assert.equal(next([5, 5, 5, 5], 3), 0);
+});
+
+test('4 players: each attacking card chooses its target among all rivals', () => {
+  const st = table(4, [['Sir Baldwin: R1'], ['Selene: B1'], ['Sir Baldwin: R1 / R2']], ['Sir Aldric: R1 / R1', 'Bloodfang: R1']), [me, a, b, c] = st.players;
+  c.units[0].id = CARDS.find((x) => x.faction === 'knight' && x.id !== a.units[0].id && x.id !== me.units[0].id).id;
+  assert.deepEqual(E.aims(st, me, 'attack'), [a.units[0].id, 'player2', c.units[0].id], 'player 2 has only a Mage');
+  assert.deepEqual(E.aims(st, me, 'spell'), ['player1', b.units[0].id, 'player3']);
+  assert.match(chk(st, { type: 'attack', id: me.units[0].id, target: 'player1' }).error, /warrior to defend/);
+  assert.equal(chk(st, { type: 'attack', id: me.units[0].id, target: 'player0' }).ok, false, 'not yourself');
+  assert.equal(chk(st, { type: 'attack', id: me.units[0].id, target: 'player' }).ok, false);
+  assert.ok(act(st, 'attack', me.units[0].id, { target: 'player2' }).ok); pass(st);
+  assert.deepEqual(st.players.map((p) => p.strength), [10, 10, 8, 10]);
+  const id = a.units[0].id; assert.ok(act(st, 'attack', me.units[1].id, { target: id }).ok); pass(st);
+  assert.ok(!E.unitOf(a, id), 'another card, another rival'); assert.ok(me.trophies.includes(id)); assert.equal(st.reports.at(-1).foe, 1);
+});
+
+test('4 players: only the attacked player answers; the others are asked at the end of the turn', () => {
+  const st = table(3, [['Aldwin: B1 B1'], ['Selene: B1 B1']], ['Sir Aldric: R1 R1 / R1']);
+  st.players.slice(1).forEach((p) => { p.dice = dice('B1 B2 B3 B4 B5 B6'); });
+  assert.ok(act(st, 'attack', st.players[0].units[0].id, { target: 'player2' }).ok);
+  const asked = () => st.pending.filter((q) => q.t === 'react').map((q) => q.p);
+  assert.deepEqual(asked(), [2]);
+  pass(st); assert.ok(E.apply(st, { type: 'endTurn' }).ok);
+  assert.deepEqual(asked(), [1], 'nobody twice');
+});
+
+test('3 players: 0 Strength puts a player out, the others go on, the last one standing wins', () => {
+  const st = table(3, [], ['Sir Aldric: R1 R1 / R1', 'Bloodfang: R1 R1']), [me, a, b] = st.players, deck = st.deck.length;
+  a.strength = 1; a.glory = 90; b.strength = 1; a.hand = [find('Borin').id];
+  assert.ok(act(st, 'attack', me.units[0].id, { target: 'player1' }).ok); pass(st);
+  assert.equal(st.status, 'playing'); assert.ok(a.out); assert.deepEqual([a.hand, a.units, a.gone], [[], [], [find('Borin').id]]);
+  assert.deepEqual(E.aims(st, me, 'attack'), ['player2'], 'nobody can attack them now');
+  const late = JSON.parse(JSON.stringify(st));
+  assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st);
+  assert.equal(st.current, 2, 'their turn is passed over'); assert.equal(st.deck.length, deck - 2, 'its card is still dealt');
+  assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st);
+  assert.equal(st.round, 2); assert.notEqual(st.first, 1, 'the most Glory, but out'); assert.equal(st.market.length, 5, 'two players are left');
+  assert.ok(act(late, 'attack', late.players[0].units[1].id, { target: 'player2' }).ok); pass(late);
+  assert.equal(late.status, 'over'); assert.equal(late.winner, 0);
+});
+
+test('3 players: after Age III a player who is out cannot win', () => {
+  const st = table(3); st.age = 3; st.round = 8; st.current = 2; st.turnOfRound = 2; st.players[1].out = 1; st.players[1].glory = 99; st.players[2].glory = 20;
+  assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st);
+  assert.equal(st.status, 'over'); assert.equal(st.winner, 2);
+});
+
 test('full games: no die is in two places, 48 turns, decks run out, save/load is exact', async () => {
   const { Worker } = require('node:worker_threads');
   await Promise.all(Array.from({ length: 20 }, (_, i) => i * 3).map((from) => new Promise((ok, fail) => { // 60 games, three on each thread

@@ -30,7 +30,16 @@
   // who has to decide now: usually the current player, but a rival may react
   const actor = () => G.players[G.pending.length ? G.pending[0].p : G.current];
   // whose board is at the bottom: the human, or whoever decides
-  const bottom = () => { if (online) return G.players[online.seat]; const b = G.players.findIndex((p) => p.bot); return b >= 0 ? G.players[1 - b] : actor(); };
+  const bottom = () => { if (online) return G.players[online.seat]; return G.players.some((p) => p.bot) ? G.players.find((p) => !p.bot) : actor(); };
+  // the rivals, clockwise from the board at the bottom; with several, one of their boards is shown at the top
+  const others = () => { const i = bottom().index, n = G.players.length; return G.players.map((_, k) => G.players[(i + 1 + k) % n]).slice(0, n - 1); };
+  let view = 0, viewKey = '';
+  function topPlayer() {
+    const os = others(), me = bottom(), key = `${G.age}.${G.round}.${G.current}.${me.index}`, hit = aim && myTurn() ? E.victim(G, actor(), aim) : null;
+    if (key !== viewKey) { viewKey = key; if (G.current !== me.index) view = G.current; } // follow whoever is playing
+    return os.find((p) => p === hit) || os.find((p) => p.index === view) || os.find((p) => !p.out) || os[0];
+  }
+  const NTH = ['first', 'second', 'third', 'fourth'];
   const myTurn = () => G.status === 'playing' && (online ? actor().index === online.seat : !actor().bot) && !G.reports.length;
   const color = (p) => `--pc:var(--p${p.index})`;
   const clear = () => { picked = []; aim = null; trade = null; hint = null; };
@@ -44,8 +53,8 @@
   // the only possible target of an attack or a spell, if there is just one
   function sole() {
     if (!sel || !(sel.zone === 'attack' || casting())) return null;
-    const ts = E.targets(G, actor(), sel.zone === 'attack' ? 'attack' : 'spell');
-    return ts.length > 1 ? null : ts.length ? ts[0].id : 'player';
+    const list = E.aims(G, actor(), sel.zone === 'attack' ? 'attack' : 'spell');
+    return list.length === 1 ? list[0] : null;
   }
 
   // summoning into a full area: one of your cards there must make room
@@ -73,7 +82,7 @@
   function act(a) {
     if (online) return move(a);
     const shot = Fx.snap(), before = JSON.stringify(G), who = G.current, mine = bottom().index, bot = actor().bot;
-    const r = E.apply(G, a);
+    const r = E.apply(G, a); if (bot) G.reports = quiet(G.reports);
     if (!r.ok) { say(r.error); Fx.sound('error'); return false; }
     undo = !bot && JSON.parse(before).rng === G.rng && G.current === who && actor().index === mine && !['endTurn', 'attack'].includes(a.type) && !(r.plan && r.plan.strike) && !G.reports.length ? before : null;
     clear(); doing = '';
@@ -87,7 +96,20 @@
   }
   function say(t) { $('#live').textContent = t; }
 
+  // with several rivals, a battle between two others is only a short notice, not a window to close
+  function quiet(reports) {
+    if (G.players.length < 3 || !(online || G.players.some((p) => p.bot))) return reports;
+    const me = bottom().index;
+    return reports.filter((r) => {
+      if (r.type !== 'battle' || r.by === me || r.foe === me) return true;
+      const by = G.players[r.by].name, foe = G.players[r.foe].name, A = shortName(r.from);
+      note(r.target.startsWith('player') ? `${by}: ${A} takes ${r.lost} Strength from ${foe}.` : `${by}: ${A} against ${shortName(r.target)} of ${foe}. ${r.dead && r.fell ? 'Both are defeated.' : r.dead ? `${shortName(r.target)} is defeated.` : r.fell ? `${A} is defeated.` : 'Both hold.'}`);
+      return false;
+    });
+  }
+
   // ------------------------------------------------------------ online play
+  // online.seats: [{ name, id }], the host first; id is the friend's connection, null while they are away
   let noteTimer = 0;
   function note(t) { // a short notice that everyone can see, also read aloud
     say(t); let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -106,18 +128,18 @@
   }
   function hostMove(seat, a) {
     const S = online.S, who = S.pending.length ? S.pending[0].p : S.current;
-    const no = (msg) => { if (seat === online.seat) { doing = ''; note(msg); Fx.sound('error'); render(); } else Net.send({ t: 'error', msg }); };
+    const no = (msg) => { if (seat === online.seat) { doing = ''; note(msg); Fx.sound('error'); render(); } else Net.send({ t: 'error', msg }, online.seats[seat].id); };
     if (who !== seat) { no('It is not your move.'); return; }
     S.reports = []; // battle windows go to each screen once; each player closes their own
     const r = E.apply(S, a);
     if (!r.ok) { no(r.error); return; }
     publish();
   }
-  function publish(fresh) {
+  function publish(fresh, only) { // to every friend, or to the one who has just come back
     if (!fresh) online.seq++;
     const g = JSON.stringify(online.S);
     store.save();
-    Net.send({ t: 'state', seq: online.seq, g, fresh: !!fresh });
+    online.seats.forEach((x, seat) => { if (seat && x.id !== null && (only === undefined || only === seat)) Net.send({ t: 'state', seq: online.seq, g, seat, fresh: !!fresh }, x.id); });
     if (!fresh) adopt(g, online.seq);
   }
   // show a game that came from the host (or from this host's own copy)
@@ -125,7 +147,7 @@
     const s = JSON.parse(g), before = G, shot = before ? Fx.snap() : null, was = before && myTurn();
     const known = online.got && seq <= online.got; online.got = Math.max(online.got || 0, seq);
     s.reports = fresh || !before ? [] : before.reports.concat(known ? [] : s.reports);
-    G = s; undo = null; clear(); doing = ''; lastDice = lastDice || {};
+    G = s; if (!fresh && before) G.reports = quiet(G.reports); undo = null; clear(); doing = ''; lastDice = lastDice || {};
     if (sel && !zonesFor(sel.id).includes(sel.zone)) { const z = zonesFor(sel.id); sel = z.length ? { id: sel.id, zone: z[0] } : null; }
     if (!myTurn() && !G.reports.length) sel = null;
     if (G.status === 'over' && !online.host) Net.forget();
@@ -135,26 +157,34 @@
   }
   function onHost(e) {
     if (!online || !online.host) return;
-    if (e.t === 'open') { online.code = e.code; if (online.S) { online.S.online = { code: e.code }; store.save(); if (online.reopen) note(`Room ${e.code} is open again: your friend can rejoin.`); online.reopen = false; render(); } else lobby(); }
+    if (e.t === 'open') { online.code = e.code; if (online.S) { online.S.online = { code: e.code }; store.save(); if (online.reopen) note(`Room ${e.code} is open again: your friends can rejoin.`); online.reopen = false; render(); } else lobby(); }
     if (e.t === 'joined') {
+      const seat = online.seats.findIndex((x, i) => i && x.name === e.name), refuse = (msg) => Net.refuse(e.id, msg);
       if (online.S) { // a friend coming back
-        if (e.name !== online.friend) { Net.send({ t: 'error', msg: `This game is between ${online.me} and ${online.friend}. Join with the name ${online.friend}.`, full: true }); return; }
-        publish(true); note(`${e.name} is back online.`); render();
-      } else { online.friend = e.name; lobby(); }
+        if (seat < 0) { refuse(`This game has begun, with ${online.seats.slice(1).map((x) => x.name).join(', ')}. Join with the same name as before.`); return; }
+        const old = online.seats[seat].id; online.seats[seat].id = e.id; if (old !== null && old !== e.id) Net.drop(old);
+        publish(true, seat); note(`${e.name} is back online.`); render();
+      } else if (e.name === online.me || seat > 0) refuse(`Somebody in this room is already called ${e.name}. Choose another name.`);
+      else if (online.seats.length >= online.count) refuse('This room is full.');
+      else { online.seats.push({ name: e.name, id: e.id }); lobby(); tellLobby(); }
     }
-    if (e.t === 'left') { if (online.S) { note(`${online.friend} lost the connection. They can rejoin with room code ${online.code} and the same name.`); render(); } else { online.friend = null; lobby(); } }
-    if (e.t === 'data' && e.d.t === 'move' && online.S) hostMove(1 - online.seat, e.d.a);
+    const from = online.seats.findIndex((x, i) => i && x.id === e.id);
+    if (e.t === 'left' && from > 0) { if (online.S) { online.seats[from].id = null; note(`${online.seats[from].name} lost the connection. They can rejoin with room code ${online.code} and the same name.`); render(); } else { online.seats.splice(from, 1); lobby(); tellLobby(); } }
+    if (e.t === 'data' && e.d.t === 'move' && online.S && from > 0) hostMove(from, e.d.a);
     if (e.t === 'error') { if (online.S) note(e.msg); else { online.lobby = e.msg; lobby(); } }
   }
+  const tellLobby = () => online.seats.forEach((x, seat) => { if (seat) Net.send({ t: 'lobby', names: online.seats.map((y) => y.name), count: online.count, seat }, x.id); });
   function onGuest(e) {
     if (!online || online.host) return;
     if (e.t === 'connected') { online.lobby = null; if (!G) lobby(); }
     if (e.t === 'retry' && !G) { online.lobby = null; $('#app .lob-wait') && ($('#app .lob-wait').textContent = `Looking for room ${online.code}… (try ${e.n + 1})`); }
-    if (e.t === 'data' && e.d.t === 'state' && typeof e.d.g === 'string') adopt(e.d.g, e.d.seq, e.d.fresh);
+    if (e.t === 'data' && e.d.t === 'state' && typeof e.d.g === 'string') { online.seat = e.d.seat || 1; adopt(e.d.g, e.d.seq, e.d.fresh); }
+    if (e.t === 'data' && e.d.t === 'lobby' && Array.isArray(e.d.names) && !G) { online.seat = +e.d.seat || 1; online.names = e.d.names.map(String); online.count = +e.d.count || 2; lobby(); }
     if (e.t === 'data' && e.d.t === 'error') { if (e.d.full) { Net.leave(); online.lobby = e.d.msg; online.joinForm = true; lobby(); return; } doing = ''; note(e.d.msg); Fx.sound('error'); render(); }
     if (e.t === 'left') { const code = online.code; Net.leave(); online = null; home(); note(`The connection to the host was lost. Choose Rejoin room ${code} when they are back.`); }
     if (e.t === 'error') { if (G) { note(e.msg); return; } Net.leave(); online.lobby = e.msg; online.joinForm = true; lobby(); }
   }
+  const seatList = (names, n, you) => `<ul class="seats">${Array.from({ length: n }, (_, i) => `<li style="--pc:var(--p${i})">${names[i] ? `<b>${esc(names[i])}</b><small>${i === you ? 'you' : i ? 'joined' : 'opened the room'}</small>` : '<i>waiting for a friend…</i>'}</li>`).join('')}</ul>`;
   // the waiting screens: the host's room, joining, and waiting for the host to start
   function lobby() {
     G = null; const o = online, L = (t) => `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power"></div><div class="sheet menu lobby">${t}</div></main>`;
@@ -166,15 +196,15 @@
       const c = $('#joinf [name=code]'); if (c && !c.value) c.focus();
       return;
     }
-    if (!o.host) { $('#app').innerHTML = L(`<p class="orn"><span>Room ${esc(o.code)}</span></p>${err}<p class="lob-wait">${Net.linked ? `You are in. You play <b>second</b>, as <b>${esc(o.me)}</b>. Waiting for your friend to begin the game…` : 'Connecting to your friend…'}</p><div class="go"><button type="button" class="btn resume" data-act="netLeave">Leave</button></div>`); return; }
+    if (!o.host) { $('#app').innerHTML = L(`<p class="orn"><span>Room ${esc(o.code)}</span></p>${err}<p class="lob-wait">${Net.linked ? `You are in, as <b>${esc(o.me)}</b>. Waiting for your friend to begin the game…` : 'Connecting to your friend…'}</p>${Net.linked && o.names ? seatList(o.names, o.count, o.seat) : ''}<div class="go"><button type="button" class="btn resume" data-act="netLeave">Leave</button></div>`); return; }
     const open = !!o.code;
     $('#app').innerHTML = L(`<p class="orn"><span>Online game</span></p>${err}
-      ${open ? `<p class="why">Send your friend this room code. They open Cardice, choose <b>Join a friend's game</b> and type it in.</p><button type="button" class="roomcode" data-act="copyCode" title="Click to copy">${o.code}</button>` : err ? '' : '<p class="lob-wait">Opening the room…</p>'}
-      <ul class="seats"><li style="${'--pc:var(--p0)'}"><b>${esc(o.me)}</b><small>you, first player</small></li><li style="--pc:var(--p1)">${o.friend ? `<b>${esc(o.friend)}</b><small>joined</small>` : '<i>waiting for your friend…</i>'}</li></ul>
-      <div class="go"><button type="button" class="btn resume" data-act="netLeave">Cancel</button><button type="button" class="btn main begin" data-act="netStart" ${o.friend && open ? '' : 'disabled'}><span>Begin the First Age</span></button></div>`);
+      ${open ? `<p class="why">Send this room code to ${o.count > 2 ? `up to ${['', 'one friend', 'two friends', 'three friends'][o.count - 1]}` : 'your friend'}. They open Cardice, choose <b>Join a friend's game</b> and type it in.</p><button type="button" class="roomcode" data-act="copyCode" title="Click to copy">${o.code}</button>` : err ? '' : '<p class="lob-wait">Opening the room…</p>'}
+      ${seatList(o.seats.map((x) => x.name), o.count, 0)}
+      <div class="go"><button type="button" class="btn resume" data-act="netLeave">Cancel</button><button type="button" class="btn main begin" data-act="netStart" ${o.seats.length > 1 && open ? '' : 'disabled'}><span>${o.seats.length > 1 && o.seats.length < o.count ? `Begin with ${o.seats.length} players` : 'Begin the First Age'}</span></button></div>`);
   }
   function hostStart() {
-    const o = online, S = E.newGame({ players: [{ name: o.me }, { name: o.friend }] });
+    const o = online, S = E.newGame({ players: o.seats.map((x) => ({ name: x.name })) });
     S.online = { code: o.code }; o.S = S; o.seq = 0; o.got = 0;
     sel = null; clear(); undo = null; doing = ''; lastDice = {};
     publish(true); adopt(JSON.stringify(S), 0, true);
@@ -189,7 +219,7 @@
       act(a);
       const l = G.log.slice(n).filter((x) => x.p !== null).pop();
       if (l) { doing = `${G.players[l.p].name} ${l.text}`; const el = $('.path .doing'); if (el) el.textContent = doing; }
-    }, G.pending.length ? 250 : 800);
+    }, (G.pending.length ? 250 : 800) / [1, 1, 1.5, 2][G.players.filter((p) => p.bot && !p.out).length]); // several computers play faster, so you wait less
   }
 
   // ------------------------------------------------------------ pieces
@@ -230,19 +260,19 @@
   const freePool = (p) => `<div class="freepool" data-pool="${p.index}" title="Returned and gained dice wait here until the next Prepare step"><b>Free pool</b><span class="fdice">${waiting(p) || '<i>Empty</i>'}</span><small>${p.free.length ? `${count(p.free.length)}, rolled in ${G.phase === 0 && G.current === p.index ? 'this' : 'the next'} Prepare` : 'Returned and gained dice wait here'}</small></div>`;
 
   function mainBoard() {
-    const cells = [];
+    const cells = [], base = E.marketSize(G);
     // the Glory track: 100 spaces around the board, 32 across and 20 down, so every space is about square
     const C = 32, R = 20, N = 2 * (C + R) - 4;
     for (let i = 0; i < N; i++) {
       const [r, c] = i < C ? [1, i + 1] : i < C + R - 1 ? [i - C + 2, C] : i < 2 * C + R - 2 ? [R, 2 * C + R - 2 - i] : [N - i + 1, 1];
       const here = G.players.filter((p) => Math.max(0, p.glory) % N === i);
-      const mk = here.map((p) => `<span data-mk="${p.index}" class="mk ${here.length > 1 ? (p.index ? 'b' : 'a') : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= N ? '×' + Math.floor(p.glory / N) : ''}</span>`).join('');
+      const mk = here.map((p) => `<span data-mk="${p.index}" class="mk ${here.length > 2 ? 'q' + here.indexOf(p) : here.length > 1 ? 'ab'[here.indexOf(p)] : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= N ? '×' + Math.floor(p.glory / N) : ''}</span>`).join('');
       cells.push(`<span class="gc" style="grid-area:${r}/${c}">${i % 5 === 0 ? V.laurel(i) : ''}${mk}</span>`);
     }
-    const market = Array.from({ length: CFG.marketSize + CFG.secondPlayerExtraCard }, (_, i) => {
+    const market = Array.from({ length: CFG.cardsPerRound }, (_, i) => {
       const id = marketSlots[i];
-      if (id && G.market.includes(id)) return cardBtn(id, { cls: i >= CFG.marketSize ? 'extra' : '' });
-      return `<div class="space">${i >= CFG.marketSize && G.turnOfRound === 0 ? 'Dealt when the second player’s turn starts' : ''}</div>`;
+      if (id && G.market.includes(id)) return cardBtn(id, { cls: i >= base ? 'extra' : '' });
+      return `<div class="space">${i >= base && G.turnOfRound <= i - base ? `Dealt when the ${NTH[i - base + 1]} player’s turn starts` : ''}</div>`;
     }).join('');
     const rounds = Array.from({ length: CFG.roundsPerAge }, (_, i) => {
       const n = i + 1;
@@ -288,9 +318,9 @@
   const { BADGE } = Guide;
   let marketSlots = [], marketKey = '';
   function trackMarket() { // keep cards in place when one is taken
-    const key = `${G.age}.${G.round}`;
-    if (key !== marketKey || !G.market.some((id) => marketSlots.includes(id))) { marketKey = key; marketSlots = G.market.slice(0, CFG.marketSize); while (marketSlots.length < CFG.marketSize) marketSlots.push(null); }
-    G.market.forEach((id) => { if (!marketSlots.includes(id)) marketSlots[marketSlots.length >= CFG.marketSize ? marketSlots.length : CFG.marketSize] = id; });
+    const key = `${G.age}.${G.round}`, base = E.marketSize(G);
+    if (key !== marketKey || !G.market.some((id) => marketSlots.includes(id))) { marketKey = key; marketSlots = G.market.slice(0, base); while (marketSlots.length < base) marketSlots.push(null); }
+    G.market.forEach((id) => { if (!marketSlots.includes(id)) marketSlots[Math.max(marketSlots.length, base)] = id; });
   }
 
   // can this die be clicked right now, and for what?
@@ -317,7 +347,11 @@
   // laid out like PB.docx: fighters above, Workers and Engineers right, retired cards left, trophies below, hand underneath
   // the hidden side of a card in hand: only its Age shows
   const cardBack = (id) => `<div class="cardback a${byId[id].age}" role="img" aria-label="A card in hand, Age ${'I'.repeat(byId[id].age)}"><b>Cardice</b><i>${'I'.repeat(byId[id].age)}</i><small>Ages of Power</small></div>`;
-  // both players get the same board; the rival's (foe) shows its hand face down and its dice cannot be clicked
+  // three or four players: every rival in short, and a click shows their board
+  function rivalBar(top) {
+    return `<nav class="rivals" aria-label="Your rivals">${others().map((p) => { const n = (how) => p.units.filter((u) => E.guardOf(u, how)).length; return `<button class="rivaltab ${p === top ? 'on' : ''} ${p.out ? 'out' : ''} ${actor() === p && G.status === 'playing' ? 'acting' : ''}" style="${color(p)}" data-act="seat" data-n="${p.index}" data-key="seat${p.index}" aria-pressed="${p === top}"><b>${esc(p.name)}</b>${p.out ? '<small>out of the game</small>' : `<span data-stat="g${p.index}" title="Glory">${ic('laurel')}${p.glory}</span><span data-stat="s${p.index}" title="Strength">${ic('fist')}${p.strength}</span><span title="Cards with Defense">${ic('defense')}${n('attack')}</span><span title="Cards with Ward">${ic('ward')}${n('spell')}</span>`}${actor() === p && G.status === 'playing' ? '<small>playing</small>' : ''}</button>`; }).join('')}</nav>`;
+  }
+  // all players get the same board; a rival's (foe) shows its hand face down and its dice cannot be clicked
   function playerBoard(p, foe = false) {
     const mine = actor() === p && G.status === 'playing', you = !foe;
     const wells = E.COLORS.map((c) => {
@@ -329,10 +363,10 @@
     const front = p.units.filter((u) => !isBack(u)), eng = p.units.filter((u) => byId[u.id].faction === 'engineer'), wor = p.units.filter((u) => byId[u.id].faction === 'worker');
     const room = (a, n) => (CFG.spaces && CFG.spaces[a] ? `<small class="room ${n >= CFG.spaces[a] ? 'full' : ''}" title="Cards in play of the ${CFG.spaces[a]} spaces">${n}/${CFG.spaces[a]}</small>` : '');
     const side = (f, us, name) => `<div class="side"><h3>${ic(f)}${name}${room(f, us.length)}</h3>${unitCards(us) || '<p class="empty">None in play</p>'}</div>`;
-    const turnTag = !mine ? '' : G.current !== p.index ? (you ? 'You may react' : 'May react') : `${you ? 'Your' : 'Their'} turn, ${G.turnOfRound ? 'second' : 'first'} this round`;
+    const turnTag = p.out ? 'Out of the game' : !mine ? '' : G.current !== p.index ? (you ? 'You may react' : 'May react') : `${you ? 'Your' : 'Their'} turn, ${NTH[G.turnOfRound]} this round`;
     const ages = [1, 2, 3].map((a) => `<div class="agebox" title="Cards that retired in Age ${'I'.repeat(a)}"><em>${'I'.repeat(a)}</em>${retiredBy(p, a).map(V.lower).join('')}</div>`).join('');
     const cards = (ids) => ids.map((id) => cardBtn(id)).join('');
-    return `<section class="seat ${mine ? 'mine' : ''} ${foe ? 'foe' : ''}" style="${color(p)}" aria-label="${you ? 'Your table' : `${esc(p.name)}’s table`}">
+    return `<section class="seat ${mine ? 'mine' : ''} ${foe ? 'foe' : ''} ${p.out ? 'gone' : ''}" style="${color(p)}" aria-label="${you ? 'Your table' : `${esc(p.name)}’s table`}">
       <div class="front"><h3>${['knight', 'mage', 'beast', 'alchemist', 'machine', 'warlord'].map((f) => ic(f)).join('')}${room('front', front.length)}</h3><div class="units">${unitCards(front) || `<p class="empty">Knights, Mages, hybrids and Warlords ${you ? 'you summon' : 'summoned'} stand here.</p>`}</div></div>
       <div class="retired" aria-label="Retired cards">${ages}</div>
       <div class="pb">
@@ -402,7 +436,7 @@
     if (a.type === 'nextPhase') return keep ? `Go on to the next step. Keep your dice to ${keep}.` : 'Go on to the next step. Nothing here is worth its dice now.';
     if (a.type === 'endTurn') return 'End your turn. Nothing more is worth doing.';
     if (a.type === 'choose') return a.skip ? 'Skip it. It would not help you now.' : a.cards ? `Take ${a.cards.map((id) => esc(shortName(id))).join(', ')}.` : a.color ? `Take ${E.COLOR_NAME[a.color]}.` : a.value ? (a.die ? `Set the marked die to ${a.value}.` : `Choose ${a.value}.`) : a.id ? `Choose ${esc(shortName(a.id))}.` : 'Use the marked dice.';
-    const t = did(a); return `${t.charAt(0).toUpperCase() + t.slice(1)}${a.dice && a.dice.length ? ' with the marked dice' : a.target ? `: target ${a.target === 'player' ? 'your rival’s Strength' : esc(shortName(a.target))}` : ''}.${x.net < 0 ? ' It costs more than it gives, so you may want to wait.' : ''}`;
+    const t = did(a); return `${t.charAt(0).toUpperCase() + t.slice(1)}${a.dice && a.dice.length ? ' with the marked dice' : a.target ? `: target ${/^player/.test(a.target) ? `${esc((E.struck(G, actor(), a.target) || {}).name || 'your rival')}’s Strength` : esc(shortName(a.target))}` : ''}.${x.net < 0 ? ' It costs more than it gives, so you may want to wait.' : ''}`;
   }
   function showHint() { // put the idea on the table; the player still confirms it
     const a = hint.list[hint.i].action; if (!a) return;
@@ -466,26 +500,33 @@
   function aimPanel(unit) { // whom to attack
     if (!unit) return '';
     const me = actor(), attack = sel.zone === 'attack';
-    const foe = G.players[1 - me.index], body = (how) => (aim === 'player' || !E.targets(G, me, how).length ? `<button class="btn aimbtn" data-act="target" data-id="player" data-key="aplayer" aria-pressed="${aim === 'player'}">${ic('fist')}<span>${esc(foe.name)}’s Strength</span><small>nobody defends</small></button>` : '');
-    if (attack) {
-      if (!E.attackOf(unit)) return '';
-      return `<div class="aims">${E.targets(G, me, 'attack').map((u) => aimBtn('target', u, `Attack ${E.attackOf(u)}, Defense ${E.guardOf(u, 'attack')}`)).join('')}${body('attack')}</div>`;
-    }
-    return casting() ? `<div class="aims">${E.targets(G, me, 'spell').map((u) => aimBtn('target', u, `Ward ${E.guardOf(u, 'spell')}`)).join('')}${body('spell')}</div>` : '';
+    if (attack) return E.attackOf(unit) ? aimList(me, 'attack', 'target') : '';
+    return casting() ? aimList(me, 'spell', 'target') : '';
+  }
+  // everything that may be attacked: the defenders of each rival, or the Strength of a rival who has none
+  function aimList(me, how, act) {
+    const ids = E.aims(G, me, how), many = G.players.length > 2;
+    return `<div class="aims">${E.rivals(G, me).map((o) => {
+      const own = ids.filter((id) => E.victim(G, me, id) === o);
+      return `${many ? `<p class="whom" style="${color(o)}"><b>${esc(o.name)}</b> ${o.glory} Glory, ${o.strength} Strength</p>` : ''}${own.map((id) => {
+        const u = E.unitOf(o, id);
+        if (u) return aimBtn(act, u, how === 'attack' ? `Attack ${E.attackOf(u)}, Defense ${E.guardOf(u, 'attack')}` : `Ward ${E.guardOf(u, 'spell')}`);
+        return `<button class="btn aimbtn" data-act="${act}" data-id="${id}" data-key="a${id}" aria-pressed="${aim === id}">${ic('fist')}<span>${esc(o.name)}’s Strength</span><small>nobody defends</small></button>`;
+      }).join('')}`;
+    }).join('')}</div>`;
   }
 
   function preview(a, plan) {
     const out = [];
-    const foe = G.players[1 - actor().index], mine = esc(shortName(a.id));
+    const aimed = a.target || plan.strike, foe = aimed ? E.victim(G, actor(), aimed) : null, hitsPlayer = /^player/.test(aimed || ''), mine = esc(shortName(a.id));
     const wears = (u, kind, n) => { const k = Math.min(n, E.lineDice(u, [kind]).length); return k ? `loses ${count(k)} and holds` : 'holds'; };
     const hit = (kind) => {
       const t = E.unitOf(foe, a.target || plan.strike), name = esc(shortName(t.id));
       const there = `${plan.power} against ${plan.guard}: ${name} ${plan.power >= plan.guard ? 'is defeated' : wears(t, kind, plan.power)}`;
       return plan.back ? `${there}. It strikes back, ${plan.back} against ${plan.own}: ${mine} ${plan.back >= plan.own ? 'is defeated' : wears(E.unitOf(actor(), a.id), kind, plan.back)}` : there;
     };
-    const aimed = a.target || plan.strike;
-    if (aimed === 'player' && plan.power >= foe.strength) return `${esc(foe.name)} loses the last Strength. You win the game!`;
-    const blow = !aimed ? '' : aimed === 'player' ? `${esc(foe.name)} loses ${plan.power} Strength.` : `${hit(plan.strike ? 'ward' : 'defense')}.`;
+    if (hitsPlayer && plan.power >= foe.strength) return `${esc(foe.name)} loses the last Strength${E.rivals(G, actor()).length > 1 ? ' and is out of the game.' : '. You win the game!'}`;
+    const blow = !aimed ? '' : hitsPlayer ? `${esc(foe.name)} loses ${plan.power} Strength.` : `${hit(plan.strike ? 'ward' : 'defense')}.`;
     if (a.type === 'attack') return blow;
     if (a.type === 'summon') out.push(`Total ${plan.total}`, `in play for ${plan.turns + 1} turns`, ...(a.replace ? [`${esc(shortName(a.replace))} retires to make room`] : []));
     if (a.type === 'recruit') out.push('Joins your hand');
@@ -560,8 +601,8 @@
     reroll: (q) => q.n > 18 ? ['Reroll a whole colour', q.c === '*' ? 'Choose one colour. Every die of that colour in your pool is rerolled.' : `Every ${E.COLOR_NAME[q.c]} die in your pool is rerolled.`] : ['Reroll dice', `Click up to ${q.n} ${q.c === '*' ? '' : E.COLOR_NAME[q.c] + ' '}${q.n === 1 ? 'die' : 'dice'}.`],
     react: (q) => {
       const b = q.battle;
-      if (!b) return [`${esc(actor().name)}, a quick action?`, 'Your rival is about to end their turn. You may place blue dice on a lightning group. They return to your free pool.'];
-      const a = E.unitOf(G.players[1 - q.p], b.from), t = E.unitOf(G.players[q.p], b.target), spell = b.how === 'spell';
+      if (!b) return [`${esc(actor().name)}, a quick action?`, `${esc(G.players[G.current].name)} is about to end their turn. You may place blue dice on a lightning group. They return to your free pool.`];
+      const a = E.unitOf(G.players[b.by === undefined ? 1 - q.p : b.by], b.from), t = E.unitOf(G.players[q.p], b.target), spell = b.how === 'spell';
       const n = spell ? b.power : E.attackOf(a);
       return [`${esc(actor().name)}, react?`, `${esc(byId[b.from].name)} ${spell ? 'casts at' : 'attacks'} ${t ? `${esc(byId[b.target].name)}: ${n} against ${E.guardOf(t, b.how)}` : `your Strength for ${n}`}. Place blue dice on a lightning group to answer.`];
     },
@@ -577,7 +618,7 @@
     const own = { time: () => [E.timeable(p), (u) => `${u.summon.length} Time left${cost(E.timeCost(u))}`], add: () => [E.addable(p, q.c), (u) => (q.c === 'construct' ? `${E.buildDice(u).length} built` : `${V.cn[q.c]} ${E.valueOf(u, q.c)}`) + cost(E.spot(u, q.c))], refresh: () => [E.refreshable(p), (u) => `${E.buildDice(u).length} of 6 built`] }[q.t];
     if (own) { const [us, note] = own(); body = `<div class="aims">${us.map((u) => aimBtn('pick', u, note(u))).join('')}</div>`; }
     if (q.t === 'take') body = '<button class="btn main" data-act="pile" data-key="pileb">Choose cards</button>';
-    if (q.t === 'break') body = `<div class="aims">${E.breakable(G, p, q.c).map((u) => aimBtn('pick', u, `${V.cn[q.c]} ${E.valueOf(u, q.c)}`)).join('')}</div>`;
+    if (q.t === 'break') body = q.c === 'ward' ? aimList(p, 'spell', 'pick') : `<div class="aims">${E.breakable(G, p, q.c).map((u) => aimBtn('pick', u, `${V.cn[q.c]} ${E.valueOf(u, q.c)}`)).join('')}</div>`;
     if (q.t === 'react') {
       const rs = E.reactions(G, p); if (!rs.some((x) => x.unit.id === aim)) aim = rs[0].unit.id;
       const now = rs.find((x) => x.unit.id === aim), sl = now.t.slots.slice(now.t.thunder.from), g = sl.reduce((n, x) => n + (x.g || 0), 0);
@@ -598,22 +639,25 @@
     return `<figure class="fighter">${V.card(id, u ? { unit: u } : {})}<figcaption>${rows.filter(Boolean).map(line).join('')}</figcaption></figure>`;
   }
   function reportSheet(r) {
-    const [a, b] = G.players;
     if (r.type === 'battle') {
-      const by = G.players[r.by], o = G.players[1 - r.by], verb = r.how === 'spell' ? 'cast a spell' : 'attacked';
-      if (r.target === 'player') return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand', r.power / CFG.spellStrength] : ['Attack', r.power, 'attack']])}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
+      const by = G.players[r.by], o = G.players[r.foe === undefined ? 1 - r.by : r.foe], verb = r.how === 'spell' ? 'cast a spell' : 'attacked';
+      if (r.target.startsWith('player')) return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand', r.power / CFG.spellStrength] : ['Attack', r.power, 'attack']])}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
       const A = esc(shortName(r.from)), T = esc(shortName(r.target)), kind = V.cn[r.line], how = r.how === 'spell' ? 'Spell' : 'Attack';
       const lost = [[T, r.dead, r.dice], [A, r.fell, r.worn]].filter((x) => !x[1] && x[2]).map((x) => `${x[0]} loses ${count(x[2])} of ${kind}. `).join('');
       const prize = [[r.dead, T, r.target, by], [r.fell, A, r.from, o]].filter((x) => x[0]).map((x) => `${x[1]} is now ${esc(x[3].name)}’s trophy, worth ${byId[x[2]].glory} Glory or more at the end. `).join('');
       return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack'], r.how === 'spell' ? null : [kind, r.own, r.line]])}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${fighter(r.target, r.cards && r.cards.target, [[kind, r.guard, r.line], r.back ? ['Attack', r.back, 'attack'] : null])}</div>
         <p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}.${r.back ? ' Both cards strike at once.' : ''} ${lost}${prize}${prize ? 'Time dice left on a defeated card return to its owner’s free pool; its other dice are discarded.' : ''}</p>`;
     }
-    if (r.type === 'fall') return `<h2>${esc(G.players[r.by].name)} wins</h2><p>${esc(G.players[1 - r.by].name)} has no Strength left and loses the game at once. Glory is not compared.</p>`;
+    if (r.type === 'fall') {
+      const by = esc(G.players[r.by].name), who = esc(G.players[r.who === undefined ? 1 - r.by : r.who].name);
+      return r.final ? `<h2>${by} wins</h2><p>${who} has no Strength left and loses the game at once. ${G.players.length > 2 ? `${by} is the last player standing.` : 'Glory is not compared.'}</p>`
+        : `<h2>${who} is out of the game</h2><p>${by} took the last Strength of ${who}, who loses at once. The cards of ${who} leave the table. The other players go on.</p>`;
+    }
     const names = [...new Set(r.sides.flatMap((s) => s.rows.map((x) => x[0])))];
     const at = (s, n) => { const x = s.rows.find((y) => y[0] === n); return x ? '+' + x[1] : ''; };
     const win = r.final ? (G.winner === null ? 'The game ends in a draw' : `${esc(G.players[G.winner].name)} wins`) : `Age ${'I'.repeat(r.age)} ends`;
-    const sources = r.final ? `<h3>Where the Glory came from</h3><table><tbody>${[...new Set(G.players.flatMap((p) => Object.keys(p.gloryFrom)))].map((k) => `<tr><td>${k}</td><td>${a.gloryFrom[k] || 0}</td><td>${b.gloryFrom[k] || 0}</td></tr>`).join('')}</tbody></table>` : '<p>Cards in play stay, with their dice. New cards arrive from the next Age’s deck.</p>';
-    return `<h2>${win}</h2><table><thead><tr><th>Scoring</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr></thead><tbody>${names.map((n) => `<tr><td>${n}</td><td>${at(r.sides[0], n)}</td><td>${at(r.sides[1], n)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total Glory</td><td>${r.sides[0].total}</td><td>${r.sides[1].total}</td></tr></tfoot></table>${sources}`;
+    const sources = r.final ? `<h3>Where the Glory came from</h3><table><tbody>${[...new Set(G.players.flatMap((p) => Object.keys(p.gloryFrom)))].map((k) => `<tr><td>${k}</td>${G.players.map((p) => `<td>${p.gloryFrom[k] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p>Cards in play stay, with their dice. New cards arrive from the next Age’s deck.</p>';
+    return `<h2>${win}</h2><table><thead><tr><th>Scoring</th>${G.players.map((p) => `<th>${esc(p.name)}${p.out ? ' (out)' : ''}</th>`).join('')}</tr></thead><tbody>${names.map((n) => `<tr><td>${n}</td>${r.sides.map((s) => `<td>${at(s, n)}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Total Glory</td>${r.sides.map((s) => `<td>${s.total}</td>`).join('')}</tr></tfoot></table>${sources}`;
   }
 
   const logSheet = () => `<h2>Game log</h2><div class="logl">${G.log.slice().reverse().map((l) => `<div style="${l.p !== null ? color(G.players[l.p]) : ''}">${'I'.repeat(l.age)}.${l.round} ${l.p !== null ? `<b>${esc(G.players[l.p].name)}</b> ` : ''}${esc(l.text)}</div>`).join('')}</div>`;
@@ -713,8 +757,9 @@
     $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet menu" id="start">
       <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>
       <p class="orn"><span>Choose your battle</span></p>
-      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Face a rival who plays by the same rules.'], ['two', 'knight-02', 'Two players', 'Share one screen and take turns.'], ['online', 'mage-03', 'Online with a friend', 'Each on their own device, with a room code.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="background-image:url(assets/art/${art}.jpg)"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
-      <div class="names"><label class="field"><span>Player 1</span><input name="a" maxlength="16" value="Player 1"></label><label class="field" id="p2" hidden><span>Player 2</span><input name="b" maxlength="16" value="Player 2"></label></div>
+      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Rivals who play by the same rules.'], ['two', 'knight-02', 'On one screen', 'Share this device and take turns.'], ['online', 'mage-03', 'Online with friends', 'Each on their own device, with a room code.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="background-image:url(assets/art/${art}.jpg)"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
+      <div class="howmany" role="radiogroup" aria-label="Number of players"><span>Players</span>${[2, 3, 4].map((n) => `<label><input type="radio" name="count" value="${n}" ${n === 2 ? 'checked' : ''}><b>${n}</b></label>`).join('')}</div>
+      <div class="names">${[1, 2, 3, 4].map((n) => `<label class="field" ${n > 1 ? 'hidden' : ''}><span>Player ${n}</span><input name="${'abcd'[n - 1]}" maxlength="16" value="Player ${n}"></label>`).join('')}</div>
       <div class="go">${back ? `<button type="button" class="btn resume" data-act="rejoin">Rejoin<small>room ${esc(back.code)} as ${esc(back.name)}</small></button>` : ''}${can ? `<button type="button" class="btn resume" data-act="resume">Continue<small>${s.online ? `reopens room ${esc(s.online.code)}` : 'your saved game'}</small></button>` : ''}<button class="btn main begin"><span>Begin the First Age</span></button></div>
       <nav class="links" aria-label="More">${[['joinAsk', 'Join a friend’s game'], ['story', 'The story'], ['rules', 'How to play'], ['cards', 'Card catalog'], ['credits', 'Credits']].map(([k, t]) => `<button type="button" class="lnk" data-act="${k}">${t}</button>`).join('<i class="dot" aria-hidden="true"></i>')}<i class="dot" aria-hidden="true"></i>${Fx.buttons()}</nav>
       </form></main>`;
@@ -725,12 +770,14 @@
     trackMarket(); unzoom();
     const key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
     const keep = $('.panel') ? $('.panel').scrollTop : 0, was = $('.panel') ? $('.panel').dataset.k : '';
-    const me = bottom(), other = G.players[1 - me.index];
+    const me = bottom();
     if (myTurn() && !G.pending.length && !aim) aim = sole();
+    const top = topPlayer();
     readyIds = findReady();
+    const away = online && online.host ? online.seats.filter((x, i) => i && x.id === null) : [];
     $('#app').innerHTML = `<header class="top"><h1>${CFG.title}<small>${CFG.subtitle}</small></h1><span class="sp"></span>
-      ${online ? `<button class="btn ghost roomchip ${online.host && !Net.linked ? 'away' : ''}" data-act="copyCode" data-key="room" title="Room code of this online game: click to copy it${online.host ? (Net.linked ? '. Your friend is connected.' : '. Your friend is not connected.') : ''}">Room <b>${online.code}</b></button>` : ''}<button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
-      <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${playerBoard(other, true)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
+      ${online ? `<button class="btn ghost roomchip ${away.length ? 'away' : ''}" data-act="copyCode" data-key="room" title="Room code of this online game: click to copy it${away.length ? `. Not connected: ${esc(away.map((x) => x.name).join(', '))}.` : online.host ? '. All friends are connected.' : ''}">Room <b>${online.code}</b></button>` : ''}<button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
+      <main class="game ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${G.players.length > 2 ? rivalBar(top) : ''}${playerBoard(top, true)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
     const now = sel ? sel.id : '';
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
     if (key) { const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) el.focus({ preventScroll: true }); }
@@ -753,6 +800,7 @@
     },
     zone(el) { if (sel && sel.zone !== el.dataset.zone) { sel.zone = el.dataset.zone; clear(); render(); } },
     target(el) { aim = el.dataset.id || null; render(); },
+    seat(el) { view = +el.dataset.n; if (aim && E.victim(G, actor(), aim) !== G.players[view]) aim = null; render(); },
     reactor(el) { aim = el.dataset.id; render(); },
     pick(el) { act({ type: 'choose', id: el.dataset.id }); },
     die(el) {
@@ -815,7 +863,7 @@
     resume() {
       const s = store.load();
       if (!s.online) { G = s; render(); return; }
-      online = { host: true, seat: 0, code: s.online.code, me: s.players[0].name, friend: s.players[1].name, S: s, seq: 1, got: 0, reopen: true };
+      online = { host: true, seat: 0, code: s.online.code, me: s.players[0].name, count: s.players.length, seats: s.players.map((p) => ({ name: p.name, id: null })), S: s, seq: 1, got: 0, reopen: true };
       G = null; adopt(JSON.stringify(s), 1, true); note(`Opening room ${s.online.code} again…`);
       Net.host(onHost, s.online.code).catch((x) => note(`${x.message} The game goes on here, without the room.`));
     },
@@ -823,7 +871,7 @@
     rejoin() { const r = Net.remembered(); online = { host: false, seat: 1 }; joinRoom(r.code, r.name); },
     netLeave() { home(); },
     netStart() { hostStart(); },
-    copyCode() { const c = online && online.code; if (!c) return; const ok = () => note(`Room code ${c} copied: paste it to your friend.`); if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => note(`Room code: ${c}`)); else note(`Room code: ${c}`); },
+    copyCode() { const c = online && online.code; if (!c) return; const ok = () => note(`Room code ${c} copied: paste it to your friends.`); if (navigator.clipboard) navigator.clipboard.writeText(c).then(ok, () => note(`Room code: ${c}`)); else note(`Room code: ${c}`); },
     story() { story(); },
     beat() { if (beat < TALE.length - 1) { beat++; tell(); } else ON.leave(); },
     leave() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* storage may be blocked */ } home(); },
@@ -840,7 +888,11 @@
     if (step && sheet === 'rules' && page + step >= 0 && page + step < Guide.pages) { page += step; modal(); }
     if (e.key === 'Escape') { if (sheet === 'cards' && cat.pick) ON.catBack(); else if (sheet) ON.shut(); else if (G && sel && !G.reports.length) ON.close(); }
   });
-  document.addEventListener('change', (e) => { if (e.target.name === 'mode') $('#p2').hidden = e.target.value !== 'two'; });
+  document.addEventListener('change', (e) => { if (['mode', 'count'].includes(e.target.name)) names(); });
+  function names() { // one name for each person at this screen
+    const f = new FormData($('#start')), n = f.get('mode') === 'two' ? +f.get('count') : 1;
+    document.querySelectorAll('#start .names .field').forEach((el, i) => { el.hidden = i >= n; });
+  }
   function joinRoom(code, name) {
     code = String(code || '').trim().toUpperCase(); name = String(name || '').trim().slice(0, 16);
     Object.assign(online, { code, me: name, lobby: null, joinForm: false });
@@ -852,13 +904,13 @@
   document.addEventListener('submit', (e) => {
     e.preventDefault();
     if (e.target.id === 'joinf') { const j = new FormData(e.target); joinRoom(j.get('code'), j.get('name')); return; }
-    const f = new FormData(e.target), two = f.get('mode') === 'two';
+    const f = new FormData(e.target), two = f.get('mode') === 'two', n = +f.get('count') || 2;
     if (f.get('mode') === 'online') { // host a room, then wait for the friend
-      online = { host: true, seat: 0, me: f.get('a').trim() || 'Player 1', friend: null, code: null, S: null, lobby: null };
+      online = { host: true, seat: 0, me: f.get('a').trim() || 'Player 1', count: n, seats: [{ name: f.get('a').trim() || 'Player 1', id: null }], code: null, S: null, lobby: null };
       lobby(); Net.host(onHost).catch((x) => { online.lobby = x.message; lobby(); });
       return;
     }
-    G = E.newGame({ players: [{ name: f.get('a').trim() || 'Player 1' }, { name: two ? f.get('b').trim() || 'Player 2' : 'Computer', bot: !two }] });
+    G = E.newGame({ players: Array.from({ length: n }, (_, i) => (i && !two ? { name: n > 2 ? `Computer ${i}` : 'Computer', bot: true } : { name: f.get('abcd'[i]).trim() || `Player ${i + 1}` })) });
     sel = null; clear(); undo = null; doing = ''; lastDice = {}; store.save(); render();
     Fx.sound('shuffle');
   });

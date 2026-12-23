@@ -1,7 +1,7 @@
 /* Palette and shapes come from the designer's boards: pale slate board, grey pads, black rules. */
 :root{
   --table:#262d36; --board:#d6dce5; --pad:#7f7f7f; --cell:#e4e6ea; --line:#14171b; --ink:#191d22; --soft:#4c5663;
-  --R:#c00000; --B:#3f6fc6; --Y:#ffc000; --any:#8a8a8a; --p0:#0f9d84; --p1:#c93f86;
+  --R:#c00000; --B:#3f6fc6; --Y:#ffc000; --any:#8a8a8a; --p0:#0f9d84; --p1:#c93f86; --p2:#5b5bb5; --p3:#b8651b;
   --script:"Monotype Corsiva","Apple Chancery","URW Chancery L",cursive;
   --text:Candara,Calibri,"Gill Sans","Gill Sans MT",Optima,sans-serif;
 }

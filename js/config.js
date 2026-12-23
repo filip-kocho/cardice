@@ -5,8 +5,9 @@
   const CONFIG = {
     title: 'Cardice', subtitle: 'Ages of Power',
     ages: 3, roundsPerAge: 8,            // [SPEC]
-    marketSize: 5,                       // [SPEC]
-    secondPlayerExtraCard: 1,            // [SPEC] 5+1 cards x 8 rounds = exactly 48
+    maxPlayers: 4,                       // [designer]
+    cardsPerRound: 6,                    // [designer] 2 players: 5 cards + 1 for the next turn; 3: 4 + 1 for each next turn; 4: 3 + 1 for each; always 6, so 8 rounds use exactly the 48 cards
+    extraPerTurn: 1,                     // [SPEC] cards dealt when each next player's turn starts
     recruitsPerTurn: 1,                  // [RULE] market cards a player may recruit per turn (0 = no limit); reserved cards do not count
     reservesPerTurn: 1,                  // [RULE] market cards a player may also reserve per turn (0 = no limit)
     firstPlayer: 'glory',                // [RULE] the player with the most Glory goes first in each round; when equal, the order swaps [PROV] ('swap' = always swaps)

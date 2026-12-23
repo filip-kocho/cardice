@@ -86,10 +86,10 @@
   const PAGES = [
     ['The goal', () => `<div class="hero3"><p>Who will command the Ages of Power?</p></div>
       <p class="lead">Lead your civilization through three Ages. Roll dice, recruit cards, summon them, and use them to build, cast spells and fight.</p>
-      <h3>Two ways to win</h3><div class="tiles two">${tile(ic('laurel'), 'Most Glory', 'Have the most Glory after Age III.')}${tile(ic('fist'), 'Defeat your rival', 'Bring your rival to 0 Strength. They lose at once, whatever the Glory.')}</div>
+      <h3>Two ways to win</h3><div class="tiles two">${tile(ic('laurel'), 'Most Glory', 'Have the most Glory after Age III.')}${tile(ic('fist'), 'Defeat your rival', 'Bring your rival to 0 Strength. They lose at once, whatever the Glory. With 3 or 4 players, the last one standing wins.')}</div>
       <h3>You start with</h3><div class="tiles three">${tile(ic('laurel'), `${CFG.startGlory} Glory`, 'It wins the game, and pays for some spaces.')}${tile(ic('fist'), `${CFG.startStrength} Strength`, 'Your life. It also pays for some spaces.')}${tile(`<span class="dice3">${die('R', 5)}${die('B', 3)}${die('Y', 4)}</span>`, 'Nine dice', 'Three red, three blue and three yellow.')}</div>
       <h3>One game</h3><div class="ages3">${[1, 2, 3].map((a) => `<div><b>Age ${I(a)}</b><span>${[1, 2, 3, 4, 5, 6, 7, 8].map((r) => `<i class="${CFG.ageCardRounds.includes(r) ? 'deal' : ''}">${r}</i>`).join('')}</span><small>Then score the Age</small></div>`).join('')}</div>
-      <p>In each round ${CFG.marketSize} cards are dealt to the market. The first player takes a full turn, one more card is dealt, and the second player takes a full turn. Cards left over go to the discard pile, where Mages, Beasts, Alchemists and Warlords can take them back (click the pile on the board to look at it), and the player with the most Glory goes first in the next round (if you are equal, the order swaps). An Age Bonus card is dealt in the golden rounds.</p>`],
+      <p>Cardice is for 2 to ${CFG.maxPlayers} players. At the start of each round, cards are dealt to the market: <b>5</b> with 2 players, <b>4</b> with 3 and <b>3</b> with 4. Then the players take their turns clockwise, and one more card is dealt at the start of every turn after the first. So each round has ${CFG.cardsPerRound} cards. Cards left over go to the discard pile, where Mages, Beasts, Alchemists and Warlords can take them back (click the pile on the board to look at it), and the player with the most Glory goes first in the next round (if several are equal, the next of them clockwise). An Age Bonus card is dealt in the golden rounds.</p>`],
 
     ['Your turn', () => {
       const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
@@ -132,8 +132,9 @@
       ${fight([2, 1], [1, 3], 'Only the attacker is defeated.', 'The attacker: 1 − 1 = 0. The defender: 3 − 2 = 1, so it loses two dice and survives as 1/1.')}
       ${fight([3, 3], [2, 1], 'Only the defender is defeated.', 'The defender: 1 − 3 = −2. The attacker: 3 − 2 = 1, so it loses two dice and survives as 3/1.')}
       <h3>Nobody to defend?</h3><p>If your rival has no warriors, they lose 1 Strength for each point of attack.</p>
+      <h3>Three or four players</h3><p>Each of your attacking cards chooses its own target among <b>all</b> rivals: any warrior, or the Strength of a rival who has no warriors. Spells choose in the same way among cards with Ward. Only the player who is attacked may answer with a quick action. A player with 0 Strength is out: their cards leave the table, and the others play on.</p>
       <h3>Spells attack too</h3><div class="eg"><div class="side3">${V.strip(MG, { unit: unit(MG, 2, 1) })}</div><p>Each <b>yellow hand</b> ${ic('ward', 'gold')} you complete on a Spell attacks right after the other benefits. Choose a rival Mage, Beast or Alchemist: it loses one <b>Ward</b> die, and with no Ward dice it is defeated. If your rival has no such card, they lose <b>${CFG.spellStrength} Strength</b>. Two yellow hands hit the same target twice. Nothing strikes back at a spell.</p></div>
-      <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on your rival’s. A yellow hand in it attacks then too.</p>
+      <p>${ic('bolt')} <b>Lightning</b> is a quick action. Play it once per round, on your turn or on a rival’s. A yellow hand in it attacks then too.</p>
       ${tip(`Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength. Strength stops at ${CFG.maxStrength}: each point gained above it becomes ${CFG.gloryPerExtraStrength} Glory.`)}`],
 
     ['Free actions', () => {
@@ -144,9 +145,9 @@
       ${tip('Buy dice in the Prepare step, before you roll. A die bought later waits in your free pool until your next turn.')}`;
     }],
 
-    ['Age Bonus cards', () => `<p class="lead">In every Age, one card is dealt at the start of round ${CFG.ageCardRounds[0]} and one at the start of round ${CFG.ageCardRounds[1]}. They count for both players.</p>
+    ['Age Bonus cards', () => `<p class="lead">In every Age, one card is dealt at the start of round ${CFG.ageCardRounds[0]} and one at the start of round ${CFG.ageCardRounds[1]}. They count for all players.</p>
       <div class="eg"><div>${ageCard(AGE_CARDS[2].id, 2)}</div><div><p>Each card has three lines in a different order. The slot on the board shows only the line of the current Age. In this example it is Age II.</p>
-      ${[['Edict', 'A rule or bonus for both players until the Age ends.'], ['Challenge', 'The first player to do it gets the Glory.'], ['Achievement', 'Scored when the Age ends. If you are equal, you both score.']].map(([k, t]) => tile(BADGE[k], k, t, 't-' + k)).join('')}</div></div>
+      ${[['Edict', 'A rule or bonus for all players until the Age ends.'], ['Challenge', 'The first player to do it gets the Glory.'], ['Achievement', 'Scored when the Age ends. Players who are equal all score.']].map(([k, t]) => tile(BADGE[k], k, t, 't-' + k)).join('')}</div></div>
       <p>A Challenge or an Achievement gives <b>${CFG.ageBonusReward.slice(1).map((n, i) => `${n} Glory in Age ${I(i + 1)}`).join(', ')}</b>.</p>${tip('Hover over an Age Bonus card on the board to see all three lines.')}`],
 
     ['Scoring', () => {
@@ -167,7 +168,7 @@
       const m = V.mini, L = (rows) => `<div class="legend">${rows.map(([i, t]) => `<div><span class="sy">${/^[a-z]+$/.test(i) ? ic(i) : i}</span><span>${t}</span></div>`).join('')}</div>`;
       return `<h3>Actions</h3>${L([['attack', 'Attack'], ['defense', 'Defense'], ['spell', 'Spell'], ['ward', 'Ward'], ['tool', 'Repair'], ['construct', 'Construct'], ['rally', 'Rally'], ['income', 'Produce: dice in your Prepare step']])}
       <h3>On the cards and boards</h3>${L([['antenna', 'Die needed to recruit'], ['lock', 'Reserve the card'], ['anchor', 'Summoning price'], ['summon', 'Bonus when summoned'], ['laurel', 'Glory'], ['fist', 'Strength'], ['bolt', 'Quick action, once per round'], ['skull', 'Trophies']])}
-      <h3>Benefits</h3>${L([['hourglass', 'Gain Time: add a time die to one of your cards'], [m('B', '?'), 'Set a die to any value'], [m('R', ic('reroll')), 'Reroll one die'], [m('R', ic('reroll'), 99), 'Reroll every die of that colour (grey: one colour you choose)'], [m('*', '3'), 'Gain three dice of any colour, to your free pool'], [V.cards(2), 'Take two random cards from the discard pile into your hand, free. The pile holds the market cards nobody took; if it has fewer, you take what is there'],
+      <h3>Benefits</h3>${L([['hourglass', 'Gain Time: add a time die to one of your cards'], [m('B', '?'), 'Set a die to any value'], [m('R', ic('reroll')), 'Reroll one die'], [m('R', ic('reroll'), 99), 'Reroll every die of that colour (grey: one colour you choose)'], [m('*', '3'), 'Gain three dice of any colour, to your free pool'], [V.cards(2), 'Choose two cards from the discard pile and take them into your hand, free. The pile holds the market cards nobody took; if it has fewer, you take what is there'],
         [ic('ward', 'silver'), 'White hand, sword, shield or gears: add one die from the common pool to that line of your card, with a value that fits'], [ic('ward', 'gold'), `Yellow hand: a rival card loses a Ward die, or is defeated if it has none. If your rival has no card with Ward, they lose ${CFG.spellStrength} Strength`], [ic('attack', 'gold') + ic('defense', 'gold'), 'Yellow sword or shield: remove one such die from a rival card'], [ic('construct') + ic('refresh'), 'Refresh: empty one of your Construct rows, to build it again. Dice on its grey spaces go to your free pool']])}
       ${tip('Open the card catalog to read any card in words.')}`;
     }],

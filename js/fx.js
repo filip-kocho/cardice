@@ -61,8 +61,8 @@
     const lost = () => G.winner !== null && G.players[G.winner].bot;
     if (r.type === 'battle') {
       sound(r.how === 'spell' ? 'spell' : 'sword');
-      sound(r.target === 'player' || r.dead || r.fell ? 'defeat' : 'block', 420);
-    } else if (r.type === 'fall') sound(lost() ? 'lose' : 'win');
+      sound(r.target.startsWith('player') || r.dead || r.fell ? 'defeat' : 'block', 420);
+    } else if (r.type === 'fall') sound(r.final ? (lost() ? 'lose' : 'win') : G.players[r.who].bot ? 'defeat' : 'lose');
     else sound(r.final ? (lost() ? 'lose' : 'win') : 'age');
   }
 

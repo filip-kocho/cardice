@@ -10,7 +10,7 @@
      { type:'reserve',  id, dice }
      { type:'summon',   id, dice }
      { type:'activate', id, track, dice, strike }   strike: rival card a spell attacks (needed only when there is a choice)
-     { type:'attack',   id, target }
+     { type:'attack',   id, target }                a rival card, or 'player' (several rivals: 'player0' to 'player3') for their Strength
      { type:'choose',   ... }                       answers state.pending[0] (its owner is pending[0].p)
      { type:'endTurn' }
 
@@ -53,7 +53,8 @@
       status: 'playing', age: 0, round: 0, first: 0, current: 0, turnOfRound: 0, phase: 0,
       market: [], deck: [], discard: [], bonuses: [], usedBonuses: [], pending: [], reports: [], log: [], nextDie: 1, players: [],
     };
-    for (let i = 0; i < 2; i++) {
+    const n = Math.min(CFG.maxPlayers, Math.max(2, opts.count || (opts.players || []).length));
+    for (let i = 0; i < n; i++) {
       const o = (opts.players || [])[i] || {};
       const p = {
         index: i, name: o.name || `Player ${i + 1}`, bot: !!o.bot,
@@ -64,7 +65,7 @@
       st.players.push(p);
       COLORS.forEach((c) => { for (let k = 0; k < CFG.startDice[c]; k++) gainDie(st, p, c); }); // rolled in the first Prepare step
     }
-    st.first = opts.first === undefined ? Math.floor(rand(st) * 2) : opts.first;
+    st.first = opts.first === undefined ? Math.floor(rand(st) * n) : opts.first;
     startAge(st, 1);
     return st;
   }
@@ -79,16 +80,18 @@
 
   function startRound(st) {
     st.round++; st.turnOfRound = 0;
+    const live = alive(st); st.turns = live.length;
     if (st.round > 1 || st.age > 1) { // the first round of the game is drawn by lot
-      const [a, b] = st.players.map((p) => p.glory), lead = CFG.firstPlayer === 'glory' && a !== b;
-      st.first = lead ? (a > b ? 0 : 1) : 1 - st.first;
+      const most = Math.max(...live.map((p) => p.glory)), best = CFG.firstPlayer === 'glory' ? live.filter((p) => p.glory === most) : live, lead = best.length === 1;
+      st.first = lead ? best[0].index : clockwise(st, st.first).find((p) => best.includes(p)).index; // equal: the next of them clockwise after the last first player
       log(st, st.players[st.first], lead ? 'has the most Glory and goes first.' : 'goes first this round.');
     }
     st.current = st.first;
-    st.market = st.deck.splice(0, CFG.marketSize);
+    st.market = st.deck.splice(0, marketSize(st));
     if (CFG.ageCardRounds.includes(st.round)) dealAgeCard(st);
     startTurn(st);
   }
+  const marketSize = (st) => CFG.cardsPerRound - CFG.extraPerTurn * ((st.turns || 2) - 1); // cards dealt at the start of the round
   function dealAgeCard(st) { // its slot shows the line of the current Age
     const card = shuffle(st, AGE_CARDS.filter((x) => !st.usedBonuses.includes(x.id)))[0];
     if (!card) return;
@@ -98,14 +101,12 @@
     log(st, null, `${x.type}: ${x.name}. ${x.text}`);
   }
 
-  function startTurn(st) {
+  function startTurn(st, extra = 0) { // extra: cards dealt now, for this turn and for the turn of a player who has just lost
     const p = st.players[st.current];
-    st.phase = 0; st.taken = 0; st.kept = 0; st.quick = false; st.traded = {};
-    if (st.turnOfRound === 1) {
-      const extra = st.deck.splice(0, CFG.secondPlayerExtraCard);
-      st.market.push(...extra);
-      if (extra.length) log(st, p, `goes second and a new card is dealt: ${byId[extra[0]].name}.`);
-    }
+    st.phase = 0; st.taken = 0; st.kept = 0; st.asked = []; st.traded = {};
+    const dealt = st.deck.splice(0, extra);
+    st.market.push(...dealt);
+    if (dealt.length) log(st, p, `goes ${['first', 'second', 'third', 'last'][st.turnOfRound === st.turns - 1 && st.turns > 2 ? 3 : st.turnOfRound]} and ${dealt.length > 1 ? 'new cards are' : 'a new card is'} dealt: ${dealt.map((id) => byId[id].name).join(', ')}.`);
     p.units.forEach((u) => { u.attacks = 0; });
     if (!p.free.length && !CFG.prepareDice && !p.units.some((u) => byId[u.id].income) && !affords(p, CFG.trade.die, 0)) st.phase = 1; // nothing to prepare, and no die can be bought
     settle(st);
@@ -138,7 +139,9 @@
   const spacesOf = (a) => (CFG.spaces && CFG.spaces[a]) || Infinity;
   const full = (p, id) => p.units.filter((u) => area(u.id) === area(id)).length >= spacesOf(area(id));
   const fits = (colors, d) => colors === '*' || colors.includes(d.c);
-  const rival = (st, p) => st.players[1 - p.index];
+  const alive = (st) => st.players.filter((p) => !p.out); // out: this player lost all Strength in a game of three or four
+  const clockwise = (st, i) => st.players.map((_, k) => st.players[(i + 1 + k) % st.players.length]); // everyone, starting after player i
+  const rivals = (st, p) => clockwise(st, p.index).filter((o) => o !== p && !o.out);
   // types that count together: a hybrid with its two commons, a Warlord with all hybrids
   const HYBRID = { machine: ['knight', 'engineer'], beast: ['knight', 'mage'], alchemist: ['mage', 'engineer'] };
   const alike = (id, ids) => { const f = byId[id].faction, set = [f, ...(HYBRID[f] || (f === 'warlord' ? Object.keys(HYBRID) : []))]; return ids.filter((x) => set.includes(byId[x].faction)).length; };
@@ -199,11 +202,19 @@
   const backOf = (u, how) => (how === 'attack' ? attackOf(u) : 0); // what a defending card strikes back with: nothing against a spell [designer]
   const clash = (u, t, how) => (t ? { guard: guardOf(t, how), back: backOf(t, how), own: guardOf(u, how) } : { guard: 0, back: 0, own: 0 });
   // warriors fight warriors, Mages fight Mages; nobody there: the blow lands on the rival's Strength
-  const targets = (st, p, how) => rival(st, p).units.filter((u) => hasLine(u.id, [GUARD[how]]));
+  const targets = (st, p, how) => rivals(st, p).flatMap((o) => defenders(o, how));
+  const defenders = (o, how) => o.units.filter((u) => hasLine(u.id, [GUARD[how]]));
+  // the name of a rival as a target: 'player' between two, 'player0' to 'player3' among more
+  const seatOf = (st, o) => 'player' + (st.players.length > 2 ? o.index : '');
+  const struck = (st, p, target) => (/^player/.test(target) ? (target === 'player' ? (st.players.length === 2 ? st.players[1 - p.index] : null) : st.players[+target.slice(6)]) || null : null);
+  // everything an attack may be aimed at, among all rivals: their defenders, or the Strength of a rival who has none [designer: each attacking card chooses its own]
+  const aims = (st, p, how) => rivals(st, p).flatMap((o) => { const ds = defenders(o, how); return ds.length ? ds.map((u) => u.id) : [seatOf(st, o)]; });
+  const victim = (st, p, target) => struck(st, p, target) || (ownerOf(st, target) === p ? null : ownerOf(st, target)); // the rival who is hit
   function aimError(st, p, how, target) {
-    const ts = targets(st, p, how), who = how === 'spell' ? 'Mage' : 'warrior';
-    if (!ts.length) return target === 'player' ? null : `Your rival has no ${who} to defend: strike their Strength.`;
-    return ts.some((u) => u.id === target) ? null : `Choose a rival ${who}.`;
+    const list = aims(st, p, how), who = how === 'spell' ? 'Mage' : 'warrior';
+    if (list.includes(target)) return null;
+    if (st.players.length > 2 && target && struck(st, p, target)) return `${struck(st, p, target).name} has a ${who} to defend.`;
+    return list.every((x) => x.startsWith('player')) ? `Your rival has no ${who} to defend: strike their Strength.` : `Choose a rival ${who}${list.some((x) => x.startsWith('player')) ? ', or a rival with none' : ''}.`;
   }
 
   // ---------------------------------------------------------------- checks
@@ -425,10 +436,10 @@
     const plan = trackPlan(track, spaces, start, order);
     if (!affords(p, -plan.strength, -plan.glory)) return no(unpaid(p, -plan.strength, -plan.glory));
     if (track.kind.includes('spell') && plan.power) { // the yellow hands attack a rival card with Ward, or else the rival's Strength
-      const ts = targets(st, p, 'spell'), strike = a.strike || (ts.length > 1 ? null : ts.length ? ts[0].id : 'player'), e = aimError(st, p, 'spell', strike);
+      const list = aims(st, p, 'spell'), strike = a.strike || (list.length > 1 ? null : list[0]), e = aimError(st, p, 'spell', strike);
       if (e) return no(e);
-      if (strike === 'player') plan.power *= CFG.spellStrength;
-      plan.strike = strike; Object.assign(plan, clash(unit, strike === 'player' ? null : unitOf(rival(st, p), strike), 'spell'));
+      if (struck(st, p, strike)) plan.power *= CFG.spellStrength;
+      plan.strike = strike; Object.assign(plan, clash(unit, struck(st, p, strike) ? null : unitOf(ownerOf(st, strike), strike), 'spell'));
     } else if (a.strike && !track.kind.includes('spell')) return no('Only a Spell can attack a Mage.');
     return { ok: true, plan };
   }
@@ -441,7 +452,7 @@
     if (!base) return no('Place dice on its Attack first.');
     const e = aimError(st, p, 'attack', a.target);
     if (e) return no(e);
-    return { ok: true, plan: { power: base, ...clash(unit, a.target === 'player' ? null : unitOf(rival(st, p), a.target), 'attack') } };
+    return { ok: true, plan: { power: base, ...clash(unit, struck(st, p, a.target) ? null : unitOf(ownerOf(st, a.target), a.target), 'attack') } };
   }
 
   // ---------------------------------------------------------------- effects
@@ -510,7 +521,7 @@
   const buildDice = (u) => { const i = lineOf(byId[u.id], ['construct']); return i < 0 ? [] : u.tracks[i].filter(Boolean); };
   const refreshable = (p) => p.units.filter((u) => buildDice(u).length);
 
-  const breakable = (st, p, c) => (c === 'ward' ? targets(st, p, 'spell') : rival(st, p).units.filter((u) => lineDice(u, [c]).length)); // a yellow hand also hits a Mage without Ward dice
+  const breakable = (st, p, c) => (c === 'ward' ? targets(st, p, 'spell') : rivals(st, p).flatMap((o) => o.units).filter((u) => lineDice(u, [c]).length)); // a yellow hand also hits a Mage without Ward dice
   const boltCost = (t) => price(t.slots.map((s) => s.g), t.thunder.from, t.thunder.to + 1);
   const reactions = (st, p) => p.units.flatMap((u) => byId[u.id].tracks.map((t, i) => ({ unit: u, i, t })))
     .filter(({ unit, i, t }) => t.thunder && unit.quick !== roundNo(st) && unit.tracks[i].slice(t.thunder.from).every((d) => d === null) && affords(p, 0, boltCost(t)))
@@ -545,7 +556,7 @@
       case 'refresh': return refreshable(p).length > 0;
       case 'take': return st.discard.length > 0;
       case 'set': case 'reroll': return p.dice.some((d) => fits(q.c, d));
-      case 'break': return breakable(st, p, q.c).length > 0;
+      case 'break': return q.c === 'ward' ? aims(st, p, 'spell').length > 0 : breakable(st, p, q.c).length > 0;
       case 'react': return reactions(st, p).length > 0;
     }
     return false;
@@ -558,8 +569,9 @@
       if (q.t === 'battle') { st.pending.shift(); battle(st, q); if (st.status === 'over') return; continue; }
       if (q.t === 'roll') { st.pending.shift(); roll(st, st.players[q.p]); continue; }
       if (q.t === 'endTurn') { st.pending.shift(); finishTurn(st); return; }
+      if (q.t === 'pass') { st.pending.shift(); nextTurn(st); return; } // the player whose turn it was has lost
       if (!possible(st, q)) { st.pending.shift(); continue; }
-      if (q.t === 'react') st.quick = true; // asked this turn
+      if (q.t === 'react' && !(st.asked = st.asked || []).includes(q.p)) st.asked.push(q.p); // asked this turn
       break;
     }
     challenges(st);
@@ -582,7 +594,7 @@
       }
       case 'value': return q.vals.includes(a.value) ? yes : no(`Choose ${q.vals.join(', ')}.`);
       case 'refresh': return refreshable(p).some((u) => u.id === a.id) ? yes : no('Choose one of your cards with dice on Construct.');
-      case 'break': return breakable(st, p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose a rival card with ${cap(q.c)}${q.c === 'ward' ? '' : ' dice'}.`);
+      case 'break': return (q.c === 'ward' ? aims(st, p, 'spell').includes(a.id) : breakable(st, p, q.c).some((u) => u.id === a.id)) ? yes : no(`Choose a rival card with ${cap(q.c)}${q.c === 'ward' ? '' : ' dice'}.`);
       case 'set':
         if (!die || !fits(q.c, die)) return no(`Choose a ${q.c === '*' ? '' : COLOR_NAME[q.c] + ' '}die from your pool.`);
         return Number.isInteger(a.value) && a.value >= 1 && a.value <= 6 ? yes : no('Choose a value from 1 to 6.');
@@ -607,7 +619,7 @@
     return no('Unknown effect.');
   }
 
-  const handAt = (p, from, target) => ({ t: 'battle', p: p.index, by: p.index, how: 'spell', from, target, power: target === 'player' ? CFG.spellStrength : 1 }); // a yellow hand of a quick action
+  const handAt = (p, from, target) => ({ t: 'battle', p: p.index, by: p.index, how: 'spell', from, target, power: target.startsWith('player') ? CFG.spellStrength : 1 }); // a yellow hand of a quick action
   function applyChoice(st, a, plan) {
     const q = st.pending.shift(), p = st.players[q.p];
     if (a.skip) { settle(st); return; }
@@ -636,7 +648,7 @@
       }
       case 'break': {
         if (q.c === 'ward') { st.pending.unshift(handAt(p, q.src, a.id)); break; }
-        const o = rival(st, p), u = unitOf(o, a.id), i = lineOf(byId[u.id], [q.c]), d = lineDice(u, [q.c]).pop();
+        const u = unitOf(ownerOf(st, a.id), a.id), i = lineOf(byId[u.id], [q.c]), d = lineDice(u, [q.c]).pop();
         u.tracks[i][u.tracks[i].indexOf(d)] = null; // lost to the general supply
         log(st, p, `knocks a die off the ${cap(q.c)} of ${byId[u.id].name}.`);
         break;
@@ -649,7 +661,7 @@
         plan.order.forEach((d, i) => { u.tracks[plan.track][plan.start + i] = d; });
         glory(st, p, plan.glory, 'Penalties');
         log(st, p, `reacts with ${byId[a.id].name}.`);
-        const ts = targets(st, p, 'spell'), hands = plan.fx.filter(isHand).map(() => (ts.length > 1 ? { t: 'break', c: 'ward', p: p.index, src: a.id } : handAt(p, a.id, ts.length ? ts[0].id : 'player')));
+        const list = aims(st, p, 'spell'), hands = plan.fx.filter(isHand).map(() => (list.length > 1 ? { t: 'break', c: 'ward', p: p.index, src: a.id } : handAt(p, a.id, list[0])));
         st.pending.unshift(...run(st, p, plan.fx.filter((f) => !isHand(f)), a.id), ...hands, q); // another Mage may react too
         break;
       }
@@ -685,10 +697,11 @@
 
   // ---------------------------------------------------------------- battle
   function battle(st, q) {
-    const p = st.players[q.by], o = rival(st, p), a = unitOf(p, q.from), spell = q.how === 'spell', direct = q.target === 'player';
+    const p = st.players[q.by], o = victim(st, p, q.target), a = unitOf(p, q.from), spell = q.how === 'spell', direct = q.target.startsWith('player');
+    if (!o || o.out) return;
     const t = direct ? null : unitOf(o, q.target);
     if (!a || (!t && !direct)) return;
-    const power = spell ? q.power : attackOf(a), verb = spell ? 'casts at' : 'attacks', rep = { type: 'battle', by: p.index, how: q.how, from: a.id, target: q.target, power, cards: { from: JSON.parse(JSON.stringify(a)), target: t && JSON.parse(JSON.stringify(t)) } }; // both cards as they were, dice and all, for the battle window
+    const power = spell ? q.power : attackOf(a), verb = spell ? 'casts at' : 'attacks', rep = { type: 'battle', by: p.index, foe: o.index, how: q.how, from: a.id, target: q.target, power, cards: { from: JSON.parse(JSON.stringify(a)), target: t && JSON.parse(JSON.stringify(t)) } }; // both cards as they were, dice and all, for the battle window
     if (direct) {
       const lost = Math.min(power, o.strength);
       strength(st, o, -power);
@@ -714,10 +727,18 @@
 
   const spoils = (st, p) => glory(st, p, (edict(st, 'war') ? 2 : 0) + (edict(st, 'lastwar') ? 4 : 0), 'Age Bonuses');
 
-  function fall(st, p, o) { // no Strength left: the game ends at once, whatever the Glory
-    st.status = 'over'; st.pending = []; st.winner = p.index; st.fallen = o.index;
+  // no Strength left: this player loses at once, whatever the Glory. The last one standing wins
+  function fall(st, p, o) {
     log(st, o, 'has no Strength left and loses the game.');
-    st.reports.push({ type: 'fall', by: p.index, final: true });
+    if (rivals(st, p).length < 2) {
+      st.status = 'over'; st.pending = []; st.winner = p.index; st.fallen = o.index;
+      st.reports.push({ type: 'fall', by: p.index, who: o.index, final: true }); return;
+    }
+    o.out = roundNo(st);
+    o.gone = [...o.units.map((u) => u.id), ...o.hand, ...o.reserved]; // these cards leave the game
+    o.units = []; o.hand = []; o.reserved = []; o.kept = {}; o.dice = []; o.free = [];
+    st.pending = st.current === o.index ? [{ t: 'pass', p: p.index }] : st.pending.filter((x) => x.p !== o.index); // a quick action can end the game of the player whose turn it is
+    st.reports.push({ type: 'fall', by: p.index, who: o.index });
   }
 
   // ---------------------------------------------------------------- actions
@@ -726,8 +747,8 @@
     if (!r.ok) return r;
     const p = st.players[st.current], card = byId[a.id], plan = r.plan;
     if (a.type === 'choose') { applyChoice(st, a, plan); return r; }
-    if (a.type === 'endTurn') { // a quick action is possible on any turn: the rival is asked once, unless an attack already asked
-      if (!st.quick) st.pending.push({ t: 'react', p: 1 - p.index, battle: null });
+    if (a.type === 'endTurn') { // a quick action is possible on any turn: each rival is asked once, unless an attack already asked
+      rivals(st, p).filter((o) => !(st.asked || []).includes(o.index)).forEach((o) => st.pending.push({ t: 'react', p: o.index, battle: null }));
       st.pending.push({ t: 'endTurn', p: p.index });
       settle(st); return r;
     }
@@ -788,7 +809,8 @@
     return r;
   }
   function declare(st, p, b) {
-    st.pending.push({ t: 'react', p: 1 - p.index, src: b.from, battle: b }, { t: 'battle', p: p.index, by: p.index, ...b });
+    st.pending.push({ t: 'react', p: victim(st, p, b.target).index, src: b.from, battle: { ...b, by: p.index } }, // only the rival who is attacked may answer
+      { t: 'battle', p: p.index, by: p.index, ...b });
   }
   const kindName = (k) => ({ spell: 'Spell', tool: 'Repair', rally: 'Rally' }[k] || cap(k));
 
@@ -810,7 +832,7 @@
   function challenges(st) {
     st.bonuses.forEach((b) => {
       const f = CHALLENGE[b.id];
-      if (f && b.claimed === null) [st.players[st.current], st.players[1 - st.current]].forEach((p) => { const [s, t] = b.base[p.index]; if (f(p, p.summoned.slice(s), p.trophies.length - t)) claim(st, b.id, p); });
+      if (f && b.claimed === null) [st.players[st.current], ...rivals(st, st.players[st.current])].forEach((p) => { const [s, t] = b.base[p.index]; if (f(p, p.summoned.slice(s), p.trophies.length - t)) claim(st, b.id, p); });
     });
   }
   const retiredNow = (st, p) => p.retired.filter((id) => p.retiredIn[id] === st.age); // retired in this Age
@@ -835,9 +857,19 @@
   // step 5: white spaces give back, every card spends one time die, cards without one retire
   function finishTurn(st) {
     const p = st.players[st.current];
-    st.players.forEach(whites); // the rival's too: dice they used for a reaction
+    st.players.forEach(whites); // the rivals' too: dice they used for a reaction
     p.units.map((u) => u.id).forEach((id) => exhaust(st, p, id));
-    if (st.turnOfRound === 0) { st.turnOfRound = 1; st.current = 1 - st.current; startTurn(st); return; }
+    nextTurn(st);
+  }
+  function nextTurn(st) { // clockwise; a player who lost in this round is passed over, but the card for that turn is still dealt
+    let due = 0;
+    for (st.turnOfRound++; st.turnOfRound < (st.turns || 2); st.turnOfRound++) {
+      due += CFG.extraPerTurn;
+      const p = clockwise(st, st.current).find((x) => !x.out || x.out === roundNo(st));
+      st.current = p.index;
+      if (!p.out) { startTurn(st, due); return; }
+    }
+    st.market.push(...st.deck.splice(0, due));
     st.discard.push(...st.market.splice(0)); // cards nobody took: Mages can bring them back
     if (st.round < CFG.roundsPerAge) { startRound(st); return; }
     endAge(st);
@@ -861,22 +893,22 @@
     st.bonuses.forEach((b) => {
       const f = ACHIEVE[b.id];
       if (!f) return;
-      const v = st.players.map((p) => f(st, p)), best = Math.max(...v);
+      const v = st.players.map((p) => (p.out ? 0 : f(st, p))), best = Math.max(...v);
       st.players.forEach((p, i) => { if (best > 0 && v[i] === best) { b.claimed = b.claimed === null ? i : b.claimed; score(p, AGE_BONUSES.find((x) => x.id === b.id).name, CFG.ageBonusReward[st.age], 'Age Bonuses'); } });
     });
     st.players.forEach((p) => {
-      ageGlory(st, p).forEach(([name, n]) => score(p, name, n, name));
+      if (!p.out) ageGlory(st, p).forEach(([name, n]) => score(p, name, n, name));
       rep.sides[p.index].total = p.glory;
     });
     st.reports.push(rep);
     if (!final) { startAge(st, st.age + 1); return; }
     st.status = 'over'; st.pending = [];
-    const [a, b] = st.players;
-    st.winner = a.glory !== b.glory ? (a.glory > b.glory ? 0 : 1) : a.strength !== b.strength ? (a.strength > b.strength ? 0 : 1) : null;
+    const [a, b] = alive(st).sort((x, y) => y.glory - x.glory || y.strength - x.strength);
+    st.winner = a.glory === b.glory && a.strength === b.strength ? null : a.index;
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
+  const api = { alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

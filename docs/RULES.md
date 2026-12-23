@@ -13,12 +13,12 @@ Where all three are silent I made a provisional call, marked **[P]**. Most of th
 
 ## Turn
 
-Eight rounds per Age, three Ages, both players take one turn per round. Each round goes like this:
+2 to 4 players. Eight rounds per Age, three Ages, every player takes one turn per round, clockwise. Each round goes like this:
 
-1. Five cards are dealt.
+1. Cards are dealt to the market: **5** with 2 players, **4** with 3, **3** with 4.
 2. The first player takes a full turn and may recruit **one** market card and also reserve **one**.
-3. One more card is dealt. The second player takes a full turn with the same limits.
-4. Cards left over are discarded and the player with the most Glory goes first in the next round. If both have the same, the order swaps **[P]**. Round 1 of the game is drawn by lot.
+3. One more card is dealt at the start of each next player's turn, who takes a full turn with the same limits. So every round has 6 cards (`cardsPerRound` in `js/config.js`), and 8 rounds use exactly the 48 cards of an Age.
+4. Cards left over are discarded and the player with the most Glory goes first in the next round. If several have the same, the next of them clockwise after the last first player goes first **[P]**. Round 1 of the game is drawn by lot.
 
 Recruiting your own reserved cards does not count toward the limit: you may recruit any number of them, also one reserved this turn **[P]**. The limits are `recruitsPerTurn` and `reservesPerTurn` in `js/config.js`.
 
@@ -74,9 +74,11 @@ Attacks can happen in every round.
 - Each point of attack destroys one Defense die, starting from the end of the line. Destroyed dice go to the common pool. The printed 1 is never lost **[P]**.
 - A card whose Defense is not higher than the blow it takes (0 or less is left) is defeated and becomes the other player's trophy. One card, both or neither may fall. Example: 3/2 attacks 2/1, and both are defeated. Example: 2/1 attacks 1/3; the attacker is defeated and the defender survives as 1/1. Time dice left on a defeated card return to their owner's free pool, as do any other dice on white spaces; the rest go to the common pool **[P]**.
 - If the rival has no warrior, they lose 1 Strength for each point of attack. A spell does the same when they have no card with Ward.
-- **A player with 0 Strength loses the game at once.** Glory is not compared.
+- **With 3 or 4 players, each attacking card chooses its own target among all rivals [designer]:** any warrior of any rival, or the Strength of a rival who has no warriors. Each spell chooses in the same way among cards with Ward. Yellow swords and shields may also take a die from any rival's card.
+- **A player with 0 Strength loses the game at once.** Glory is not compared. With 3 or 4 players, that player is out: their cards leave the table, they take no more turns, and the others play on. The last player standing wins **[P]**.
+- With 3 or 4 players, only the player who is attacked may answer an attack with a quick action. At the end of a turn, each rival who was not asked yet is asked once **[P]**.
 - Warriors are the cards with a Defense line: Knights, Machines, Beasts and Warlords. Common cards and hybrids can attack each other.
-- Mages work the same way. Each yellow hand completed on a Spell attacks with 1, right after the other benefits. The target loses one Ward die; with no Ward dice it is defeated; with no such card the rival loses 1 Strength. The number of dice placed does not matter. Two yellow hands completed together attack one target with 2 **[P]**. A spell can attack cards with a Ward line: Mages, Beasts and Alchemists. The defending card strikes back with 1, against the caster's Ward (`spellStrikeBack` in `js/config.js`).
+- Mages work the same way. Each yellow hand completed on a Spell attacks with 1, right after the other benefits. The target loses one Ward die; with no Ward dice it is defeated; with no such card the rival loses 3 Strength (`spellStrength` in `js/config.js`). The number of dice placed does not matter. Two yellow hands completed together attack one target with 2 **[P]**. A spell can attack cards with a Ward line: Mages, Beasts and Alchemists. Nothing strikes back at a spell **[designer]**.
 - Workers and Engineers are never attacked.
 - A Mage's lightning group is a quick action for any turn. It works once per round: on your own turn, after the groups before it, or on the rival's turn. There you are asked when they attack, or else once before they end the turn **[P]**. A yellow hand in it attacks with 1 on that turn too **[P]**.
 
@@ -85,7 +87,7 @@ Attacks can happen in every round.
 - Each player starts with 30 Strength (a full track) and 0 Glory.
 - Strength never goes above 30. Each point gained above 30 becomes 1 Glory at once, as dice with no room in the active pool do **[designer]** (`gloryPerExtraStrength` in `js/config.js`).
 - A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, quick actions and gained dice. Glory never goes below 0.
-- Reserving is the one exception **[ASSUMPTION]**: a player short of Glory may still reserve and pays only the Glory they have. The reserved card stays face up beside its owner, with the paid dice on its lock spaces, so both players can see it. When it is recruited, those dice go back to the common pool.
+- Reserving is the one exception **[ASSUMPTION]**: a player short of Glory may still reserve and pays only the Glory they have. The reserved card stays face up beside its owner, with the paid dice on its lock spaces, so all players can see it. When it is recruited, those dice go back to the common pool.
 - A player cannot pay their last Strength, because 0 Strength loses the game **[P]** (`keepStrength` in `js/config.js`).
 
 ## Symbols
@@ -103,7 +105,7 @@ Attacks can happen in every round.
 | Circular arrow in the first summoning space (Dara, Nia, Derrik) | Reroll one die of that colour when you summon the card **[P]** |
 | Die with ? | Set one die of that colour (grey: any) to any value |
 | White hand / sword / shield | Add one Ward (blue) / Attack (red) / Defense (red) die from the common pool to the next space of that line on one of your cards, with a value that fits. The space's penalty is paid and its benefit earned, as for any other die. For Ward you choose the value if several fit. |
-| Yellow hand | Attack with 1: a rival card loses one Ward die, or is defeated if it has none; with no such card the rival loses 1 Strength. |
+| Yellow hand | Attack with 1: a rival card loses one Ward die, or is defeated if it has none; with no such card the rival loses 3 Strength. |
 | Yellow sword / shield | Remove one Attack / Defense die from a rival card you choose **[P: you choose]**. The printed 1 cannot be removed. |
 | White gears | Add one yellow die to the next Construct space of one of your cards, with a value that fits. The space's penalty is paid and its benefit earned. |
 | Gears with an arrow | Refresh: empty one Construct row on one of your cards |
@@ -127,9 +129,9 @@ When the free pool is rolled, each die over the limit of its colour is exchanged
 
 - One card is dealt at the start of round 1 and one at the start of round 5 of every Age.
 - Each card has three lines, one of each type, in a different order. Its slot on the board shows line 1 in Age I, line 2 in Age II and line 3 in Age III.
-- **Edict:** a rule for both players, from when it is dealt until the Age ends.
+- **Edict:** a rule for all players, from when it is dealt until the Age ends.
 - **Challenge:** the first player to do it gets the reward. "From now on" counts from when the card is dealt **[P]**.
-- **Achievement:** scored when the Age ends. Players who are equal both score **[P]**.
+- **Achievement:** scored when the Age ends. Players who are equal all score **[P]**.
 - Challenges and Achievements give 4 / 6 / 8 Glory by Age **[P]**. The texts of all 36 lines (12 cards) are **[P]**; they are in `js/cards.js`.
 
 ## When an Age ends
@@ -142,8 +144,8 @@ When the free pool is rolled, each die over the limit of its colour is exchanged
 
 ## How the game ends
 
-- A player with 0 Strength loses at once. Glory is not compared.
-- Otherwise the most Glory after Age III wins. After the three steps above, add:
+- A player with 0 Strength loses at once. Glory is not compared. The last player standing wins.
+- Otherwise the most Glory among the players still in the game after Age III wins. After the three steps above, add:
   - 2 Glory for each Strength left;
   - **Battle Glory:** each trophy gives its Glory once.
 - Ties go to the higher Strength **[P]**.

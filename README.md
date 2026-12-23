@@ -2,7 +2,7 @@
 
 <a href="https://filip-kocho.github.io/cardice/"><img src=".github/assets/banner.png" alt="Cardice: Command the Ages of Power" width="100%"></a>
 
-<a href="https://filip-kocho.github.io/cardice/"><img src="https://img.shields.io/badge/Play-in%20your%20browser-ff9d5c?style=flat-square&labelColor=1a1030" alt="Play in your browser"></a> <img src="https://img.shields.io/badge/Players-1%E2%80%932-4b3b73?style=flat-square&labelColor=1a1030" alt="Players: 1–2"> <img src="https://img.shields.io/badge/Built%20with-JavaScript-4b3b73?style=flat-square&labelColor=1a1030" alt="Built with: JavaScript"> <img src="https://img.shields.io/badge/Status-in%20playtesting-4b3b73?style=flat-square&labelColor=1a1030" alt="Status: in playtesting">
+<a href="https://filip-kocho.github.io/cardice/"><img src="https://img.shields.io/badge/Play-in%20your%20browser-ff9d5c?style=flat-square&labelColor=1a1030" alt="Play in your browser"></a> <img src="https://img.shields.io/badge/Players-1%E2%80%934-4b3b73?style=flat-square&labelColor=1a1030" alt="Players: 1–4"> <img src="https://img.shields.io/badge/Built%20with-JavaScript-4b3b73?style=flat-square&labelColor=1a1030" alt="Built with: JavaScript"> <img src="https://img.shields.io/badge/Status-in%20playtesting-4b3b73?style=flat-square&labelColor=1a1030" alt="Status: in playtesting">
 
 **[Play now](https://filip-kocho.github.io/cardice/)** · [How to play](#how-to-play) · [Run it yourself](#run-it-yourself) · [Development](#development)
 
@@ -16,10 +16,10 @@ Before kingdoms, before magic, before the rise of civilization, there was the Ca
 
 Roll red, blue and yellow dice and spend them to recruit cards from a shared market and summon them to your side. The dice you summon a card with decide how long it stays, so every roll is a choice between power now and time later. Place dice to attack, defend, cast spells and build. After three Ages of eight rounds, the player with the most Glory wins.
 
-| Players | 1–2 |
+| Players | 1–4 |
 | --- | --- |
 | **Type** | Dice, Card strategy |
-| **Ways to play** | Shared screen, for two players<br>Computer player<br>Online with a friend, using a room code |
+| **Ways to play** | Shared screen, for 2 to 4 players<br>Against 1 to 3 computer players<br>Online with up to 3 friends, using a room code |
 | **Built with** | JavaScript, HTML, CSS |
 
 ## Screenshots
@@ -33,7 +33,7 @@ Roll red, blue and yellow dice and spend them to recruit cards from a shared mar
 - Eight powers, from Workers and Knights to Beasts and Warlords
 - Dice are your currency, your weapons and your time
 - Illustrated cards that grow stronger across three Ages
-- Play the computer, a friend on the same screen, or a friend online with a room code
+- 2 to 4 players: against the computer, with friends on the same screen, or online with a room code
 
 ## How to play
 
@@ -49,7 +49,7 @@ Full rules: [docs/RULES.md](docs/RULES.md), or **How to play** inside the game.
 
 The quickest way is to **[play online](https://filip-kocho.github.io/cardice/)**. To run your own copy:
 
-Download or clone the repository and open `index.html` in a browser. There is nothing to install, and it works without an internet connection. Only online play with a friend needs a connection.
+Download or clone the repository and open `index.html` in a browser. There is nothing to install, and it works without an internet connection. Only online play with friends needs a connection.
 
 ## Development
 

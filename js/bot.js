@@ -15,14 +15,15 @@
   const useCost = (st, d, turns) => (roundsLeft(st) ? Math.min(turns, roundsLeft(st)) * 0.16 + 0.05 * d.v + 0.05 : 0.02);
   const life = (u) => u.summon.length + 1; // turns left, this one included
   const space = (p) => sum(E.COLORS.map((c) => Math.max(0, p.maxDice[c] - [...p.dice, ...p.free].filter((d) => d.c === c).length))); // dice that still fit in the active pool
-  const maxAttack = (st, p) => Math.max(0, ...p.units.map((u) => E.attackOf(u)));
+  const maxAttack = (us) => Math.max(0, ...us.map((u) => E.attackOf(u)));
+  const against = (st, p) => E.rivals(st, p).flatMap((o) => o.units); // every card of every rival
 
   // what it is worth to go from one Strength to another: the last points are precious, because 0 loses the game
   const might = (st, s) => (s <= 0 ? -1000 : (roundsLeft(st) ? TUNE.str : CFG.gloryPerStrength) * s - TUNE.fear / s);
   const pay = (st, p, n) => (n ? might(st, p.strength) - might(st, p.strength - n) : 0);
 
   function fxValue(st, p, f) {
-    const o = st.players[1 - p.index], w = dieWorth(st);
+    const w = dieWorth(st);
     switch (f.t) {
       case 'glory': return f.n;
       case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n)) - might(st, p.strength) + Math.max(0, p.strength + f.n - CFG.maxStrength) * CFG.gloryPerExtraStrength;
@@ -47,13 +48,13 @@
 
   // gain from hitting a card with `power`
   function hitValue(st, p, t, power, how, u) { // u: the card that attacks
-    const o = st.players[1 - p.index];
-    if (t.id === 'player') return might(st, o.strength) - might(st, o.strength - power * (how === 'spell' ? CFG.spellStrength : 1));
+    const o = E.victim(st, p, t.id), lead = st.players.length > 2 && E.rivals(st, p).every((x) => x.glory <= o.glory) ? 1.2 : 1; // among several rivals, rather the one with the most Glory
+    if (E.struck(st, p, t.id)) return lead * (might(st, o.strength) - might(st, o.strength - power * (how === 'spell' ? CFG.spellStrength : 1)));
     const g = E.guardOf(t, how), prize = (x, by) => 3 * byId[x.id].glory + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
     const back = E.backOf(t, how), own = E.guardOf(u, how); // both strike at once
-    return (power >= g ? prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));
+    return (power >= g ? lead * prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));
   }
-  const foes = (st, p, how) => { const ts = E.targets(st, p, how); return ts.length ? ts : [{ id: 'player' }]; };
+  const foes = (st, p, how) => E.aims(st, p, how).map((id) => { const o = E.ownerOf(st, id); return o ? E.unitOf(o, id) : { id }; });
   const bestTarget = (st, p, power, how, u) => foes(st, p, how).map((t) => ({ t, v: hitValue(st, p, t, power, how, u) })).sort((a, b) => b.v - a.v)[0];
 
   // every distinct legal way to add dice to an action; linked spaces are kept in rising order to avoid repeats
@@ -92,7 +93,7 @@
   function bestActivate(st, p, id, t, k = 1) {
     const card = byId[id], track = card.tracks[t], u = E.unitOf(p, id), spaces = u.tracks[t];
     const dice = p.dice.filter((d) => E.fits(card.abilityDice, d)).sort((a, b) => a.v - b.v);
-    const o = st.players[1 - p.index], turns = life(u), danger = Math.max(maxAttack(st, o), o.units.some((x) => E.hasLine(x.id, ['attack', 'spell'])) ? 2 : 1) + 1; // equal numbers defeat the card too
+    const them = against(st, p), turns = life(u), danger = Math.max(maxAttack(them), them.some((x) => E.hasLine(x.id, ['attack', 'spell'])) ? 2 : 1) + 1; // equal numbers defeat the card too
     const guard = CFG.printedValue + E.lineDice(u, ['defense', 'ward']).length;
     const front = !E.BACK.includes(card.faction);
     const list = [];
@@ -147,7 +148,7 @@
     ['attack', 'spell'].forEach((how) => { // someone must stand between the rival and our Strength
       if (!E.hasLine(card.id, [how === 'spell' ? 'ward' : 'defense'])) return;
       const cover = p.units.filter((u) => E.guardOf(u, how)).reduce((n, u) => Math.max(n, u.summon.length), 0), more = Math.max(0, Math.min(t, 4) - cover); // turns it protects beyond what is there
-      const o = st.players[1 - p.index], threat = how === 'attack' ? maxAttack(st, o) || 0.4 : o.units.some((u) => E.hasLine(u.id, ['spell'])) ? CFG.spellStrength : 0.1;
+      const them = against(st, p), threat = how === 'attack' ? maxAttack(them) || 0.4 : them.some((u) => E.hasLine(u.id, ['spell'])) ? CFG.spellStrength : 0.1;
       v += TUNE.guard * more * Math.min(3, pay(st, p, Math.min(threat, p.strength - 0.5)));
     });
     return v;
@@ -273,7 +274,7 @@
   // ---------------------------------------------------------------- choices
   function choose(st) {
     memo = new Map();
-    const q = st.pending[0], p = st.players[q.p], o = st.players[1 - q.p], skip = { type: 'choose', skip: true };
+    const q = st.pending[0], p = st.players[q.p], skip = { type: 'choose', skip: true };
     const want = (c) => wantOf(p, c);
     switch (q.t) {
       case 'gain': {
@@ -333,7 +334,7 @@
   const bolts = (p, r) => { const { from, to, sum: want } = r.t.thunder; return E.sets(p.dice.filter((d) => E.fits(byId[r.unit.id].abilityDice, d)), to - from + 1, want ? [want] : null); };
   function react(st, p, q) { // save a card, or use a quick action that is worth its Glory
     if (!q.battle) return quick(st, p);
-    const b = q.battle, t = E.unitOf(p, b.target), a = E.unitOf(st.players[1 - p.index], b.from), spell = b.how === 'spell';
+    const b = q.battle, t = E.unitOf(p, b.target), a = E.unitOf(st.players[b.by === undefined ? 1 - p.index : b.by], b.from), spell = b.how === 'spell';
     if (!t) return null;
     const power = spell ? b.power : E.attackOf(a), line = spell ? 'ward' : 'defense', short = power - E.guardOf(t, b.how) + 1; // it must be higher to hold
     if (short <= 0) return null;
