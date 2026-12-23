@@ -771,6 +771,43 @@ test('3 players: after Age III a player who is out cannot win', () => {
   assert.equal(st.status, 'over'); assert.equal(st.winner, 2);
 });
 
+test('the Computer counts Edicts, Challenges and Achievements', () => {
+  const set = (g, ...ids) => { g.st.bonuses = ids.map((id) => ({ id, card: 'x', claimed: null, base: g.st.players.map((p) => [p.summoned.length, p.trophies.length]) })); return g; };
+  const net = (o, type, ids, prep = () => {}) => { const g = set(rig(o), ...ids); prep(g); g.st.phase = PHASE[type]; return Bot.suggest(g.st, type, type === 'summon' ? g.p.hand[0] : g.p.units[0].id, 1)[0].net; };
+  const beast = { dice: 'R6 R4 B3', hand: ['Bloodfang'], rivalDice: '' }, fight = { units: ['Sir Aldric: R1 R1 / R1 R1 / R1'], rival: ['Sir Baldwin: R1'], rivalDice: '', dice: '' };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  near(net(beast, 'summon', ['crowns']) - net(beast, 'summon', []), 3);
+  near(net(fight, 'attack', ['war']) - net(fight, 'attack', []), 2);
+  near(net(fight, 'attack', ['blood']) - net(fight, 'attack', []), 4); // completes the Challenge
+  near(net(fight, 'attack', ['blood'], (g) => { g.st.bonuses[0].claimed = 1; }) - net(fight, 'attack', []), 0); // somebody else was first
+  const last = (g) => { g.st.round = 8; }, early = (g) => { g.st.round = 2; };
+  assert.ok(net(fight, 'attack', ['conquerors'], last) > net(fight, 'attack', [], last) + 1); near(net(fight, 'attack', ['conquerors'], early), net(fight, 'attack', [], early));
+});
+
+test('player order of the round: clockwise from the first player, without players who are out', () => {
+  const st = E.newGame({ seed: 1, first: 2, count: 4 }), ids = () => E.order(st).map((p) => p.index);
+  assert.deepEqual(ids(), [2, 3, 0, 1]); st.players[3].out = 101; assert.deepEqual(ids(), [2, 3, 0, 1], 'still shown in this round'); st.round = 2; assert.deepEqual(ids(), [2, 0, 1]);
+});
+
+test('Construct: several dice at once give every printed benefit, and what is not asked is reported', () => {
+  const kinds = (fx) => fx.flatMap((f) => (f.t === 'gain' ? [...f.dice].map(() => 'die') : [f.t])).sort().join();
+  CARDS.filter((c) => c.faction === 'engineer').forEach((c) => {
+    const i = c.tracks.findIndex((t) => t.kind.includes('construct')), slots = c.tracks[i].slots;
+    for (let first = 0; first < 6; first++) for (let n = 1; first + n <= 6; n++) {
+      const { st, p } = rig({}); p.glory = 30; p.free = []; p.units = [{ id: c.id, summon: dice('R1 R1'), tracks: c.tracks.map(() => Array(6).fill(null)), attacks: 0 }];
+      for (let k = 0; k < first; k++) p.units[0].tracks[i][k] = dice('Y' + (1 + k % 2))[0];
+      p.dice = Array.from({ length: n }, (_, k) => dice('Y' + (1 + (first + k) % 2))[0]); const max = JSON.stringify(p.maxDice);
+      assert.ok(act(st, 'activate', c.id, { track: i, dice: p.dice.map((d) => d.id) }).ok);
+      const got = [], want = slots.slice(first, first + n).flatMap((s) => s.fx), fixed = want.filter((f) => f.t === 'gain').flatMap((f) => [...f.dice]).filter((x) => x !== '*').join('');
+      assert.equal(st.receipt ? st.receipt.got : '', fixed, c.name);
+      if (JSON.stringify(p.maxDice) !== max) got.push('max');
+      while (st.pending.length) { const q = st.pending[0]; if (q.t === 'gain') E.apply(st, { type: 'choose', color: 'B' }); else { got.push(q.t); E.apply(st, { type: 'choose', skip: true }); } }
+      p.free.forEach(() => got.push('die'));
+      assert.equal(got.sort().join(), kinds(want), `${c.name}, ${n} dice from space ${first + 1}`);
+    }
+  });
+});
+
 test('full games: no die is in two places, 48 turns, decks run out, save/load is exact', async () => {
   const { Worker } = require('node:worker_threads');
   await Promise.all(Array.from({ length: 20 }, (_, i) => i * 3).map((from) => new Promise((ok, fail) => { // 60 games, three on each thread

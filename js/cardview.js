@@ -184,5 +184,5 @@
     return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${only}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on a rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 
-  root.View = { esc, ic, die, mini, cards, card, strip, lower, say, sayAll, explain, laurel, fist, signed, cn, pips };
+  root.View = { esc, ic, die, mini, cards, card, strip, lower, say, sayAll, diceWord, explain, laurel, fist, signed, cn, pips };
 })(window);

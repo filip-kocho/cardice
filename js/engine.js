@@ -141,6 +141,7 @@
   const fits = (colors, d) => colors === '*' || colors.includes(d.c);
   const alive = (st) => st.players.filter((p) => !p.out); // out: this player lost all Strength in a game of three or four
   const clockwise = (st, i) => st.players.map((_, k) => st.players[(i + 1 + k) % st.players.length]); // everyone, starting after player i
+  const order = (st) => clockwise(st, st.first - 1 + st.players.length).filter((p) => !p.out || p.out === roundNo(st)); // who plays when in this round
   const rivals = (st, p) => clockwise(st, p.index).filter((o) => o !== p && !o.out);
   // types that count together: a hybrid with its two commons, a Warlord with all hybrids
   const HYBRID = { machine: ['knight', 'engineer'], beast: ['knight', 'mage'], alchemist: ['mage', 'engineer'] };
@@ -458,6 +459,11 @@
   // ---------------------------------------------------------------- effects
   const ORDER = { take: -1, gain: 1, time: 4, add: 5, reroll: 6, set: 7, break: 8, refresh: 9 };
 
+  // what a player got without being asked, and which benefits nothing could take: the screen tells them
+  function receipt(st, p, src) {
+    if (!st.receipt || st.receipt.p !== p.index || st.receipt.src !== src) st.receipt = { p: p.index, src, got: '', lost: [] };
+    return st.receipt;
+  }
   // runs what needs no decision; returns the effects that do
   function run(st, p, fx, src) {
     const waiting = [], push = (q) => waiting.push({ ...q, p: p.index, src });
@@ -468,7 +474,7 @@
         case 'add': push({ t: 'add', c: f.c }); break;
         case 'max': p.maxDice[f.c] = CFG.raisedMaxDice; break;
         case 'break': push({ t: 'break', c: f.c }); break;
-        case 'gain': for (const c of f.dice) { if (c === '*') push({ t: 'gain' }); else gainDie(st, p, c); } break;
+        case 'gain': for (const c of f.dice) { if (c === '*') push({ t: 'gain' }); else { gainDie(st, p, c); receipt(st, p, src).got += c; } } break;
         case 'draw': if (st.discard.length > f.n) push({ t: 'take', n: f.n }); else takeCards(st, p, st.discard.slice()); break; // no more than you may take: all of them
         case 'time': for (let i = 0; i < f.n; i++) push({ t: 'time' }); break;
         case 'refresh': push({ t: 'refresh' }); break;
@@ -570,7 +576,7 @@
       if (q.t === 'roll') { st.pending.shift(); roll(st, st.players[q.p]); continue; }
       if (q.t === 'endTurn') { st.pending.shift(); finishTurn(st); return; }
       if (q.t === 'pass') { st.pending.shift(); nextTurn(st); return; } // the player whose turn it was has lost
-      if (!possible(st, q)) { st.pending.shift(); continue; }
+      if (!possible(st, q)) { st.pending.shift(); if (q.t !== 'react' && q.src) receipt(st, st.players[q.p], q.src).lost.push({ t: q.t === 'take' ? 'draw' : q.t, c: q.c, n: q.n || 1 }); continue; }
       if (q.t === 'react' && !(st.asked = st.asked || []).includes(q.p)) st.asked.push(q.p); // asked this turn
       break;
     }
@@ -747,6 +753,7 @@
     if (!r.ok) return r;
     const p = st.players[st.current], card = byId[a.id], plan = r.plan;
     if (a.type === 'choose') { applyChoice(st, a, plan); return r; }
+    st.receipt = null;
     if (a.type === 'endTurn') { // a quick action is possible on any turn: each rival is asked once, unless an attack already asked
       rivals(st, p).filter((o) => !(st.asked || []).includes(o.index)).forEach((o) => st.pending.push({ t: 'react', p: o.index, battle: null }));
       st.pending.push({ t: 'endTurn', p: p.index });
@@ -824,15 +831,15 @@
     log(st, p, `completes ${AGE_BONUSES.find((x) => x.id === id).name} (+${n} Glory).`);
   }
   const kinds = (p) => new Set(p.units.map((u) => byId[u.id].faction)), some = (p, fs) => fs.filter((f) => count(p, f)).length, MIXED = [...Object.keys(HYBRID), 'warlord'];
-  const CHALLENGE = { // s: types summoned and t: trophies won since the card was dealt
-    host: (p, s) => s.length >= 3, alliance: (p, s) => new Set(s).size >= 3, powers: (p) => some(p, ['knight', 'mage', 'engineer']) === 3, blood: (p, s, t) => t >= 1,
-    ritual: (p) => p.units.some((u) => u.tracks.some((x) => x.filter(Boolean).length >= 5)), union: (p, s) => s.filter((f) => HYBRID[f]).length >= 2, court: (p) => kinds(p).size >= 4, spoils: (p) => p.trophies.length >= 3,
-    crown: (p, s) => s.includes('warlord'), pair: (p) => some(p, Object.keys(HYBRID)) >= 2, conquest: (p, s, t) => t >= 2, wonder: (p) => p.units.some((u) => buildDice(u).length === 6),
+  const CHALLENGE = { // [needed, how many the player has]; s: types summoned and t: trophies won since the card was dealt
+    host: [3, (p, s) => s.length], alliance: [3, (p, s) => new Set(s).size], powers: [3, (p) => some(p, ['knight', 'mage', 'engineer'])], blood: [1, (p, s, t) => t],
+    ritual: [5, (p) => Math.max(0, ...p.units.flatMap((u) => u.tracks.map((x) => x.filter(Boolean).length)))], union: [2, (p, s) => s.filter((f) => HYBRID[f]).length], court: [4, (p) => kinds(p).size], spoils: [3, (p) => p.trophies.length],
+    crown: [1, (p, s) => s.filter((f) => f === 'warlord').length], pair: [2, (p) => some(p, Object.keys(HYBRID))], conquest: [2, (p, s, t) => t], wonder: [6, (p) => Math.max(0, ...p.units.map((u) => buildDice(u).length))],
   };
+  const progress = (b, p) => { const [s, t] = b.base[p.index]; return CHALLENGE[b.id][1](p, p.summoned.slice(s), p.trophies.length - t); };
   function challenges(st) {
     st.bonuses.forEach((b) => {
-      const f = CHALLENGE[b.id];
-      if (f && b.claimed === null) [st.players[st.current], ...rivals(st, st.players[st.current])].forEach((p) => { const [s, t] = b.base[p.index]; if (f(p, p.summoned.slice(s), p.trophies.length - t)) claim(st, b.id, p); });
+      if (CHALLENGE[b.id] && b.claimed === null) [st.players[st.current], ...rivals(st, st.players[st.current])].forEach((p) => { if (progress(b, p) >= CHALLENGE[b.id][0]) claim(st, b.id, p); });
     });
   }
   const retiredNow = (st, p) => p.retired.filter((id) => p.retiredIn[id] === st.age); // retired in this Age
@@ -908,7 +915,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
+  const api = { order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

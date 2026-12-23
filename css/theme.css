@@ -552,3 +552,12 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .howmany :checked+b{border-color:#b5761f;background:linear-gradient(#ffe39b,#f3b548);box-shadow:0 0 0 3px #f3b54873}
 .howmany :focus-visible+b{outline:3px solid var(--bronze);outline-offset:3px}
 .names .field[hidden]{display:none}
+
+/* player order in this round, beside the round counter */
+.order{list-style:none;margin:0 0 0 auto;padding:0;display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.order li{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 10px 3px 3px;border-radius:99px;border:1px solid var(--edge);background:#fffaf0;color:var(--ink);font:600 .88rem/1.1 var(--text)}
+.order i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--pc);color:#fff;font-style:normal;font-weight:700}
+.order span{max-width:8.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.order .now{background:var(--pc);border-color:var(--pc);color:#fff;box-shadow:0 0 0 2px #fff}.order .now i{background:#fff;color:var(--pc)}
+.order .done{opacity:.62}.order .out span{text-decoration:line-through}
+.msg.got{background:#e3f0dc;border:1px solid #9fc58c;color:#2f5a22}

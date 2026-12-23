@@ -92,6 +92,7 @@
     G.status === 'over' && !G.reports.length ? store.clear() : store.save();
     render();
     Fx.play(shot, JSON.parse(before), G, bottom().index !== mine);
+    if (!bot) tellReceipt(JSON.parse(before).receipt, mine);
     return true;
   }
   function say(t) { $('#live').textContent = t; }
@@ -114,6 +115,13 @@
   function note(t) { // a short notice that everyone can see, also read aloud
     say(t); let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
     el.textContent = t; el.className = 'on'; clearTimeout(noteTimer); noteTimer = setTimeout(() => { el.className = ''; }, 6000);
+  }
+  // dice that arrive without a question, and benefits that nothing could take, are always named
+  function tellReceipt(old, me) {
+    const r = G.receipt; if (!r || r.p !== me || !byId[r.src]) return;
+    const was = old && old.p === r.p && old.src === r.src ? old : { got: '', lost: [] }, got = r.got.slice(was.got.length), lost = r.lost.slice(was.lost.length);
+    const parts = [got ? `${V.diceWord(got)} added to your free pool.` : '', lost.length ? `Nothing can use: ${V.sayAll(lost).join(', ')}.` : ''].filter(Boolean);
+    if (parts.length) note(`${shortName(r.src)}: ${parts.join(' ')}`);
   }
   // a move: checked here first for a quick answer, then the host applies it to its own copy and sends the game to both screens
   function move(a) {
@@ -153,6 +161,7 @@
     if (G.status === 'over' && !online.host) Net.forget();
     render();
     if (before) Fx.play(shot, before, G, false);
+    if (before && !fresh) tellReceipt(before.receipt, online.seat);
     if (!was && myTurn()) { note(`${bottom().name}, your turn.`); Fx.sound('page'); }
   }
   function onHost(e) {
@@ -291,7 +300,7 @@
     }).join('');
     return `<section class="mb" aria-label="Main board">${cells.join('')}<div class="inner">
       <div class="market">${market}</div>
-      <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck<button class="lnk" data-act="pile" data-key="pile" title="Cards nobody took. Mages, Beasts, Alchemists and Warlords bring some of them back. Click to look at them">${G.discard.length} discarded</button></div></div>
+      <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}${turnOrder()}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck<button class="lnk" data-act="pile" data-key="pile" title="Cards nobody took. Mages, Beasts, Alchemists and Warlords bring some of them back. Click to look at them">${G.discard.length} discarded</button></div></div>
       <div class="ages a${G.age}">${ages}</div></div></section>`;
   }
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
@@ -347,6 +356,10 @@
   // laid out like PB.docx: fighters above, Workers and Engineers right, retired cards left, trophies below, hand underneath
   // the hidden side of a card in hand: only its Age shows
   const cardBack = (id) => `<div class="cardback a${byId[id].age}" role="img" aria-label="A card in hand, Age ${'I'.repeat(byId[id].age)}"><b>Cardice</b><i>${'I'.repeat(byId[id].age)}</i><small>Ages of Power</small></div>`;
+  // who goes first, second and so on in this round, beside the round counter
+  function turnOrder() {
+    return `<ol class="order" aria-label="Player order in this round">${E.order(G).map((p, i) => { const now = p.index === G.current && G.status === 'playing', done = !now && i < G.turnOfRound; return `<li class="${now ? 'now' : done ? 'done' : ''} ${p.out ? 'out' : ''}" style="${color(p)}" ${now ? 'aria-current="true"' : ''} title="${esc(p.name)} goes ${NTH[i]} this round${p.out ? ', but is out of the game' : now ? ' and is playing now' : done ? ' and has played' : ''}"><i>${i + 1}</i><span>${esc(p.name)}</span></li>`; }).join('')}</ol>`;
+  }
   // three or four players: every rival in short, and a click shows their board
   function rivalBar(top) {
     return `<nav class="rivals" aria-label="Your rivals">${others().map((p) => { const n = (how) => p.units.filter((u) => E.guardOf(u, how)).length; return `<button class="rivaltab ${p === top ? 'on' : ''} ${p.out ? 'out' : ''} ${actor() === p && G.status === 'playing' ? 'acting' : ''}" style="${color(p)}" data-act="seat" data-n="${p.index}" data-key="seat${p.index}" aria-pressed="${p === top}"><b>${esc(p.name)}</b>${p.out ? '<small>out of the game</small>' : `<span data-stat="g${p.index}" title="Glory">${ic('laurel')}${p.glory}</span><span data-stat="s${p.index}" title="Strength">${ic('fist')}${p.strength}</span><span title="Cards with Defense">${ic('defense')}${n('attack')}</span><span title="Cards with Ward">${ic('ward')}${n('spell')}</span>`}${actor() === p && G.status === 'playing' ? '<small>playing</small>' : ''}</button>`; }).join('')}</nav>`;
@@ -629,7 +642,8 @@
       const r = E.check(G, { type: 'choose', dice: picked, id: aim });
       body += `${!r.ok && picked.length ? `<div class="msg bad">${r.error}</div>` : ''}<div class="acts"><button class="btn main" data-act="choose" data-key="cho" ${r.ok ? '' : 'disabled'}>${{ reroll: 'Reroll', react: 'React' }[q.t]}</button></div>`;
     }
-    return `<h2>${h}</h2><p>${t}</p>${body}${q.t !== 'gain' && q.t !== 'value' ? '<button class="btn" data-act="skip" data-key="skip">' + (q.t === 'react' ? 'Do nothing' : 'Skip') + '</button>' : ''}${src ? `<p class="why">From ${esc(src.name)}${G.pending.length > 1 ? `; ${G.pending.length - 1} more to resolve` : ''}.</p>` : ''}`;
+    const r = G.receipt, got = r && r.p === p.index && r.src === q.src && r.got ? `<p class="msg got">Already added to your free pool: <b>${V.diceWord(r.got)}</b></p>` : '';
+    return `<h2>${h}</h2><p>${t}</p>${got}${body}${q.t !== 'gain' && q.t !== 'value' ? '<button class="btn" data-act="skip" data-key="skip">' + (q.t === 'react' ? 'Do nothing' : 'Skip') + '</button>' : ''}${src ? `<p class="why">From ${esc(src.name)}${G.pending.length > 1 ? `; ${G.pending.length - 1} more to resolve` : ''}.</p>` : ''}`;
   }
 
   // ------------------------------------------------------------ sheets
