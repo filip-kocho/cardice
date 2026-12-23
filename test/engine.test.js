@@ -575,11 +575,10 @@ test('reroll: single dice, or every die of one colour', () => {
   assert.ok(g.p.dice.filter((d) => d.c !== 'B').every((d) => d.v === 1), 'other colours are untouched');
 });
 
-test('the arrow in the first summoning space rerolls one die of that colour', () => {
+test('Dara, Nia and Derrik summon like every other Engineer, without a reroll', () => {
   const g = rig({ dice: 'Y5 Y5 Y1 R1', hand: ['Dara'] });
   assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 2) }).ok);
-  while (g.st.pending[0].t !== 'reroll') E.apply(g.st, { type: 'choose', skip: true });
-  assert.ok(!chk(g.st, { type: 'choose', dice: [g.ids[3]] }).ok); assert.ok(chk(g.st, { type: 'choose', dice: [g.ids[2]] }).ok);
+  assert.ok(!g.st.pending.some((q) => q.t === 'reroll'));
 });
 
 test('unused dice keep their values; returned dice are rolled at the start of the turn', () => {

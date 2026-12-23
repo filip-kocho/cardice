@@ -102,8 +102,6 @@ Attacks can happen in every round.
 | One die with a circular arrow | Reroll one die of that colour (grey: any colour). Two or three separate dice: reroll up to that many. |
 | Stacked dice with a circular arrow | Reroll every die of that colour (grey: choose one colour) |
 | Straight arrow into a die, in the first summoning space | Marks the summoning price. No effect of its own. |
-| Circular arrow in the first summoning space (Dara, Nia, Derrik) | Reroll one die of that colour when you summon the card **[P]** |
-| Die with circular arrows | Reroll one die of that colour (grey: any). Drawn as a stack: shuffle (reroll) every die of one colour |
 | Die with ? | Set one die of that colour (grey: any) to any value |
 | White hand / sword / shield | Add one Ward (blue) / Attack (red) / Defense (red) die from the common pool to the next space of that line on one of your cards, with a value that fits. The space's penalty is paid and its benefit earned, as for any other die. For Ward you choose the value if several fit. |
 | Yellow hand | Attack with 1: a rival card loses one Ward die, or is defeated if it has none; with no such card the rival loses 3 Strength. |

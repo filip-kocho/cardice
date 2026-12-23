@@ -794,7 +794,7 @@
       p.summoned.push(card.faction);
       glory(st, p, card.glory, 'Summoned cards'); // at once [RULE]
       log(st, p, `summons ${card.name} (+${card.glory} Glory).`);
-      st.pending.push(...run(st, p, [...plan.bonus, ...plan.fx, ...(card.anchorReturns ? [{ t: 'reroll', c: card.summon[0], n: 1 }] : [])], card.id));
+      st.pending.push(...run(st, p, [...plan.bonus, ...plan.fx], card.id));
       if (edict(st, 'gates') && HYBRID[card.faction]) gainDice(st, p, '*', card.id);
     } else if (a.type === 'activate') {
       const unit = unitOf(p, card.id), track = card.tracks[a.track], spaces = unit.tracks[a.track];

@@ -110,7 +110,7 @@
     const reserve = c.reserve ? `<div class="reserve ${on('reserve')}" ${zone('reserve')}>
       ${Array.from({ length: c.reserve.dice }, (_, i) => `<span class="slot s-any">${put('reserve', i) || ic('lock')}</span>`).join('')}
       ${laurel('−' + c.reserve.glory)}${c.reserveFx.map(fxWord).join('')}</div>` : '';
-    const summon = c.summon.map((x, i) => `<span class="slot ${tint(x)}">${put('summon', i) || (i === 0 ? ic(c.anchorReturns ? 'refresh' : 'anchor') : '')}</span>`).join('')
+    const summon = c.summon.map((x, i) => `<span class="slot ${tint(x)}">${put('summon', i) || (i === 0 ? ic('anchor') : '')}</span>`).join('')
       + c.summonPenalty.map((s, i) => `<span class="slot s-any opt">${put('summon', ns + i) || (s.fx ? ic('construct') : fist('−' + s.s))}</span>`).join('');
     const bonus = `<span>${c.bonus.map(fxWord).join('')}</span>`;
     const art = c.art ? `<img src="assets/art/${c.art}.jpg" alt="" draggable="false">` : `<span class="noart">${ic('warlord')}${c.placeholder ? '<small>placeholder</small>' : ''}</span>`;
@@ -168,7 +168,7 @@
     if (zone === 'attack') return 'Its strength is the 1 printed on the card plus the dice on its Attack. Choose a rival warrior (with several rivals, each card may attack a different one). Both cards strike at once: your Attack against its Defense, and its Attack against yours. Each point destroys one Defense die. A card whose Defense (1 printed plus its dice) is not higher than the blow is defeated and becomes the other player’s trophy. A rival with no warriors loses that much Strength instead, and with 0 Strength they lose the game. Your Attack dice stay.';
     if (zone === 'recruit') return `${c.faction === 'warlord' ? 'Pay one red, one blue, one yellow and two more dice of any colour.' : `Pay ${c.recruit.length} ${cols} ${c.recruit.length > 1 ? 'dice' : 'die'}; any values.`}${c.recruitGlory.length ? ` Extra dice of any colour earn ${c.recruitGlory.map((g) => '+' + g).join(' / ')} Glory.` : ''} All of these dice go to the common pool.`;
     if (zone === 'reserve') return `Costs ${c.reserve.dice} ${c.reserve.dice > 1 ? 'dice' : 'die'} of any colour and ${c.reserve.glory} Glory.${c.reserveFx.length ? ` You get at once: ${sayAll(c.reserveFx).join(', ')}.` : ''} The card waits for you: only you can recruit it, in any of your Recruit steps, for its normal price.`;
-    if (zone === 'summon') return `The dice must total exactly ${c.summonValue}. ${c.faction === 'warlord' ? 'Two dice of each colour.' : `${c.summon.length} ${cols} dice first; extra dice of any colour cost Strength.`} These become its time dice: it spends one at the end of each of your turns, so more dice keep it in play longer. Each one spent returns to your free pool.${c.anchorReturns ? ` The arrow in the first space lets you reroll one ${cols} die.` : ''}`;
+    if (zone === 'summon') return `The dice must total exactly ${c.summonValue}. ${c.faction === 'warlord' ? 'Two dice of each colour.' : `${c.summon.length} ${cols} dice first; extra dice of any colour cost Strength.`} These become its time dice: it spends one at the end of each of your turns, so more dice keep it in play longer. Each one spent returns to your free pool.`;
     const track = c.tracks[+zone.slice(-1)], bs = track.slots.map((s) => s.b);
     const steps = track.slots.map((s, i) => {
       const r = s.fx.map(say), pen = [s.g ? `−${s.g} Glory` : '', s.s ? `−${s.s} Strength` : ''].filter(Boolean);

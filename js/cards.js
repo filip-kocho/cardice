@@ -139,7 +139,7 @@
       summon: Array(age + 1).fill(f.dice),
       summonPenalty: Array.from({ length: 5 - age }, (_, i) => ({ s: i + 1 })),
       reserve: { dice: f.dice.length === 2 ? 2 : 1, glory },
-      abilityDice: f.dice, anchorReturns: false, income: null, art: null,
+      abilityDice: f.dice, income: null, art: null,
     }, extra));
   }
   // summon bonus: a list of effects, paid once when the card is summoned; it grows with the recruit dice [designer]
@@ -180,16 +180,15 @@
     tracks: [spell(sh, mins, e), ward(age + 1)] }));
 
   // ENGINEERS  [age, r, sv, glory, name, bonus dice, tool shape, sums, "?" colours, construct gains, extra]
-  const ret = { anchorReturns: true };
   [[1,1,7,3,'Garrik the Gearhand','R',1,[7,6,5],'BY',['***','RR']],[1,1,8,3,'Elwin Sparksmith','B',1,[7,6,5],'YR',['RRR','BB']],
    [1,1,9,4,'Tessa the Ironwright','Y',1,[6,5,4],'RB',['BBB','**']],[1,1,10,4,'Voren Cogwhistle','R',1,[6,5,4],'YR',['BBB','**']],
    [1,1,11,5,'Rurik the Brass-Touched','B',1,[5,4,3],'RB',['***','RR']],[1,1,12,5,'Milo the Tinkerer','Y',1,[5,4,3],'BY',['RRR','BB']],
    [1,2,7,3,'Joren Boltgrip','B*',2,[10,9],'BY',['**B','RR']],[1,2,8,3,'Kara Steamfuse','Y*',2,[10,9],'RY',['**R','BB']],
-   [1,2,9,3,'Felix the Riveter','R*',2,[9,8],'BR',['RRB','**']],[1,2,10,3,'Dara the Copper-Eyed','BB',2,[9,8],'RY',['BB*','RR'],ret],
+   [1,2,9,3,'Felix the Riveter','R*',2,[9,8],'BR',['RRB','**']],[1,2,10,3,'Dara the Copper-Eyed','BB',2,[9,8],'RY',['BB*','RR']],
    [1,2,11,4,'Torren Sprocketweaver','RR',2,[8,7],'BR',['**R','BB']],
-   [1,2,12,5,'Nia the Mechanist','YY',2,[8,7],'YB',['RRB','**'],{ anchorReturns: true, summonPenalty: [{ s: 1 }, { s: 2 }, { s: 3 }, { s: 0, fx: [K] }] }],
+   [1,2,12,5,'Nia the Mechanist','YY',2,[8,7],'YB',['RRB','**'],{ summonPenalty: [{ s: 1 }, { s: 2 }, { s: 3 }, { s: 0, fx: [K] }] }],
    [2,2,13,4,'Cedric the Ironmind','**',2,[10,9],'**'],[2,2,14,4,'Brenna the Clockmaker','**',2,[10,9],'**'],
-   [2,2,15,5,'Oswin the Arcane Mechanist','**',2,[9,8],'**'],[2,2,15,5,'Derrik the Siegewright','**',2,[9,8],'**',null,ret],
+   [2,2,15,5,'Oswin the Arcane Mechanist','**',2,[9,8],'**'],[2,2,15,5,'Derrik the Siegewright','**',2,[9,8],'**'],
    [2,3,16,6,'Zara the Steel Architect','BRY',3,[8,7]],[2,3,16,6,'Thalric the Automancer','BR*',3,[8,7]],
    [2,3,17,7,'Edris the Forgebinder','BY*',3,[8,7]],[2,3,18,8,'Magnus the Steamforged','RY*',3,[7,6]],
    [3,3,19,7,'Halric the Titan-Crafter','B**',3,[10,9]],[3,3,20,8,'Sylva the Ethermechanic','R**',3,[10,9]],
