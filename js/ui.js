@@ -14,6 +14,7 @@
   let aim = null;               // rival card chosen for an attack or a spell strike, or own card to replace
   let sheet = null;             // 'rules' | 'cards' | 'log' | 'new' | 'credits'
   let page = 0, cat = { tab: 'knight', age: 0, pick: null }, listTop = 0; // what is open in How to play and in the catalog
+  let pile = { tab: 'all', open: false }; // the discard pile: which cards are shown, and whether it has opened for this choice
   let undo = null;              // snapshot before the last action that rolled nothing
   let lastDice = {};            // for the roll animation
   let timer = null, doing = '';
@@ -260,7 +261,7 @@
     }).join('');
     return `<section class="mb" aria-label="Main board">${cells.join('')}<div class="inner">
       <div class="market">${market}</div>
-      <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck<small title="Cards nobody took. Mages, Beasts, Alchemists and Warlords bring some of them back">${G.discard.length} discarded</small></div></div>
+      <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck<button class="lnk" data-act="pile" data-key="pile" title="Cards nobody took. Mages, Beasts, Alchemists and Warlords bring some of them back. Click to look at them">${G.discard.length} discarded</button></div></div>
       <div class="ages a${G.age}">${ages}</div></div></section>`;
   }
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
@@ -400,14 +401,14 @@
     if (a.type === 'trade') return { strength: 'Trade 2 Glory for 1 Strength. At 0 Strength you lose.', die: `Trade 1 Strength for a ${E.COLOR_NAME[a.color]} die. It is rolled this turn.`, glory: 'Trade your free dice for Glory. You will not need them again.', reroll: 'Pay 1 Glory to reroll the marked die. It may give you the exact number you need.' }[a.kind];
     if (a.type === 'nextPhase') return keep ? `Go on to the next step. Keep your dice to ${keep}.` : 'Go on to the next step. Nothing here is worth its dice now.';
     if (a.type === 'endTurn') return 'End your turn. Nothing more is worth doing.';
-    if (a.type === 'choose') return a.skip ? 'Skip it. It would not help you now.' : a.color ? `Take ${E.COLOR_NAME[a.color]}.` : a.value ? (a.die ? `Set the marked die to ${a.value}.` : `Choose ${a.value}.`) : a.id ? `Choose ${esc(shortName(a.id))}.` : 'Use the marked dice.';
+    if (a.type === 'choose') return a.skip ? 'Skip it. It would not help you now.' : a.cards ? `Take ${a.cards.map((id) => esc(shortName(id))).join(', ')}.` : a.color ? `Take ${E.COLOR_NAME[a.color]}.` : a.value ? (a.die ? `Set the marked die to ${a.value}.` : `Choose ${a.value}.`) : a.id ? `Choose ${esc(shortName(a.id))}.` : 'Use the marked dice.';
     const t = did(a); return `${t.charAt(0).toUpperCase() + t.slice(1)}${a.dice && a.dice.length ? ' with the marked dice' : a.target ? `: target ${a.target === 'player' ? 'your rival’s Strength' : esc(shortName(a.target))}` : ''}.${x.net < 0 ? ' It costs more than it gives, so you may want to wait.' : ''}`;
   }
   function showHint() { // put the idea on the table; the player still confirms it
     const a = hint.list[hint.i].action; if (!a) return;
     picked = []; aim = null; trade = null;
     if (a.type === 'trade') { sel = null; if (a.kind !== 'strength') trade = a.kind; if (a.die) picked = [a.die]; return; }
-    if (a.type === 'choose') { picked = a.dice ? a.dice.slice() : a.die ? [a.die] : []; if (a.id && G.pending[0].t === 'react') aim = a.id; return; }
+    if (a.type === 'choose') { picked = a.cards ? a.cards.slice() : a.dice ? a.dice.slice() : a.die ? [a.die] : []; if (a.id && G.pending[0].t === 'react') aim = a.id; return; }
     if (a.type === 'nextPhase' || a.type === 'endTurn') { sel = null; return; }
     sel = { id: a.id, zone: a.type === 'activate' ? 'track' + a.track : a.type }; picked = (a.dice || []).slice(); aim = a.target || a.strike || a.replace || null;
   }
@@ -552,6 +553,7 @@
     time: () => [`Gain Time${more('time')}`, 'Choose one of your cards. A die from the common pool goes on its next summon space, so it stays in play one turn longer. A penalty printed on that space is paid.'],
     add: (q) => [`Gain one ${V.cn[q.c]}`, `Choose one of your cards. A die from the common pool goes on its next ${V.cn[q.c]} space, with a value that fits. A penalty printed on that space is paid.`],
     value: (q) => [`Choose the ${V.cn[q.c]} value`, `This die goes on ${esc(shortName(q.id))}. The next dice must fit with it.`],
+    take: (q) => [`Take ${q.n > 1 ? `up to ${q.n} cards` : 'a card'}`, 'Choose from the discard pile: the cards nobody took. They go to your hand, free of charge.'],
     refresh: () => ['Refresh a Construct', `Choose one of your cards. Its Construct row is emptied, so you can earn its benefits again. Dice on grey spaces go to your free pool; dice on black spaces are spent.`],
     break: (q) => q.c === 'ward' ? ['The yellow hand attacks', 'Choose a rival card. It loses one Ward die; with no Ward dice it is defeated.'] : [`Remove one rival ${V.cn[q.c]}`, 'Choose a rival card. The last die of that line goes to the common pool.'],
     set: (q) => [`Set a ${q.c === '*' ? '' : E.COLOR_NAME[q.c] + ' '}die`, 'Click a die in your pool, then its new value.'],
@@ -574,6 +576,7 @@
     const cost = (x) => `${x.s ? `, −${x.s} Strength` : ''}${x.g ? `, −${x.g} Glory` : ''}`;
     const own = { time: () => [E.timeable(p), (u) => `${u.summon.length} Time left${cost(E.timeCost(u))}`], add: () => [E.addable(p, q.c), (u) => (q.c === 'construct' ? `${E.buildDice(u).length} built` : `${V.cn[q.c]} ${E.valueOf(u, q.c)}`) + cost(E.spot(u, q.c))], refresh: () => [E.refreshable(p), (u) => `${E.buildDice(u).length} of 6 built`] }[q.t];
     if (own) { const [us, note] = own(); body = `<div class="aims">${us.map((u) => aimBtn('pick', u, note(u))).join('')}</div>`; }
+    if (q.t === 'take') body = '<button class="btn main" data-act="pile" data-key="pileb">Choose cards</button>';
     if (q.t === 'break') body = `<div class="aims">${E.breakable(G, p, q.c).map((u) => aimBtn('pick', u, `${V.cn[q.c]} ${E.valueOf(u, q.c)}`)).join('')}</div>`;
     if (q.t === 'react') {
       const rs = E.reactions(G, p); if (!rs.some((x) => x.unit.id === aim)) aim = rs[0].unit.id;
@@ -628,12 +631,25 @@
     <p>${link('assets/art/CREDITS.txt', 'Every picture with its artist, source and license')}. License texts: ${link('assets/art/licenses/GPL-2.0.txt', 'GPL 2')}, ${link('assets/art/licenses/GPL-3.0.txt', 'GPL 3')}, ${link('https://creativecommons.org/licenses/by-sa/3.0/', 'CC BY-SA 3.0')}, ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.</p>
     <p><b>Sounds and music</b> (all CC0): Kenney, StarNinjas, rubberduck, JaggedStone, Kistol and RandomMind. ${link('assets/sounds/CREDITS.txt', 'Full list')}.</p>`;
 
+  const taking = () => (G && G.pending.length && G.pending[0].t === 'take' && myTurn() ? G.pending[0] : null);
+  function pileSheet() {
+    const q = taking(), has = Object.keys(FACTIONS).filter((f) => G.discard.some((id) => byId[id].faction === f)), list = G.discard.map((id) => byId[id]);
+    if (!has.includes(pile.tab)) pile.tab = 'all';
+    const tabs = ['all', ...has].map((f) => `<button role="tab" aria-selected="${pile.tab === f}" data-act="pileTab" data-tab="${f}" data-key="pt${f}" style="--f:${f === 'all' ? '#a3671f' : FACTIONS[f].color}">${f === 'all' ? '' : ic(f)}<span>${f === 'all' ? 'All' : FACTIONS[f].name}</span><small>${f === 'all' ? list.length : list.filter((c) => c.faction === f).length}</small></button>`).join('');
+    const shown = list.filter((c) => pile.tab === 'all' || c.faction === pile.tab).sort((a, b) => b.age - a.age || has.indexOf(a.faction) - has.indexOf(b.faction) || (a.no < b.no ? -1 : 1));
+    const grid = shown.map((c) => (q ? `<button class="catcard" data-act="pileCard" data-pick="${c.id}" data-key="pc${c.id}" aria-pressed="${picked.includes(c.id)}" aria-label="${c.no}, ${esc(c.name)}, Age ${'I'.repeat(c.age)}">${V.card(c.id)}</button>` : `<div class="catcard still">${V.card(c.id)}</div>`)).join('');
+    const got = picked.filter((id) => G.discard.includes(id));
+    return `<h2>${q ? (q.n > 1 ? `Take up to ${q.n} cards` : 'Take a card') : 'Discard pile'}</h2><p class="sub">${q ? `${q.src ? `From ${esc(byId[q.src].name)}. ` : ''}The cards you choose go to your hand, free of charge.` : 'Cards nobody took. The summon bonus of Mages, Beasts, Alchemists and Warlords lets you take some of them into your hand.'}</p>
+      <nav class="cattabs" role="tablist">${tabs}</nav><div class="bookbody" data-at="pile${pile.tab}"><div class="catgrid">${grid || '<p class="empty">No cards here yet. Cards left in the market at the end of a round come here.</p>'}</div></div>
+      ${q ? `<div class="pilebar"><p aria-live="polite"><b>${got.length} of ${q.n}</b> ${got.map((id) => esc(shortName(id))).join(', ')}</p><button class="btn" data-act="shut" data-key="shut">Look at the table</button><button class="btn main" data-act="takeCards" data-key="take" ${got.length ? '' : 'disabled'}>${got.length > 1 ? `Take ${got.length} cards` : 'Take the card'}</button></div>` : ''}`;
+  }
   function modal() {
     const m = $('#modal'), old = m.querySelector('.bookbody'), bar = m.querySelector('.cattabs,.chapters');
     const at = old ? [old.dataset.at, old.scrollTop, bar.scrollLeft] : ['', 0, 0], was = m.innerHTML !== '', key = m.contains(document.activeElement) && document.activeElement.dataset.key;
     let html = '', size = '', btn = '<button class="btn main" data-act="shut" data-key="shut">Close</button>';
     if (G && G.reports.length) { html = reportSheet(G.reports[0]); btn = `<button class="btn main" data-act="report" data-key="rep">${G.reports[0].final ? 'See the board' : 'Continue'}</button>`; }
     else if (sheet === 'rules' || sheet === 'cards') { size = 'wide'; btn = ''; html = sheet === 'rules' ? Guide.how(page) : Guide.catalog(cat); }
+    else if (sheet === 'pile') { size = 'wide'; html = pileSheet(); if (taking()) btn = ''; }
     else if (sheet === 'log') html = logSheet();
     else if (sheet === 'credits') html = creditsSheet();
     else if (sheet === 'new') { size = 'narrow'; html = '<h2>Leave this game?</h2><p>Your saved game will be replaced when you start another.</p>'; btn = '<div class="acts"><button class="btn" data-act="shut">Keep playing</button><button class="btn main" data-act="home">Leave</button></div>'; }
@@ -647,7 +663,7 @@
     }
     const back = key && m.querySelector(`[data-key="${CSS.escape(key)}"]:not(:disabled)`);
     if (back) back.focus({ preventScroll: true });
-    else if (html && (!was || key)) m.querySelector('.btn.main').focus({ preventScroll: true });
+    else if (html && (!was || key)) { const el = m.querySelector('.btn.main:not(:disabled)') || m.querySelector('.bookbody button, button'); if (el) el.focus({ preventScroll: true }); }
   }
 
   // ------------------------------------------------------------ the story, told on the painting
@@ -719,6 +735,9 @@
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
     if (key) { const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) el.focus({ preventScroll: true }); }
     lastDice = {}; me.dice.forEach((d) => { lastDice[d.id] = d.v; });
+    const q = taking();
+    if (!q) { if (pile.open && sheet === 'pile') sheet = null; pile.open = false; }
+    else if (!pile.open) { pile = { tab: 'all', open: true }; sheet = 'pile'; } // opens by itself, once for each choice
     modal(); runBot();
   }
 
@@ -780,6 +799,14 @@
     catPick(el) { listTop = $('.bookbody').scrollTop; cat.pick = el.dataset.pick; modal(); $('[data-key=cback]').focus({ preventScroll: true }); },
     catStep(el) { const l = Guide.shown(cat), x = l[l.findIndex((c) => c.id === cat.pick) + +el.dataset.n]; if (x) { cat.pick = x.id; modal(); } },
     catBack() { const was = cat.pick; cat.pick = null; modal(); $('.bookbody').scrollTop = listTop; const el = $(`[data-pick="${was}"]`); if (el) el.focus({ preventScroll: true }); },
+    pile() { sheet = 'pile'; modal(); },
+    pileTab(el) { pile.tab = el.dataset.tab; modal(); },
+    pileCard(el) {
+      const id = el.dataset.pick, q = taking(); if (!q) return;
+      picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...(q.n === 1 ? [] : picked), id].slice(-q.n); // one too many: the first one goes back
+      modal();
+    },
+    takeCards() { const cards = picked.slice(); sheet = null; act({ type: 'choose', cards }); },
     credits() { sheet = 'credits'; modal(); },
     log() { sheet = 'log'; modal(); },
     new() { if (G.status === 'over') { home(); modal(); } else { sheet = 'new'; modal(); } },
@@ -801,7 +828,7 @@
     beat() { if (beat < TALE.length - 1) { beat++; tell(); } else ON.leave(); },
     leave() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* storage may be blocked */ } home(); },
   };
-  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', catTab: 'page', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page', credits: 'page' };
+  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', catTab: 'page', pile: 'page', pileTab: 'page', pileCard: 'pick', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page', credits: 'page' };
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && CLICK[el.dataset.act]) Fx.sound(CLICK[el.dataset.act]); if (el && !el.disabled && ON[el.dataset.act]) ON[el.dataset.act](el); });
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); }

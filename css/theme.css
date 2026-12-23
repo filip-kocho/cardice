@@ -526,3 +526,8 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .deck small{font-weight:500;font-size:.8em;opacity:.8}
 /* linked spaces */
 .track .link{position:absolute;top:50%;width:2.5em;height:2.5em;transform:translate(-50%,-50%);border-radius:50%;background:var(--f);border:.35em solid #fff}.track .link.opt{border-style:dotted}
+.deck .lnk{display:block;margin:2px auto 0;padding:3px 4px;font-size:.8rem}
+.catcard.still{cursor:default}.catcard.still:hover{transform:none}
+.catcard[aria-pressed=true]{position:relative;outline:5px solid #f0a92f;outline-offset:3px;border-radius:12px;filter:none}
+.catcard[aria-pressed=true]::after{content:"✓";position:absolute;z-index:3;left:50%;top:32%;translate:-50% -50%;width:64px;height:64px;border-radius:50%;background:#2f8f4e;color:#fff;border:3px solid #fff;font:700 2.2rem/56px var(--text);text-align:center;box-shadow:0 2px 6px #4a2a0c66}
+.pilebar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;flex:none}.pilebar p{flex:1 1 220px;margin:0}

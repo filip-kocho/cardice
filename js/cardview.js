@@ -150,7 +150,7 @@
       case 'add': return `add 1 ${cn[f.c]} die to one of your cards`;
       case 'break': return f.c === 'ward' ? `attack: 1 Ward die or ${E.CFG.spellStrength} Strength` : `remove 1 ${cn[f.c]} die from a rival card`;
       case 'time': return `gain ${f.n} Time (${f.n > 1 ? 'dice' : 'a die'} on your cards’ summon spaces)`;
-      case 'draw': return `take ${f.n} random ${f.n > 1 ? 'cards' : 'card'} from the discard pile into your hand`;
+      case 'draw': return `choose ${f.n} ${f.n > 1 ? 'cards' : 'card'} from the discard pile and take ${f.n > 1 ? 'them' : 'it'} into your hand`;
       case 'set': return `set a ${colorWord(f.c)}die to any value`;
       case 'reroll': return f.n > 18 ? (f.c === '*' ? 'reroll all dice of one colour' : `reroll all ${colorWord(f.c)}dice`) : `reroll up to ${f.n} ${colorWord(f.c)}${f.n > 1 ? 'dice' : 'die'}`;
       case 'gain': return `gain ${diceWord(f.dice)}`;

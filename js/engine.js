@@ -445,7 +445,7 @@
   }
 
   // ---------------------------------------------------------------- effects
-  const ORDER = { gain: 1, time: 4, add: 5, reroll: 6, set: 7, break: 8, refresh: 9 };
+  const ORDER = { take: -1, gain: 1, time: 4, add: 5, reroll: 6, set: 7, break: 8, refresh: 9 };
 
   // runs what needs no decision; returns the effects that do
   function run(st, p, fx, src) {
@@ -458,7 +458,7 @@
         case 'max': p.maxDice[f.c] = CFG.raisedMaxDice; break;
         case 'break': push({ t: 'break', c: f.c }); break;
         case 'gain': for (const c of f.dice) { if (c === '*') push({ t: 'gain' }); else gainDie(st, p, c); } break;
-        case 'draw': draw(st, p, f.n); break;
+        case 'draw': if (st.discard.length > f.n) push({ t: 'take', n: f.n }); else takeCards(st, p, st.discard.slice()); break; // no more than you may take: all of them
         case 'time': for (let i = 0; i < f.n; i++) push({ t: 'time' }); break;
         case 'refresh': push({ t: 'refresh' }); break;
         case 'set': push({ t: 'set', c: f.c }); break;
@@ -468,10 +468,9 @@
     return waiting.sort((a, b) => ORDER[a.t] - ORDER[b.t]);
   }
 
-  function draw(st, p, want) { // cards at random from the discard pile, free of charge; the pile may hold fewer
-    const n = Math.min(want, st.discard.length);
-    for (let i = 0; i < n; i++) p.hand.push(...st.discard.splice(Math.floor(rand(st) * st.discard.length), 1));
-    log(st, p, n ? `takes ${n} ${n > 1 ? 'cards' : 'card'} from the discard pile.` : 'finds the discard pile empty.');
+  function takeCards(st, p, ids) { // from the discard pile, free of charge, the player's choice [designer]
+    st.discard = st.discard.filter((id) => !ids.includes(id)); p.hand.push(...ids);
+    log(st, p, ids.length ? `takes ${ids.map((id) => byId[id].name).join(', ')} from the discard pile.` : 'finds the discard pile empty.');
   }
 
   // gain Time: one of your cards with an empty summon space; the space decides the colour
@@ -544,6 +543,7 @@
       case 'time': return timeable(p).length > 0;
       case 'add': return addable(p, q.c).length > 0;
       case 'refresh': return refreshable(p).length > 0;
+      case 'take': return st.discard.length > 0;
       case 'set': case 'reroll': return p.dice.some((d) => fits(q.c, d));
       case 'break': return breakable(st, p, q.c).length > 0;
       case 'react': return reactions(st, p).length > 0;
@@ -575,6 +575,11 @@
       case 'gain': return (q.colors || COLORS).includes(a.color) ? yes : no('That colour does not fit.');
       case 'time': return timeable(p).some((u) => u.id === a.id) ? yes : no('Choose one of your cards with an empty summon space.');
       case 'add': return addable(p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose one of your cards with room for ${cap(q.c)}.`);
+      case 'take': {
+        const ids = Array.isArray(a.cards) ? a.cards : [];
+        if (!ids.length || new Set(ids).size !== ids.length || !ids.every((id) => st.discard.includes(id))) return no('Choose cards from the discard pile.');
+        return ids.length > q.n ? no(`Take at most ${q.n}.`) : yes;
+      }
       case 'value': return q.vals.includes(a.value) ? yes : no(`Choose ${q.vals.join(', ')}.`);
       case 'refresh': return refreshable(p).some((u) => u.id === a.id) ? yes : no('Choose one of your cards with dice on Construct.');
       case 'break': return breakable(st, p, q.c).some((u) => u.id === a.id) ? yes : no(`Choose a rival card with ${cap(q.c)}${q.c === 'ward' ? '' : ' dice'}.`);
@@ -619,6 +624,7 @@
         if (s.ask) st.pending.unshift({ t: 'value', p: q.p, src: q.src, id: a.id, c: q.c, vals: s.vals }); else grow(st, p, u, q.c, s.best, q.src);
         break;
       }
+      case 'take': takeCards(st, p, a.cards); break;
       case 'value': grow(st, p, unitOf(p, q.id), q.c, a.value, q.src); break;
       case 'refresh': {
         const u = unitOf(p, a.id), i = lineOf(byId[u.id], ['construct']);

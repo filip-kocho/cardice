@@ -33,7 +33,7 @@
   const roll = (c, n = 99) => ({ t: 'reroll', c, n });    // reroll up to n single dice; 99 = one whole colour
   const gain = (s) => ({ t: 'gain', dice: s });           // 'RR*' : two red + one of choice, all to the free pool
   const again = { t: 'refresh' };                         // gears + arrow: empty one of your construction rows
-  const draw = (n) => ({ t: 'draw', n });                 // card: take n cards at random from the discard pile into your hand
+  const draw = (n) => ({ t: 'draw', n });                 // card: choose n cards from the discard pile and take them into your hand
   const might = (n) => ({ t: 'strength', n });
   const max9 = (c) => ({ t: 'max', c });
 

@@ -477,16 +477,21 @@ test('summon bonuses: the designer\'s list, all 144 cards', () => {
   assert.deepEqual(nos('EN').map((c) => [...c.bonus[0].dice].sort().join('')), ['R', 'B', 'Y', 'R', 'B', 'Y', '*B', '*Y', '*R', 'BB', 'RR', 'YY', '**', '**', '**', '**', 'BRY', '*BR', '*BY', '*RY', '**B', '**R', '**Y', 'BRRY', 'BRYY', 'BBRY']);
 });
 
-test('Mages bring back cards nobody took', () => {
+test('Mages choose cards nobody took', () => {
   const g = rig({ dice: 'B3 B4', hand: ['Isara'], units: ['Selene: B1'], market: ['Sir Aldric', 'Garrik', 'Borin'] }), left = g.st.market.slice();
   assert.equal(g.st.discard.length, 0); end(g.st); end(g.st);
   assert.ok(left.every((id) => g.st.discard.includes(id)), 'the market of the last round'); assert.equal(g.st.discard.length, 4, 'and the extra card');
   g.st.current = 0; g.p.dice = dice('B3 B4'); g.st.discard = left.concat(find('Otis').id, find('Dara').id);
   const pile = g.st.discard.slice();
   assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.p.dice.map((d) => d.id) }).ok);
-  assert.equal(g.p.hand.length, 2, 'two cards, although another Mage is in play'); assert.ok(g.p.hand.every((id) => pile.includes(id))); assert.equal(g.st.discard.length, 3); assert.equal(new Set([...g.p.hand, ...g.st.discard]).size, 5);
+  assert.equal(g.p.hand.length, 0, 'nothing comes at random'); assert.deepEqual([g.st.pending.length, g.st.pending[0].t, g.st.pending[0].n], [1, 'take', 2], 'two cards, although another Mage is in play');
+  const take = (cards) => E.check(g.st, { type: 'choose', cards });
+  assert.match(take([]).error, /Choose cards/); assert.match(take(undefined).error, /Choose cards/); assert.match(take([pile[0], pile[0]]).error, /Choose cards/); assert.match(take([find('Isara').id]).error, /Choose cards/); assert.match(take(pile.slice(0, 3)).error, /at most 2/);
+  assert.ok(take([pile[0]]).ok, 'fewer is allowed'); assert.ok(take(Bot.next(g.st).cards).ok, 'the Computer chooses too');
+  assert.ok(E.apply(g.st, { type: 'choose', cards: [pile[4], pile[1]] }).ok);
+  assert.deepEqual(g.p.hand, [pile[4], pile[1]]); assert.deepEqual(g.st.discard, [pile[0], pile[2], pile[3]]); assert.equal(g.st.pending.length, 0);
   g.st.discard.length = 1; g.p.hand = [find('Orwin').id]; g.p.dice = dice('B3 B5'); act(g.st, 'summon', g.p.hand[0], { dice: g.p.dice.map((d) => d.id) });
-  assert.equal(g.p.hand.length, 1, 'only one was left'); assert.equal(g.st.discard.length, 0);
+  assert.equal(g.st.pending.length, 0); assert.equal(g.p.hand.length, 1, 'only one was left: it comes at once'); assert.equal(g.st.discard.length, 0);
 });
 
 test('gained dice pay the printed penalty, and are refused when it cannot be paid', () => {
@@ -592,7 +597,7 @@ test('common cards and hybrids can attack each other', () => {
 test('hybrid summon bonus: both parts, once', () => {
   const g = rig({ dice: 'R6 R4 B3', hand: ['Bloodfang'], units: ['Sir Aldric: R1', 'Aldwin: B1', 'Gorath: B1'] }); g.st.discard = ['Garrik', 'Borin', 'Otis', 'Dara', 'Joren'].map((n) => find(n).id);
   act(g.st, 'summon', g.p.hand[0], { dice: g.ids });
-  assert.equal(g.p.glory, 10); assert.equal(g.p.strength, 10 + 2, 'once, although another Beast is in play'); assert.equal(g.p.hand.length, 2);
+  assert.equal(g.p.glory, 10); assert.equal(g.p.strength, 10 + 2, 'once, although another Beast is in play'); assert.deepEqual(g.st.pending.map((q) => [q.t, q.n]), [['take', 2]]);
 });
 
 test('Warlords: all three hybrids in one card', () => {
@@ -602,7 +607,7 @@ test('Warlords: all three hybrids in one card', () => {
   // the bonus: 3 dice, 4 Strength and 4 cards
   let g = rig({ dice: 'R6 R5 B2 B2 Y2 Y2 R1 R1 R1', hand: ['Warlord of Ash'], units: ['Ironfang: R1', 'Bloodfang: R1', 'Veyron: B1'] }); g.st.discard = ['Garrik', 'Borin', 'Otis', 'Dara', 'Joren'].map((n) => find(n).id);
   assert.ok(act(g.st, 'summon', g.p.hand[0], { dice: g.ids.slice(0, 6) }).ok);
-  assert.deepEqual([g.p.glory, g.p.strength, g.p.hand.length], [10, 10 + 4, 4]); assert.deepEqual(g.st.pending.map((q) => q.t), ['gain', 'gain', 'gain']);
+  assert.deepEqual([g.p.glory, g.p.strength], [10, 10 + 4]); assert.deepEqual(g.st.pending.map((q) => q.t + (q.n || '')), ['take4', 'gain', 'gain', 'gain'], 'cards first: they show which dice you need');
   // Command, three pairs: Machine (Attack + Tool), Beast (Attack + Spell), Alchemist (Spell + Tool), each with its own sum
   g = rig({ dice: 'R3 R3 B2 Y3', units: ['Warlord of Bones: R1'], rival: ['Sir Aldric: R1'], rivalDice: '' });
   const u = g.p.units[0];

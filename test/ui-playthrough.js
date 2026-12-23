@@ -37,6 +37,7 @@ window.playthrough = async function (mode, seat) {
         else if (t === 'value') click(`[data-act=val][data-v="${a.value}"]`);
         else if (t === 'react') { if (q(`[data-act=reactor][data-id="${a.id}"]`).getAttribute('aria-pressed') !== 'true') click(`[data-act=reactor][data-id="${a.id}"]`); a.dice.forEach((d) => click(`button[data-die="${d}"]`)); click('[data-act=choose]'); }
         else if (a.id) steps % 2 ? click(`[data-act=pick][data-id="${a.id}"]`) : click(`.stage .pickcard.aim[data-id="${a.id}"]`);
+        else if (a.cards) { if (!q('.pilebar')) click('[data-act=pile]'); a.cards.forEach((id) => click(`[data-act=pileCard][data-pick="${id}"]`, 'pile card')); click('[data-act=takeCards]'); }
         else if (a.dice) { a.dice.forEach((d) => click(`[data-die="${d}"]`)); click('[data-act=choose]'); }
         else { click(`[data-die="${a.die}"]`); if (a.value) click(`[data-act=val][data-v="${a.value}"]`); }
       } else {

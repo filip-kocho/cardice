@@ -194,6 +194,12 @@
     return (luck[key] = hits / N);
   }
 
+  // a card that would come into the hand for nothing: what it gives in play, and how likely the dice are to summon it
+  function handValue(st, p, card) {
+    if (!roundsLeft(st)) return card.glory / 100;
+    const m = card.summon.length, all = sum(E.COLORS.map((c) => E.owned(p, c))), fit = sum(E.COLORS.filter((c) => E.fits(card.summon[0], { c })).map((c) => E.owned(p, c)));
+    return chance(m, Math.min(2, card.summonPenalty.length), Math.min(9, fit), Math.min(9, all - fit), card.summonValue) * (unitValue(st, p, card, m + 1) + fxTotal(st, p, card.bonus) - (spend() ? m * dieWorth(st) : 1));
+  }
   function bestRecruit(st, p, id, greedy, k = 1) {
     const card = byId[id], need = card.recruit, m = card.summon.length, spare = Math.min(2, card.summonPenalty.length);
     if (p.dice.length < need.length) return [];
@@ -281,6 +287,14 @@
       case 'add': {
         const worth = (u) => addNet(st, p, u, q.c) + 0.1 * life(u), u = E.addable(p, q.c).slice().sort((a, b) => worth(b) - worth(a))[0];
         return addNet(st, p, u, q.c) > 0 ? { type: 'choose', id: u.id } : skip;
+      }
+      case 'take': { // the cards worth most, not all for the same places on the table
+        const left = st.discard.map((id) => ({ id, v: handValue(st, p, byId[id]) })), got = [], areas = p.hand.map((id) => E.area(id));
+        while (left.length && got.length < q.n) {
+          const now = (x) => x.v * (x.v > 0 ? 0.75 ** areas.filter((a) => a === E.area(x.id)).length : 1), best = left.reduce((a, b) => (now(b) > now(a) ? b : a));
+          left.splice(left.indexOf(best), 1); got.push(best.id); areas.push(E.area(best.id));
+        }
+        return { type: 'choose', cards: got };
       }
       case 'value': { // match the dice at hand
         const n = (v) => p.dice.filter((d) => d.v === v && E.fits(byId[q.id].abilityDice, d)).length;
