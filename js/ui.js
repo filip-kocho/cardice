@@ -4,7 +4,7 @@
   const { byId, FACTIONS, AGE_BONUSES } = window.DATA;
   const { ic, esc, die } = V;
   const $ = (s) => document.querySelector(s);
-  const SAVE = 'cardice-save-v9';
+  const SAVE = 'cardice-save-v10';
 
   let G = null;                 // game state
   let sel = null;               // { id, zone }
@@ -47,7 +47,8 @@
   const casting = () => !!sel && G.phase === 3 && sel.zone.startsWith('track') && hands(sel.id, +sel.zone.slice(-1)); // this spell attacks
   const hands = (id, k) => { // a yellow hand is still free on this action
     const u = E.unitOf(actor(), id), at = u ? E.firstFree(u.tracks[k]) : 0;
-    return byId[id].tracks[k].slots.some((s, i) => i >= at && s.fx.some((f) => f.t === 'break' && f.c === 'ward'));
+    const t = byId[id].tracks[k], end = (i) => (t.groups.find((g) => i >= g.from && i <= g.to) || { to: i }).to; // a gained die may lie on the hand already: it attacks when its group is complete
+    return t.slots.some((s, i) => end(i) >= at && s.fx.some((f) => f.t === 'break' && f.c === 'ward'));
   };
 
   // the only possible target of an attack or a spell, if there is just one
@@ -285,23 +286,18 @@
     }).join('');
     const rounds = Array.from({ length: CFG.roundsPerAge }, (_, i) => {
       const n = i + 1;
-      const deal = CFG.ageCardRounds.includes(n); // a new Age Bonus card is dealt at the start of this round
-      return `<span class="rd ${n < G.round ? 'done' : n === G.round ? 'now' : ''} ${deal ? 'deal' : ''}" title="Round ${n}${deal ? ': a new Age Bonus card is dealt' : ''}">${n}</span>`;
+      const deal = CFG.ageCardRounds.includes(n); // a new Age Fate is dealt at the start of this round
+      return `<span class="rd ${n < G.round ? 'done' : n === G.round ? 'now' : ''} ${deal ? 'deal' : ''}" title="Round ${n}${deal ? ': a new Age Fate is dealt' : ''}">${n}</span>`;
     }).join('');
-    const ages = [1, 2, 3].map((a) => {
-      if (a !== G.age) return `<div class="agepad"><em>Age ${'I'.repeat(a)}</em></div>`;
-      const slots = CFG.ageCardRounds.map((r, i) => {
-        const b = G.bonuses[i];
-        if (!b) return `<div class="bon slot2"><span>Dealt in round ${r}</span></div>`;
-        const x = line(b.id), w = b.claimed, win = x.type === 'Edict' ? '' : `+${CFG.ageBonusReward[G.age]}`;
-        return `<div class="bon t-${x.type} ${w !== null ? 'got' : ''}" data-age="${b.card}" style="${w !== null ? color(G.players[w]) : ''}"><small>${BADGE[x.type]}${x.type}${win ? `<i>${V.laurel(win)}</i>` : ''}</small><b>${x.name}</b>${w !== null ? `Won by ${esc(G.players[w].name)}` : x.text}</div>`;
-      }).join('');
-      return `<div class="agepad cur"><em>Age ${'I'.repeat(a)}</em><div class="bons">${slots}</div></div>`;
-    }).join('');
+    const ages = `<ol class="agenow" aria-label="Age">${[1, 2, 3].map((a) => `<li class="${a === G.age ? 'now' : a < G.age ? 'done' : ''}" ${a === G.age ? 'aria-current="true"' : ''}><small>Age</small>${'I'.repeat(a)}</li>`).join('')}</ol>${CFG.ageCardRounds.map((r, i) => {
+      const b = G.bonuses[i], w = b && b.claimed;
+      if (!b) return `<div class="fateback"><b>Age Fate</b><span>Dealt in round ${r}</span></div>`;
+      return `<div class="fateslot" data-age="${b.card}">${Guide.ageCard(b.card, G.age, { small: true, won: w !== null ? { style: color(G.players[w]), text: `Won by ${esc(G.players[w].name)}` } : null })}</div>`;
+    }).join('')}`;
     return `<section class="mb" aria-label="Main board">${cells.join('')}<div class="inner">
       <div class="market">${market}</div>
       <div class="mid"><div class="rounds"><b>Round ${G.round}</b>${rounds}${turnOrder()}</div><div class="deck" title="Cards left in this Age">${G.deck.length} in deck<button class="lnk" data-act="pile" data-key="pile" title="Cards nobody took. Mages, Beasts, Alchemists and Warlords bring some of them back. Click to look at them">${G.discard.length} discarded</button></div></div>
-      <div class="ages a${G.age}">${ages}</div></div></section>`;
+      <div class="fates">${ages}</div></div></section>`;
   }
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
   // the free actions, printed on the player board
@@ -315,7 +311,7 @@
   function tradeRow(p, k0 = 'tr') {
     const on = myTurn() && !G.pending.length && G.current === p.index, t = CFG.trade;
     const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), n(1, anyDie)], card: [1, 2, 3].map((a) => `<span class="toss"><span class="cardpic">${'I'.repeat(a)}</span><i>→</i>${anyDie.repeat(a * t.card)}</span>`) };
-    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>each once per turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = k === 'card' ? `Discard 1 card from your hand, get ${CFG.trade.card} ${CFG.trade.card > 1 ? 'dice' : 'die'} for each Age of the card, in the colours of its cost, into your free pool` : `Pay ${t[k]} ${a}, get ${k === 'strength' ? '1 ' : ''}${b}`; return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="${k0}${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${k === 'card' ? face[k].join('') : `${face[k][0]}<i>→</i>${face[k][1]}`}</button>`; }).join('')}</div>`;
+    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>${CFG.tradesPerTurn ? 'each once per turn' : 'as often as you like'}</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = k === 'card' ? `Discard 1 card from your hand, get ${CFG.trade.card} ${CFG.trade.card > 1 ? 'dice' : 'die'} for each Age of the card, in the colours of its cost, into your free pool` : `Pay ${t[k]} ${a}, get ${k === 'strength' ? '1 ' : ''}${b}`; return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="${k0}${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${k === 'card' ? face[k].join('') : `${face[k][0]}<i>→</i>${face[k][1]}`}</button>`; }).join('')}</div>`;
   }
   function tradePanel(p) {
     if (trade === 'card') return `<h2>Discard a card for dice</h2><p>Choose a card in your hand. You get ${CFG.trade.card === 1 ? '1 die' : `${CFG.trade.card} dice`} for each Age of the card, in the colours of its recruit cost. The dice wait in your free pool and are rolled in your ${G.phase ? 'next' : 'coming'} Prepare step.</p><div class="aims">${p.hand.map((id) => { const x = E.refund(byId[id]); return aimBtn('toss', { id }, `${count(x.n)} ${x.colors.map((c) => `<span class="die d-${c} wait mini" title="${E.COLOR_NAME[c]}"></span>`).join('')}`); }).join('')}</div><div class="acts"><button class="btn" data-act="close" data-key="close">Back</button></div>`;
@@ -507,7 +503,7 @@
   function replacePanel() { // which of your cards retires to make room
     if (!replacing()) return '';
     const a = E.area(sel.id);
-    return `<p class="why">All ${E.spacesOf(a)} of your ${E.AREA_NAME[a]} spaces are full. Choose the card to replace: it retires at once and scores its Glory when the Age ends.</p><div class="aims">${rivals().map((u) => aimBtn('target', u, `${u.summon.length} ${u.summon.length === 1 ? 'turn' : 'turns'} left, ${byId[u.id].glory} Glory`)).join('')}</div>`;
+    return `<p class="why">All ${E.spacesOf(a)} of your ${E.AREA_NAME[a]} spaces are full. Choose the card to replace: it retires at once. You keep its Glory, and it gives Legacy Glory when the Age ends.</p><div class="aims">${rivals().map((u) => aimBtn('target', u, `${u.summon.length} ${u.summon.length === 1 ? 'turn' : 'turns'} left, ${byId[u.id].glory} Glory`)).join('')}</div>`;
   }
   function aimPanel(unit) { // whom to attack
     if (!unit) return '';
@@ -657,7 +653,7 @@
       if (r.target.startsWith('player')) return `<h2>${esc(o.name)} is hit</h2><div class="duel solo hit ${r.how === 'spell' ? 'magic' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand', r.power / CFG.spellStrength] : ['Attack', r.power, 'attack']])}<div><b>−${r.lost}</b><span>Strength</span></div></div><p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}. With no ${r.how === 'spell' ? 'Mage' : 'warrior'} to defend, ${esc(o.name)} ${r.left ? `drops to ${r.left} Strength` : 'has no Strength left'}.</p>`;
       const A = esc(shortName(r.from)), T = esc(shortName(r.target)), kind = V.cn[r.line], how = r.how === 'spell' ? 'Spell' : 'Attack';
       const lost = [[T, r.dead, r.dice], [A, r.fell, r.worn]].filter((x) => !x[1] && x[2]).map((x) => `${x[0]} loses ${count(x[2])} of ${kind}. `).join('');
-      const prize = [[r.dead, T, r.target, by], [r.fell, A, r.from, o]].filter((x) => x[0]).map((x) => `${x[1]} is now ${esc(x[3].name)}’s trophy, worth ${byId[x[2]].glory} Glory or more at the end. `).join('');
+      const prize = [[r.dead, T, r.target, by], [r.fell, A, r.from, o]].filter((x) => x[0]).map((x) => `${x[1]} is now ${esc(x[3].name)}’s trophy. ${esc((x[3] === by ? o : by).name)} loses its ${byId[x[2]].glory} Glory. `).join('');
       return `<h2>${r.dead && r.fell ? 'Both cards are defeated' : r.dead ? `${T} is defeated` : r.fell ? `${A} is defeated` : 'Both cards hold'}</h2><div class="duel hit ${r.how === 'spell' ? 'magic' : ''} ${r.dead ? 'dead' : ''} ${r.fell ? 'both' : ''}">${fighter(r.from, r.cards && r.cards.from, [r.how === 'spell' ? ['Spell', r.power, 'hand'] : ['Attack', r.power, 'attack'], r.how === 'spell' ? null : [kind, r.own, r.line]])}<div class="clash"><p><span>${how}<b>${r.power}</b></span><i>→</i><span>${kind}<b>${r.guard}</b></span></p>${r.back ? `<p><span>${kind}<b>${r.own}</b></span><i>←</i><span>${how}<b>${r.back}</b></span></p>` : ''}</div>${fighter(r.target, r.cards && r.cards.target, [[kind, r.guard, r.line], r.back ? ['Attack', r.back, 'attack'] : null])}</div>
         <p>${esc(by.name)} ${verb} with ${esc(byId[r.from].name)}.${r.back ? ' Both cards strike at once.' : ''} ${lost}${prize}${prize ? 'Time dice left on a defeated card return to its owner’s free pool; its other dice are discarded.' : ''}</p>`;
     }
@@ -767,7 +763,7 @@
     unzoom();
     if (online) { Net.leave(); online = null; }
     G = null; sel = null; clear(); undo = null; clearTimeout(timer); document.title = `${CFG.title}: ${CFG.subtitle}`;
-    const s = store.load(), can = s && s.version === 9 && s.status === 'playing', back = Net.remembered();
+    const s = store.load(), can = s && s.version === 10 && s.status === 'playing', back = Net.remembered();
     beat = -1;
     $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet menu" id="start">
       <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>

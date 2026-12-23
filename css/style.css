@@ -155,7 +155,7 @@ button.die[aria-pressed=true]{transform:translateY(-6px);box-shadow:0 0 0 3px #f
 .slot{width:5.7em;height:5.7em;border-radius:1.1em;border:.28em solid #000;display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none;overflow:hidden}
 .slot.opt{border-style:dashed}
 .slot>.ic{font-size:4.1em}
-.slot>.ic.corner{position:absolute;right:.1em;bottom:.1em;font-size:2.2em;color:#fff}
+.slot>.ic.corner{position:absolute;right:.1em;bottom:.1em;font-size:2.7em;color:#000;filter:drop-shadow(0 0 .06em #fff) drop-shadow(0 0 .06em #fff)}
 .slot>.mini+.mini{margin-left:-1.1em;margin-top:1.8em}
 .slot .die{--s:5.4em;border:0;border-radius:.8em}
 .slot>.num+.num{margin-left:-2.4em;margin-top:2em}

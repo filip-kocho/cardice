@@ -14,7 +14,7 @@
 
     startDice: { R: 3, B: 3, Y: 3 },     // [RULE] in the free pool, rolled in your first Prepare step; no free dice each turn
     prepareDice: 0,                      // [RULE] dice of any colour each player gains in Prepare (0 = none; try 1 to 3)
-    maxDicePerColor: 6,                  // [SPEC] "considered"; per colour in the ACTIVE pool; in Prepare, dice that do not fit go to the common pool [PROV]
+    maxDicePerColor: 6,                  // [SPEC] "considered"; per colour in the ACTIVE pool; in Prepare, dice that do not fit go to the common pool, for nothing [RULE]
     raisedMaxDice: 9,                    // [CARD] "MAX 9" on the last three Engineers
     // [RULE] unused dice keep their values; dice in the free pool are rolled in their owner's Prepare step
 
@@ -36,14 +36,16 @@
     timeDice: 'pool',                    // [RULE] time dice lie on white spaces: each one spent returns to its owner's free pool
                                          // ('supply' = time dice, and every die on a card that leaves play, are lost)
 
-    ageCardRounds: [1, 5],               // [RULE] an Age Bonus card is dealt at the start of these rounds
+    ageCardRounds: [1, 5],               // [RULE] an Age Fate card is dealt at the start of these rounds
     ageBonusReward: [0, 4, 6, 8],        // [PROV] Glory for a Challenge or an Achievement, by Age
     // [RULE] end of each Age: Achievements, then Legacy Glory, then Veteran Glory; after Age III also Strength and Battle Glory
-    gloryPerStrength: 2,                 // [RULE] at the end of the game
+    // [RULE] what cards score. Common = Knight, Mage, Engineer, Worker; hybrid = Machine, Beast, Alchemist
+    legacy: { common: 1, hybrid: 2, warlord: 3 },  // for each card that retired in this Age, when the Age ends
+    veteran: { common: 0, hybrid: 1, warlord: 2 }, // for each card still in play when an Age ends: the number of that Age plus this
+    gloryPerStrength: 1,                 // [RULE] at the end of the game
     // [RULE] free actions, any time in your turn: pay -> get
     trade: { strength: 2, die: 1, card: 1 }, // card [designer]: discard 1 card from your hand -> this many dice for each Age of the card, in the colours of its recruit cost (0 = off); 2 Glory -> 1 Strength; 1 Strength -> 1 die
-    gloryPerExtraDie: 1,                 // [RULE] each die that does not fit in the active pool when you roll
-    tradesPerTurn: 1,                    // [RULE] once per turn since 30 Strength; how often each free action may be used in a turn (0 = no limit)
+    tradesPerTurn: 0,                    // [RULE] without limit; how often each free action may be used in a turn (0 = no limit)
   };
   if (typeof module !== 'undefined') module.exports = CONFIG; else root.CONFIG = CONFIG;
 })(typeof window !== 'undefined' ? window : globalThis);

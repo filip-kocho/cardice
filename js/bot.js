@@ -9,7 +9,7 @@
 
   const roundsLeft = (st) => (CFG.ages - st.age) * CFG.roundsPerAge + CFG.roundsPerAge - st.round;
   // what owning one more die is worth, and what tying one up for `turns` turns costs
-  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 120, guard: 2, spell: 1.2, str: 1.5, buy: 0.6, look: 6, keep: 0.9, card: 5, edict: 1, first: 1, most: 1, now: 2, wait: 0.35, toss: 0 }; // found by playing the computer against itself
+  const TUNE = { die: 3, rise: 0.3, warrior: 0.35, fear: 120, guard: 2, spell: 1.2, str: 1.5, buy: 0.6, look: 6, keep: 0.9, card: 5, edict: 1, first: 1, most: 1, now: 2, wait: 0.35, toss: 0, more: 0.8, kill: 3, trophy: 0, hold: 2 }; // found by playing the computer against itself
   const dieWorth = (st) => Math.min(CFG.timeDice === 'supply' ? TUNE.die : 3.6, TUNE.rise * roundsLeft(st));
   const spend = () => CFG.timeDice === 'supply'; // summoning dice never come back
   const useCost = (st, d, turns) => (roundsLeft(st) ? Math.min(turns, roundsLeft(st)) * 0.16 + 0.05 * d.v + 0.05 : 0.02);
@@ -23,7 +23,7 @@
   const pay = (st, p, n) => (n ? might(st, p.strength) - might(st, p.strength - n) : 0);
 
   let memo = new Map(); // answers already worked out; emptied for every new question
-  // ---------------------------------------------------------------- Age Bonus cards
+  // ---------------------------------------------------------------- Age Fates
   const ageLeft = (st) => CFG.roundsPerAge - st.round; // rounds of this Age after this one
   const cached = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
   // the table as it will be when the Age ends: cards that run out of time are retired, dice on white spaces are gone
@@ -60,7 +60,7 @@
       ...(victim ? { retired: [...p.retired, victim], retiredIn: { ...p.retiredIn, [victim]: st.age } } : {}) });
     if (on('banners') && !us.some((u) => byId[u.id].faction === f)) v += point(st, p);
     if (on('crowns') && (hybrid || f === 'warlord')) v += 3 * TUNE.edict;
-    if (on('gates') && hybrid) v += TUNE.edict * (space(p) ? dieWorth(st) : roundsLeft(st) ? CFG.gloryPerExtraDie : 0);
+    if (on('gates') && hybrid) v += TUNE.edict * (space(p) ? dieWorth(st) : 0);
     if (on('harvest') && f === 'worker' && !p.units.some((u) => byId[u.id].faction === 'worker')) v += TUNE.edict * Math.min(turns - 1, left);
     if (on('veterans') && turns - 1 <= left) v += 2 * TUNE.edict;
     return v;
@@ -85,7 +85,7 @@
       case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n)) - might(st, p.strength) + Math.max(0, p.strength + f.n - CFG.maxStrength) * CFG.gloryPerExtraStrength;
       case 'add': return Math.max(0, ...E.addable(p, f.c).map((u) => addNet(st, p, u, f.c)));
       case 'break': return E.breakable(st, p, f.c).length ? 1.2 : 0;
-      case 'gain': { const k = f.dice.length, fit = Math.min(k, space(p)); return fit * w + (roundsLeft(st) ? k - fit : 0) * CFG.gloryPerExtraDie + (fit ? gainBonus(st, p, fit) : 0); } // dice with no room become Glory
+      case 'gain': { const k = f.dice.length, fit = Math.min(k, space(p)); return fit * w + (fit ? gainBonus(st, p, fit) : 0); } // dice with no room are lost
       case 'draw': return Math.min(3, roundsLeft(st)) / 3 * sum(Array.from({ length: Math.min(f.n, st.discard.length) }, (_, i) => TUNE.card * 0.75 ** (p.hand.length + i))); // the more cards in hand, the less one more helps
       case 'time': return timeValue(st, p) * f.n;
       case 'set': return 0.4;
@@ -102,11 +102,13 @@
   const addNet = (st, p, u, c) => { const x = E.spot(u, c); return (c === 'construct' ? 0.5 * dieWorth(st) : 1.2) - x.g - pay(st, p, x.s); };
   const fxTotal = (st, p, fx) => sum(fx.map((f) => fxValue(st, p, f)));
 
+  // Battle Glory of one more trophy
+  const trophyGain = (p, id) => E.battleGlory({ trophies: [...p.trophies, id] }) - E.battleGlory(p);
   // gain from hitting a card with `power`
   function hitValue(st, p, t, power, how, u) { // u: the card that attacks
     const o = E.victim(st, p, t.id), lead = st.players.length > 2 && E.rivals(st, p).every((x) => x.glory <= o.glory) ? 1.2 : 1; // among several rivals, rather the one with the most Glory
     if (E.struck(st, p, t.id)) return lead * (might(st, o.strength) - might(st, o.strength - power * (how === 'spell' ? CFG.spellStrength : 1)));
-    const g = E.guardOf(t, how), prize = (x, by) => trophyBonus(st, by) + 3 * byId[x.id].glory + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
+    const g = E.guardOf(t, how), prize = (x, by) => trophyBonus(st, by) + TUNE.kill * byId[x.id].glory + TUNE.trophy * trophyGain(by, x.id) + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
     const back = E.backOf(t, how), own = E.guardOf(u, how); // both strike at once
     return (power >= g ? lead * prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));
   }
@@ -169,7 +171,7 @@
         v += 0.4 * solid.length * Math.min(3, turns - 1);
       }
       if (front && track.kind.some((k) => k === 'defense' || k === 'ward') && solid.length) {
-        const worth = card.glory * 2 + 0.5 * turns, cover = (x) => Math.min(1, x / danger);
+        const worth = TUNE.hold * (card.glory + trophyGain(E.rivals(st, p)[0] || p, id)) + 0.5 * turns, cover = (x) => Math.min(1, x / danger);
         v += worth * 0.55 * (cover(guard + solid.length) - cover(guard));
       }
       if (track.kind.includes('construct')) { // progress towards the dice a construct gives
@@ -217,7 +219,7 @@
   function bestSummon(st, p, id, k = 1) {
     const card = byId[id], m = card.summon.length, list = [], want = Object.fromEntries(E.COLORS.map((c) => [c, wantOf(p, c)]));
     // a full area: the card worth least for the rest of its time in play makes room
-    const victim = E.full(p, id) ? p.units.filter((u) => E.area(u.id) === E.area(id)).map((u) => ({ id: u.id, v: unitValue(st, p, byId[u.id], u.summon.length + 1) })).sort((a, b) => a.v - b.v)[0] : null;
+    const victim = E.full(p, id) ? p.units.filter((u) => E.area(u.id) === E.area(id)).map((u) => ({ id: u.id, v: unitValue(st, p, byId[u.id], u.summon.length + 1) - byId[u.id].glory })).sort((a, b) => a.v - b.v)[0] : null;
     const swap = victim ? { replace: victim.id } : {};
     for (let extra = 0; extra <= card.summonPenalty.length && m + extra <= p.dice.length; extra++) {
       const ok = E.sets(p.dice, m + extra, aims(st, card), (out) => out.length > 400).filter((s) => seats(card.summon, s));
@@ -267,7 +269,7 @@
     const odds = !left ? 0 : 0.85 * chance(m, spare, Math.min(9, Math.max(0, fit)), Math.min(9, ownNow - need.length - Math.max(0, fit)), card.summonValue);
     const hold = p.hand.length >= 3 ? 0.2 : p.hand.length === 2 ? 0.6 : 1;
     const worth = hold * (unitValue(st, p, card, m + 1) + fxTotal(st, p, card.bonus) - (spend() ? m * dieWorth(st) : 1));
-    const extra = hold * cached('sb' + id, () => summonBonus(st, p, card, m + 1)), next = ageLeft(st) ? odds : 0; // an Age Bonus counts only while its Age lasts
+    const extra = hold * cached('sb' + id, () => summonBonus(st, p, card, m + 1)), next = ageLeft(st) ? odds : 0; // an Age Fate counts only while its Age lasts
     const scarce = ownNow <= 5 && !spend() ? 1.6 : 1; // a small pool is dangerous
     const list = [];
     bases.forEach((base) => {
@@ -311,7 +313,7 @@
     if (st.phase || !p.hand.length || (st.traded || {}).card) return null; // before the roll, so the dice can be used in this turn
     const seen = {}, list = p.hand.map((id) => ({ id, v: Math.max(0, handValue(st, p, byId[id])) })).sort((a, b) => b.v - a.v).map((x, i) => {
       const a = E.area(x.id), k = seen[a] = (seen[a] || 0) + 1, n = E.refund(byId[x.id]).n, fit = Math.min(n, space(p));
-      return { id: x.id, net: fit * Math.max(dieWorth(st), TUNE.now) + (n - fit) * CFG.gloryPerExtraDie - x.v * TUNE.wait ** i * 0.8 ** (k - 1) }; // the more cards in hand, the later each one is summoned
+      return { id: x.id, net: fit * Math.max(dieWorth(st), TUNE.now) - x.v * TUNE.wait ** i * 0.8 ** (k - 1) }; // the more cards in hand, the later each one is summoned
     }).sort((a, b) => b.net - a.net);
     return list[0].net > TUNE.toss ? list[0].id : null;
   }
@@ -321,7 +323,7 @@
     if (might(st, s + 1) - might(st, s) > CFG.trade.strength + 0.3) { const a = can({ kind: 'strength' }); if (a) return a; }
     if (!st.phase && roundsLeft(st)) { // a die bought now is rolled at once
       const c = best.find((x) => E.room(p, x));
-      if (c && dieWorth(st) - pay(st, p, CFG.trade.die) > TUNE.buy) { const a = can({ kind: 'die', color: c }); if (a) return a; }
+      if (c && dieWorth(st) - pay(st, p, CFG.trade.die) > TUNE.buy + TUNE.more * ((st.traded || {}).die || 0)) { const a = can({ kind: 'die', color: c }); if (a) return a; }
     }
     const card = CFG.trade.card && tossed(st, p); if (card) { const a = can({ kind: 'card', id: card }); if (a) return a; }
     return null;
@@ -445,8 +447,10 @@
     list.forEach((x) => { const ds = x.action.dice || []; if (keys.has(x.key) || ds.some((d) => taken.has(d))) return; keys.add(x.key); ds.forEach((d) => taken.add(d)); out.push(x); });
     return out;
   }
-  const outlook = (st, p) => sum(pack(gather(st, p, new Set(), 2)).map((x) => x.net));
-  const used = (st, p) => new Set(pack(gather(st, p, new Set(), 2)).flatMap((x) => x.action.dice || []));
+  // what the dice of this player can still do, as if the open choice were settled: while it waits, the rules allow nothing else
+  const settled = (st, p) => ({ ...st, pending: [], players: st.players.map((x) => (x.index === p.index ? p : x)) });
+  const outlook = (st, p) => sum(pack(gather(settled(st, p), p, new Set(), 2)).map((x) => x.net));
+  const used = (st, p) => new Set(pack(gather(settled(st, p), p, new Set(), 2)).flatMap((x) => x.action.dice || []));
 
   // the moves worth considering, each judged together with what the remaining dice can still do
   function weigh(st, p, done, look) {

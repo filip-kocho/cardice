@@ -34,7 +34,7 @@
     switch (f.t) {
       case 'add': return ic(f.c, 'silver');
       case 'break': return ic(f.c, 'gold');
-      case 'time': return ic('hourglass', 'pale');
+      case 'time': return (f.n > 1 ? `<b class="many">${f.n}</b>` : '') + ic('hourglass', 'pale');
       case 'set': return mini(f.c, '?');
       case 'reroll': return mini(f.c, ic('reroll'), f.n);
       case 'gain': return diceGroup(f.dice);

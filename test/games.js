@@ -18,7 +18,7 @@ for (let seed = from; seed < to; seed++) {
     const cards = st.players.flatMap((p) => [...p.hand, ...p.reserved, ...p.units.map((u) => u.id), ...p.retired, ...p.trophies, ...(p.gone || [])]).concat(st.market, st.deck, st.discard);
     assert.equal(new Set(cards).size, cards.length, 'a card is in two places'); assert.equal(cards.length, 48 * st.age, 'no card is lost');
     st.players.forEach((p) => {
-      assert.ok(p.strength <= 30 && p.glory >= 0 && (p.strength > 0 || p.out || st.fallen === p.index));
+      assert.ok(p.strength <= 30 && p.glory >= (p.gloryFrom["Defeated cards"] || 0) && (p.strength > 0 || p.out || st.fallen === p.index));
       E.COLORS.forEach((c) => assert.ok(p.dice.filter((d) => d.c === c).length <= p.maxDice[c]));
       [...p.dice, ...p.units.flatMap(E.cardDice)].forEach((d) => assert.ok(d.v >= 1 && d.v <= 6));
       assert.equal(Object.values(p.gloryFrom).reduce((x, y) => x + y, 0), p.glory);

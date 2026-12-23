@@ -1,5 +1,6 @@
 /* Paste into the browser console on the start screen:
      await playthrough('two')   or   await playthrough('bot')      three or four players:   await playthrough('two', 0, 4)
+   A saved game, after you continue it:   await playthrough('resume')
    Online, in each of the two browsers once the game has begun:   await playthrough('online', seat)   (seat 0 hosts, 1 joined)
    Plays a whole game by clicking the real interface, and reports anything that went wrong. */
 window.playthrough = async function (mode, seat, count = 2) {
@@ -11,7 +12,7 @@ window.playthrough = async function (mode, seat, count = 2) {
   const click = (s, what) => { const el = q(s); if (!el) throw new Error(`missing ${what || s}`); if (el.disabled) throw new Error(`disabled ${what || s}`); el.click(); };
   const hit = (k) => { seen[k] = (seen[k] || 0) + 1; };
   if (q('[data-act=leave]')) q('[data-act=leave]').click(); // the story
-  if (mode !== 'online') { q(`input[value=${mode}]`).click(); q(`input[name=count][value="${count}"]`).click(); q('#start').requestSubmit(); }
+  if (mode !== 'online' && mode !== 'resume') { q(`input[value=${mode}]`).click(); q(`input[name=count][value="${count}"]`).click(); q('#start').requestSubmit(); }
   const wait = (ms) => new Promise((r) => real(r, ms));
   let steps = 0, idle = 0;
   try {

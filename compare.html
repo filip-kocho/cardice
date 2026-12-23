@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardice: cards old and new</title>
+<link rel="stylesheet" href="css/icons.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+html,body{height:auto;overflow:visible}
+main{max-width:1240px;margin:0 auto;padding:22px 20px 80px}
+h1{margin:0 0 4px}
+.lead{margin:0 0 14px;max-width:70ch}
+.cmptop{position:sticky;top:0;z-index:20;background:#fbf1dc;padding:10px 0 0;margin-bottom:18px}
+.cmptools{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--edge)}
+.cmptools .n{margin-left:auto}
+.cmptools .btn[aria-pressed=true]{background:#8a5a1c;color:#fff}
+figure .card{max-width:330px}
+.cmppair{display:grid;grid-template-columns:minmax(0,330px) minmax(0,330px) minmax(0,1fr);gap:12px 26px;align-items:start;padding:22px 0;border-bottom:1px solid var(--edge)}
+.cmppair h2{grid-column:1/-1;margin:0;font-size:1.35rem}
+figure{margin:0}
+figcaption{font-weight:700;margin:0 0 6px}
+.cmpnew figcaption{color:#17705d}
+.cmpwords{display:grid;gap:12px;align-content:start}
+.cmpwords h3{margin:0 0 2px;font-size:1.02rem}
+.cmpwords p{margin:0;line-height:1.42}
+.cmpwords .was{color:#6d5a42}
+.cmpwords .will b{color:#17705d}
+.cmppick{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}
+.cmppick .btn[aria-pressed=true]{background:#1f8a72;color:#fff}
+.cmppick .btn.no[aria-pressed=true]{background:#b8402c}
+.cmppick input{flex:1 1 100%;font:inherit;padding:8px 10px;border:1px solid var(--edge);border-radius:8px;background:#fffdf7}
+.cmpnew .changed{outline:.5em solid #12b48f;outline-offset:.05em;border-radius:.7em}
+.cmpnew em.changed{border-radius:50%;z-index:3}
+@media(max-width:900px){.cmppair{grid-template-columns:1fr 1fr;gap:12px}.cmpwords{grid-column:1/-1}main{padding:14px 12px 60px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Cards old and new</h1>
+<p class="lead">Left is the card before 24 December 2026. Right is the new card, now in the game, with every change marked in green.</p>
+<div class="cmptop"><nav class="cattabs" id="tabs" role="tablist"></nav>
+<div class="cmptools" id="tools"></div></div>
+<div id="list"></div>
+</main>
+<script src="js/config.js"></script>
+<script src="js/cards-old.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/cardview.js"></script>
+<script src="js/suggestions.js"></script>
+<script>
+(() => {
+  const { CARDS, FACTIONS, byId } = DATA, V = View, N = Suggest.NUMBERS, KEY = 'cardice-compare';
+  const $ = (s) => document.querySelector(s), I = (n) => 'I'.repeat(n);
+  const cards = CARDS.slice().sort((a, b) => (a.no < b.no ? -1 : 1));
+  const fresh = cards.map((c) => { const x = JSON.parse(JSON.stringify(c)); x.id = c.id + '~new'; byId[x.id] = x; return x; });
+  Suggest.apply(fresh, Object.fromEntries(Object.entries(N).map(([no, x]) => [no, x[0]])));
+  let mine = {}; try { mine = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* no storage */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { /* no storage */ } };
+  let tab = 'engineer', age = 0;
+
+  const pc = (p) => (p < 0.0005 ? 'under 0.1%' : p < 0.1 ? (100 * p).toFixed(1) + '%' : Math.round(100 * p) + '%');
+  const title = (t) => t.kind.map((k) => (k === 'tool' ? 'Repair' : k[0].toUpperCase() + k.slice(1))).join(' + ');
+  const E1 = Engine.COLOR_NAME;
+  const short = (f) => ({ add: () => `+1 ${V.cn[f.c]} die`, time: () => `+${f.n} Time`, refresh: () => 'empty a Construct row', break: () => (f.c === 'ward' ? 'attack' : `break ${V.cn[f.c]}`), set: () => `set ${f.k > 1 ? f.k + ' dice' : '1'} ${f.c === '*' ? (f.k > 1 ? 'of any colour' : 'die of any colour') : E1[f.c] + ' die'} to any value`, reroll: () => (f.n > 18 ? (f.c === '*' ? 'shuffle all dice of any one colour' : `shuffle all ${E1[f.c]} dice`) : `shuffle up to ${f.n} dice`), gain: () => `gain ${V.diceWord(f.dice)}` }[f.t] || (() => V.say(f)))();
+  // the same benefit twice in a row becomes one with a number
+  const merge = (fx) => fx.reduce((l, f) => { const p = l[l.length - 1]; if (p && f.t === 'set' && p.t === 'set' && p.c === f.c && f.c === '*') p.k = (p.k || 1) + 1; else l.push({ ...f }); return l; }, []);
+  const steps = (t) => { let from = 0; return t.stops.map((s) => {
+    const g = t.groups.filter((x) => x.to < s && x.from >= from), part = t.slots.slice(from, s), cost = part.reduce((n, x) => n + (x.g || 0), 0); from = s;
+    return `<b>${s} dice</b>${g.length ? `, sum ${g.map((x) => x.sum).join(' and ')}` : ''}: ${merge(part.flatMap((x) => x.fx)).map(short).join(', ') || 'no benefit'}${cost ? `, −${cost} Glory` : ''}`;
+  }).join('<br>'); };
+
+  function words(a, b) {
+    const n = N[a.no], out = [];
+    out.push(`<div><h3>Glory</h3><p><span class="was">${a.glory}</span> → <span class="will"><b>${b.glory}</b></span>${a.glory === b.glory ? ' (same)' : ''}${a.reserve && a.glory !== b.glory ? '. The reserve price follows it.' : ''}</p></div>`);
+    if (a.summonValue !== b.summonValue) out.push(`<div><h3>Summon total</h3><p>${a.summonValue} → <span class="will"><b>${b.summonValue}</b></span>. Chance ${pc(n[1])} → ${pc(n[2])}.</p></div>`);
+    a.tracks.forEach((t, i) => {
+      const u = b.tracks[i]; if (JSON.stringify(t) === JSON.stringify(u)) return;
+      const chance = n[3][i] === n[4][i] ? '' : `<p>Chance to place the first 3 or more dice in one turn: ${pc(n[3][i])} → <b>${pc(n[4][i])}</b>.</p>`;
+      if (t.kind.join() === 'ward') { out.push(`<div><h3>Ward</h3><p class="was">Old: all six dice are equal.</p><p class="will">New: <b>three pairs</b>. The dice of each pair are equal, but the pairs may differ.</p>${chance}</div>`); return; }
+      const q = (x) => (x.thunder ? x.thunder.to - x.thunder.from + 1 : 0);
+      const bolt = q(t) !== q(u) ? `<p>The lightning action now takes ${q(u)} dice, not ${q(t)}.</p>` : '';
+      out.push(`<div><h3>${title(t)}</h3><p class="was"><i>Old</i><br>${steps(t)}</p><p class="will"><i>New</i><br>${steps(u)}</p>${chance}${bolt}</div>`);
+    });
+    return out.join('');
+  }
+  // rings around everything on the new card that differs from the old one
+  function mark(row) {
+    const [o, n] = row.querySelectorAll('.card'), ring = (a, b) => b.forEach((x, i) => { if (!a[i] || a[i].innerHTML !== x.innerHTML || a[i].style.left !== x.style.left) x.classList.add('changed'); });
+    ['.sv', '.reserve .num', '.foot .num'].forEach((s) => ring([...o.querySelectorAll(s)], [...n.querySelectorAll(s)]));
+    const A = o.querySelectorAll('.track'), B = n.querySelectorAll('.track');
+    B.forEach((t, i) => { if (t.classList.contains('k-ward') && A[i].querySelectorAll('.rel').length !== t.querySelectorAll('.rel').length) t.querySelectorAll('.slot').forEach((s, k) => { if (k === 2 || k === 4) s.classList.add('changed'); }); });
+    B.forEach((t, i) => ['.slot', '.min'].forEach((s) => ring([...A[i].querySelectorAll(s)], [...t.querySelectorAll(s)])));
+  }
+  function draw() {
+    $('#tabs').innerHTML = Object.keys(FACTIONS).map((f) => `<button role="tab" aria-selected="${f === tab}" data-tab="${f}" style="--f:${FACTIONS[f].color}">${V.ic(f)}<span>${FACTIONS[f].name}</span></button>`).join('');
+    const ages = [...new Set(cards.filter((c) => c.faction === tab).map((c) => c.age))], done = Object.values(mine).filter((x) => x.v || x.note).length;
+    if (!ages.includes(age)) age = 0;
+    $('#tools').innerHTML = `${ages.length > 1 ? `<div class="agepick">${[0, ...ages].map((a) => `<button class="btn" data-age="${a}" aria-pressed="${a === age}">${a ? 'Age ' + I(a) : 'All Ages'}</button>`).join('')}</div>` : ''}<span class="n" id="count">${done} of ${cards.length} cards marked</span><button class="btn" data-copy>Copy my choices</button>`;
+    $('#list').innerHTML = cards.map((a, i) => [a, fresh[i]]).filter(([a]) => a.faction === tab && (!age || a.age === age)).map(([a, b]) => { const m = mine[a.no] || {};
+      return `<section class="cmppair" data-no="${a.no}"><h2>${a.no} ${V.esc(a.name)}, Age ${I(a.age)}</h2><figure class="cmpold"><figcaption>Old</figcaption>${V.card(a.id)}</figure><figure class="cmpnew"><figcaption>New</figcaption>${V.card(b.id)}</figure>
+        <div class="cmpwords">${words(a, b)}<div class="cmppick"><button class="btn" data-v="good" aria-pressed="${m.v === 'good'}">Good</button><button class="btn no" data-v="bad" aria-pressed="${m.v === 'bad'}">Not good</button><input aria-label="Note for ${a.no}" placeholder="Note (optional)" value="${V.esc(m.note || '')}"></div></div></section>`; }).join('');
+    document.querySelectorAll('.cmppair').forEach(mark);
+  }
+  const count = () => { $('#count').textContent = `${Object.values(mine).filter((x) => x.v || x.note).length} of ${cards.length} cards marked`; };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tab) { tab = b.dataset.tab; draw(); scrollTo(0, 0); }
+    else if (b.dataset.age) { age = +b.dataset.age; draw(); scrollTo(0, 0); }
+    else if (b.dataset.v) {
+      const no = b.closest('.cmppair').dataset.no, m = mine[no] = mine[no] || {}; m.v = m.v === b.dataset.v ? '' : b.dataset.v; save(); count();
+      b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === m.v));
+    } else if ('copy' in b.dataset) {
+      const list = (v) => cards.filter((c) => (mine[c.no] || {}).v === v).map((c) => c.no).join(', ') || 'none', notes = cards.filter((c) => (mine[c.no] || {}).note).map((c) => `${c.no}: ${mine[c.no].note}`);
+      const text = `Good: ${list('good')}\nNot good: ${list('bad')}${notes.length ? '\nNotes:\n' + notes.join('\n') : ''}`;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch (err) { prompt('Copy this text:', text); }
+      setTimeout(() => { b.textContent = 'Copy my choices'; }, 1500);
+    }
+  });
+  document.addEventListener('input', (e) => { if (!e.target.matches('.cmppick input')) return; const no = e.target.closest('.cmppair').dataset.no; (mine[no] = mine[no] || {}).note = e.target.value.trim(); save(); count(); });
+  draw();
+})();
+</script>
+</body>
+</html>

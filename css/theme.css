@@ -66,12 +66,6 @@ h1,h2,h3{font-family:var(--display)}
 .rd.done{background:#ffffff80;color:#6f553b}
 .rd.now{background:radial-gradient(circle at 40% 30%,#fff3cb,#f7b93f 70%);color:#40260a;border-color:#b5761f;box-shadow:0 0 0 3px #fff}
 .deck{background:#f6e5c5;border:1px solid var(--edge);border-radius:12px;color:var(--ink)}
-.agepad{background:#f3e3c3;border:1px solid #dcbf8c;border-radius:12px;color:var(--bronze)}
-.agepad:not(.cur){opacity:1;color:#80654a}
-.agepad>em{font:700 1.05rem/1.1 var(--display);letter-spacing:.04em}
-.agepad.cur{background:linear-gradient(90deg,#fbd98f,#f9ebcd 45%);color:#6b3f10}
-.bon{background:#fffdf7;color:var(--ink);border:1px solid #e2c794;border-radius:8px}
-.bon b{color:var(--bronze)}
 
 /* ---------- player table ---------- */
 .seat{background:#fffaf099;border:1px solid var(--edge-2);border-radius:18px;padding:16px;box-shadow:var(--lift)}
@@ -293,20 +287,9 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .trade:disabled{opacity:.45}
 .die.any{background:conic-gradient(var(--R) 0 33%,var(--B) 0 66%,var(--Y) 0)}
 
-/* Age Bonus cards: one line shows in the slot, all three in the large picture */
-.bon small,.ln small{display:flex;align-items:center;gap:5px;font:700 .74rem/1.2 var(--text);color:var(--t)}
-.bon small i{margin-left:auto;font-size:.5rem;font-style:normal}
+/* Age Fates: one line shows in the slot, all three in the large picture */
 .badge{width:1.35em;height:1.35em;fill:var(--t);flex:none}
 .t-Edict{--t:#8d4aa8}.t-Challenge{--t:#c2462f}.t-Achievement{--t:#8a6412}
-.bon[data-age]{border-top:4px solid var(--t);cursor:zoom-in}
-.bon.slot2{display:grid;place-items:center;border-style:dashed;background:#fff8;color:var(--soft);font-style:italic;min-height:64px}
-.agecard{background:#fffaf0;color:var(--ink);border:3px solid #b5823a;border-radius:16px;padding:14px;display:grid;gap:8px}
-.agecard h3{margin:0;text-align:center;color:var(--bronze);font-family:var(--display)}
-.agecard p{margin:0;text-align:center;font-size:.85rem;color:var(--soft)}
-.ln{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:9px 11px;border-radius:10px;border:1px solid #e2c794;border-left:6px solid var(--t);background:#fff}
-.ln>em{font:700 1.1rem/1 var(--display);color:var(--bronze);min-width:1.6em;text-align:center}
-.ln b{display:block}
-.ln.now{background:#fff0c4;box-shadow:0 0 0 3px #f0a92f}
 
 /* ---------- the card catalog and How to Play ---------- */
 .sheet.wide{max-width:1240px;height:calc(100dvh - 32px);padding:24px 30px;overflow:hidden;display:flex;flex-direction:column;gap:12px}
@@ -322,7 +305,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:18px}
 .catcard{padding:0;border:0;background:none;cursor:pointer;display:block;width:100%;text-align:inherit;color:inherit;transition:transform .14s,filter .14s;filter:drop-shadow(0 4px 8px #4a2a0c45)}
 .catcard:hover{transform:translateY(-4px);filter:drop-shadow(0 10px 16px #4a2a0c70)}
-.catages{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px;margin-top:14px}.ln small i{margin-left:auto;font-style:normal;color:var(--bronze)}
+.catages{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px;margin-top:14px}.catages .fate{width:100%;max-width:340px;justify-self:center}
 .catone{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:30px;align-items:start}
 .catbig{position:sticky;top:0;display:grid;gap:12px;width:min(100%,calc((100dvh - 270px)*5/7));margin:0 auto}
 .catwords{display:grid;gap:12px;justify-items:start}.catwords p,.catwords ul{margin:0}.catwords h3{margin:0 0 4px}
@@ -456,7 +439,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .seat h3 .room{font:600 .78rem/1 var(--text);letter-spacing:0;margin-left:6px;padding:2px 7px;border-radius:99px;background:#fffaf0;border:1px solid var(--edge-2);color:var(--bronze)}
 .seat h3 .room.full{background:#b8452f;border-color:#b8452f;color:#fff}
 
-/* rounds that deal an Age Bonus card: an orange ring and a small card at the corner */
+/* rounds that deal an Age Fate card: an orange ring and a small card at the corner */
 .rd{position:relative}
 .rd.deal{border:2px solid #e79a13}
 .rd.deal::after{content:"";position:absolute;top:-7px;right:-6px;width:10px;height:13px;border-radius:2px;background:linear-gradient(#f5b941,#d9820c);border:1px solid #fff;box-shadow:0 1px 2px #5b3d2470;transform:rotate(14deg)}
@@ -572,3 +555,43 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 @container (max-width:560px){.trade{gap:4px}.trade .toss{gap:2px}.trade .toss .die{--s:18px;width:18px;height:18px}}
 @media(max-width:700px){.trade[data-kind=card]{grid-column:1/-1}}
 .die.mini{--s:16px;width:16px;height:16px;border-radius:4px;display:inline-block;vertical-align:-3px;margin-left:3px}
+
+/* ---------------------------------------------------------------- Age Fates: cards with three parts of the same size */
+.fate{--gold:#c4903a;position:relative;display:grid;grid-template-rows:auto repeat(3,minmax(0,1fr));gap:9px;aspect-ratio:5/7;padding:16px 14px 14px;border-radius:18px;color:var(--ink);
+  background:linear-gradient(160deg,#fdeebb,#f0c766 45%,#d99f3c);border:3px solid #9a6420;box-shadow:inset 0 0 0 2px #fff3cf,0 5px 14px #5b3d2450}
+.fate h3{margin:0;text-align:center;font:700 1.2rem/1 var(--display);letter-spacing:.12em;color:#5a3411}
+.fate h3::before,.fate h3::after{content:"◆";font-size:.55rem;vertical-align:middle;margin:0 10px;color:#9a6420}
+.part{position:relative;overflow:hidden;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:11px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--t) 30%,#fff9ec),#fff9ec 48%);border:1px solid color-mix(in srgb,var(--t) 55%,#e2c794)}
+.part>em{align-self:stretch;display:grid;place-items:center;width:30px;margin:-8px 0 -8px -10px;background:var(--t);color:#fff;font:700 1.05rem/1 var(--display)}
+.seal{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#fffdf6;border:2px solid var(--t);box-shadow:0 0 0 3px color-mix(in srgb,var(--t) 22%,#0000)}
+.seal .badge{width:24px;height:24px}
+.part small{display:block;font:700 .72rem/1.1 var(--text);letter-spacing:.05em;color:var(--t)}
+.part b{display:block;font:700 1.02rem/1.15 var(--display);color:#4a2c12;margin:2px 0 3px}
+.part p{margin:0;font-size:.9rem;line-height:1.22}
+.part strong{font-size:.62rem;color:var(--t)}
+.fate.lit .part:not(.now){background:#f6e6c2;border-color:#dcbf8c}.fate.lit .part:not(.now)>em{background:color-mix(in srgb,var(--t) 55%,#e9d3a6)}.fate.lit .part:not(.now) :is(b,p,small){color:#8a7355}.fate.lit .part:not(.now) :is(strong,.seal){opacity:.6}
+.fate .part.now{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--t),0 3px 10px #5b3d2470}
+.part.got{background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 45%,#fff9ec),#fff9ec 70%)}.part.got p{font-weight:700;color:var(--pc)}
+/* on the board: the same card, lying down */
+.fates{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+.agenow{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(3,1fr);gap:4px;width:52px}
+.agenow li{display:flex;align-items:center;justify-content:center;gap:4px;border-radius:10px;background:#f3e3c3;border:1px solid #dcbf8c;color:#80654a;font:700 1.05rem/1 var(--display)}
+.agenow small{font:600 .68rem/1.2 var(--text)}.agenow .done{opacity:.5}
+.agenow .now{background:radial-gradient(circle at 40% 25%,#fff3cb,#f7b93f 75%);border-color:#b5761f;color:#40260a;box-shadow:0 0 0 2px #fff}
+.fateslot{cursor:zoom-in;min-width:0}
+.fate.small{aspect-ratio:auto;height:100%;grid-template-rows:minmax(84px,1fr);gap:0;padding:7px;border-width:2px;border-radius:13px}
+.small .part{grid-template-columns:auto minmax(0,1fr) auto;gap:7px;padding:3px 6px;border-radius:7px}
+.part>em .badge{display:none}.small .part>em{align-content:center;gap:4px}.small .part>em .badge{display:block;fill:#fff;width:15px;height:15px}.small .part>em{width:26px;margin:-3px 0 -3px -6px;font-size:.82rem}.small .seal{display:none}
+.small .part b{font-size:.95rem;margin:1px 0 2px}.small .part p{font-size:.86rem;line-height:1.16}.small .part strong{font-size:.52rem}
+.fate.small .part.now{box-shadow:none}
+.fateback{display:grid;place-content:center;justify-items:center;gap:6px;border-radius:13px;border:2px solid #9a6420;color:#6b451b;box-shadow:inset 0 0 0 2px #fff3cf;
+  background:repeating-linear-gradient(45deg,#ffffff30 0 6px,#0000 6px 12px),linear-gradient(160deg,#fbe7ab,#e7b955)}
+.fateback b{font:700 1.05rem/1 var(--display);letter-spacing:.1em;color:#5a3411}.fateback span{font-size:.85rem}
+@media(max-width:700px){.fates{grid-template-columns:minmax(0,1fr)}.agenow{width:auto;grid-template:auto/repeat(3,1fr)}.agenow li{grid-auto-flow:column;gap:5px;padding:5px;align-items:center}.fateback{min-height:84px}}
+/* narrow cards in the catalog and in How to Play: the symbol moves under the number, so the text has room */
+:is(.catages,.eg) .part{grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:6px 8px}
+:is(.catages,.eg) .seal{display:none}:is(.catages,.eg) .part>em{align-content:center;gap:6px;margin:-6px 0 -6px -8px}
+:is(.catages,.eg) .part>em .badge{display:block;fill:#fff;width:19px;height:19px}
+:is(.catages,.eg) .part b{font-size:.96rem}:is(.catages,.eg) .part p{font-size:.86rem;line-height:1.16}:is(.catages,.eg) .part strong{font-size:.54rem}
+.slot .many{position:absolute;right:.1em;bottom:.02em;z-index:1;font-size:2.5em;line-height:1;color:#1d120a;-webkit-text-stroke:.22em #fff;paint-order:stroke fill}

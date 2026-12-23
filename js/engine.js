@@ -49,7 +49,7 @@
   // ---------------------------------------------------------------- setup
   function newGame(opts = {}) {
     const st = {
-      version: 9, rng: (opts.seed === undefined ? Math.floor(Math.random() * 2 ** 31) : opts.seed) | 0,
+      version: 10, rng: (opts.seed === undefined ? Math.floor(Math.random() * 2 ** 31) : opts.seed) | 0,
       status: 'playing', age: 0, round: 0, first: 0, current: 0, turnOfRound: 0, phase: 0,
       market: [], deck: [], discard: [], bonuses: [], usedBonuses: [], pending: [], reports: [], log: [], nextDie: 1, players: [],
     };
@@ -117,7 +117,7 @@
     const p = st.players[st.current];
     st.phase = 1;
     gainDice(st, p, '*'.repeat(CFG.prepareDice));
-    if (count(p, 'worker') && edict(st, 'harvest')) glory(st, p, 1, 'Age Bonuses');
+    if (count(p, 'worker') && edict(st, 'harvest')) glory(st, p, 1, 'Age Fates');
     p.units.forEach((u) => {
       const inc = byId[u.id].income;
       if (inc) gainDice(st, p, inc.dice, u.id);
@@ -125,10 +125,10 @@
     st.pending.push({ t: 'roll', p: p.index });
     settle(st);
   }
-  function roll(st, p) { // an active pool holds a limited number of each colour; each die that does not fit is exchanged for Glory
+  function roll(st, p) { // an active pool holds a limited number of each colour; each die that does not fit goes back to the common pool
     let over = 0;
     p.free.splice(0).forEach((d) => { if (p.dice.filter((x) => x.c === d.c).length < p.maxDice[d.c]) { d.v = d6(st); p.dice.push(d); } else over++; });
-    if (over) { glory(st, p, over * CFG.gloryPerExtraDie, 'Extra dice'); log(st, p, `has no room for ${over} ${over > 1 ? 'dice' : 'die'} (+${over * CFG.gloryPerExtraDie} Glory).`); }
+    if (over) log(st, p, `has no room for ${over} ${over > 1 ? 'dice: they go' : 'die: it goes'} back to the common pool.`);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -145,7 +145,6 @@
   const rivals = (st, p) => clockwise(st, p.index).filter((o) => o !== p && !o.out);
   // types that count together: a hybrid with its two commons, a Warlord with all hybrids
   const HYBRID = { machine: ['knight', 'engineer'], beast: ['knight', 'mage'], alchemist: ['mage', 'engineer'] };
-  const alike = (id, ids) => { const f = byId[id].faction, set = [f, ...(HYBRID[f] || (f === 'warlord' ? Object.keys(HYBRID) : []))]; return ids.filter((x) => set.includes(byId[x].faction)).length; };
   const edict = (st, id) => st.bonuses.some((b) => b.id === id);
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const pips = (ds) => sum(ds.map((d) => d.v));
@@ -164,7 +163,7 @@
   // can this price be paid? Glory down to 0, Strength down to the last point: 0 Strength loses the game
   const unpaid = (p, s, g) => (s > 0 && p.strength - s < CFG.keepStrength ? `Costs ${s} Strength; you have ${p.strength}${p.strength >= s ? ', and with none left you lose' : ''}.` : g > 0 && p.glory < g ? `Costs ${g} Glory; you have ${p.glory}.` : null);
   const affords = (p, s, g) => !unpaid(p, s, g);
-  // Strength above the maximum is not lost: each extra point becomes 1 Glory, as dice with no room do [designer]
+  // Strength above the maximum is not lost: each extra point becomes 1 Glory [designer]
   function strength(st, p, n) {
     const over = Math.max(0, p.strength + n - CFG.maxStrength);
     p.strength = Math.max(0, Math.min(CFG.maxStrength, p.strength + n));
@@ -702,8 +701,8 @@
     p.units = p.units.filter((x) => x !== u);
     emptyCard(p, u);
     p.retired.push(id); p.retiredIn[id] = st.age;
-    if (edict(st, 'veterans')) glory(st, p, 2, 'Age Bonuses');
-    log(st, p, `retires ${byId[id].name}${why} (${byId[id].glory} Glory when the Age ends).`);
+    if (edict(st, 'veterans')) glory(st, p, 2, 'Age Fates');
+    log(st, p, `retires ${byId[id].name}${why} (${CFG.legacy[rank(id)]} Glory when the Age ends).`);
   }
 
   // ---------------------------------------------------------------- battle
@@ -729,14 +728,14 @@
       return hit.length;
     };
     const dice = wear(t, power), worn = back ? wear(a, back) : 0;
-    const beaten = (loser, u, winner) => { loser.units = loser.units.filter((x) => x !== u); emptyCard(loser, u); winner.trophies.push(u.id); spoils(st, winner); };
+    const beaten = (loser, u, winner) => { loser.units = loser.units.filter((x) => x !== u); emptyCard(loser, u); winner.trophies.push(u.id); glory(st, loser, -byId[u.id].glory, 'Defeated cards'); spoils(st, winner); }; // its owner loses the Glory that its summon gave [RULE]
     if (dead) beaten(o, t, p);
     if (fell) beaten(p, a, o);
     log(st, p, `${verb} ${byId[t.id].name} with ${byId[a.id].name}, ${power} against ${guard}${back ? `, struck back ${back} against ${own}` : ''}: ${dead && fell ? 'both are defeated' : dead ? 'the defender is defeated' : fell ? 'the attacker is defeated' : 'both hold'}.`);
     st.reports.push({ ...rep, guard, back, own, line: c, dice, worn, dead, fell });
   }
 
-  const spoils = (st, p) => glory(st, p, (edict(st, 'war') ? 2 : 0) + (edict(st, 'lastwar') ? 4 : 0), 'Age Bonuses');
+  const spoils = (st, p) => glory(st, p, (edict(st, 'war') ? 2 : 0) + (edict(st, 'lastwar') ? 4 : 0), 'Age Fates');
 
   // no Strength left: this player loses at once, whatever the Glory. The last one standing wins
   function fall(st, p, o) {
@@ -789,11 +788,12 @@
       strength(st, p, plan.strength);
       const mixed = HYBRID[card.faction] || card.faction === 'warlord';
       if (edict(st, 'banners') && !count(p, card.faction)) strength(st, p, 1);
-      if (edict(st, 'crowns') && mixed) glory(st, p, 3, 'Age Bonuses');
+      if (edict(st, 'crowns') && mixed) glory(st, p, 3, 'Age Fates');
       p.hand = p.hand.filter((x) => x !== card.id);
       p.units.push({ id: card.id, summon: plan.order, tracks: card.tracks.map(() => Array(6).fill(null)), attacks: 0 });
       p.summoned.push(card.faction);
-      log(st, p, `summons ${card.name}.`);
+      glory(st, p, card.glory, 'Summoned cards'); // at once [RULE]
+      log(st, p, `summons ${card.name} (+${card.glory} Glory).`);
       st.pending.push(...run(st, p, [...plan.bonus, ...plan.fx, ...(card.anchorReturns ? [{ t: 'reroll', c: card.summon[0], n: 1 }] : [])], card.id));
       if (edict(st, 'gates') && HYBRID[card.faction]) gainDice(st, p, '*', card.id);
     } else if (a.type === 'activate') {
@@ -826,13 +826,13 @@
   }
   const kindName = (k) => ({ spell: 'Spell', tool: 'Repair', rally: 'Rally' }[k] || cap(k));
 
-  // ---------------------------------------------------------------- Age Bonuses
+  // ---------------------------------------------------------------- Age Fates
   function claim(st, id, p) {
     const b = st.bonuses.find((x) => x.id === id);
     if (!b || b.claimed !== null) return;
     b.claimed = p.index;
     const n = CFG.ageBonusReward[st.age];
-    glory(st, p, n, 'Age Bonuses');
+    glory(st, p, n, 'Age Fates');
     log(st, p, `completes ${AGE_BONUSES.find((x) => x.id === id).name} (+${n} Glory).`);
   }
   const kinds = (p) => new Set(p.units.map((u) => byId[u.id].faction)), some = (p, fs) => fs.filter((f) => count(p, f)).length, MIXED = [...Object.keys(HYBRID), 'warlord'];
@@ -887,19 +887,20 @@
     endAge(st);
   }
 
-  const cardGlory = (ids) => sum(ids.map((id) => byId[id].glory));
-  // plain sums, no multiplying [designer]: each trophy gives its Glory once; a card in play gives its Glory once if a card of its type retired this Age
-  const battleGlory = (p) => sum(p.trophies.map((id) => byId[id].glory));
-  const veteran = (st, id) => (alike(id, retiredNow(st, st.players.find((p) => unitOf(p, id)))) ? byId[id].glory : 0);
+  const rank = (id) => (byId[id].faction === 'warlord' ? 'warlord' : HYBRID[byId[id].faction] ? 'hybrid' : 'common');
+  const legacy = (st, p) => sum(retiredNow(st, p).map((id) => CFG.legacy[rank(id)]));
+  // each trophy: how many trophies of its own type this player has, times the Age printed on it [RULE]
+  const battleGlory = (p) => sum(p.trophies.map((id) => p.trophies.filter((x) => byId[x].faction === byId[id].faction).length * byId[id].age));
+  const veteran = (st, id) => st.age + CFG.veteran[rank(id)];
   // what the cards give when this Age ends, after the Achievements
   function ageGlory(st, p) {
-    return [['Legacy Glory', cardGlory(retiredNow(st, p))], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))],
+    return [['Legacy Glory', legacy(st, p)], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))],
       ...(st.age === CFG.ages ? [['Strength left', CFG.gloryPerStrength * p.strength], ['Battle Glory', battleGlory(p)]] : [])];
   }
   // the Glory a player would have if the scoring of the game took place now: to compare the players when somebody is defeated [designer]
   function tally(st, p) {
     if (p.tally) return p.tally; // counted when this player lost
-    const rows = [['Legacy Glory', cardGlory(retiredNow(st, p))], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))], ['Strength left', CFG.gloryPerStrength * Math.max(0, p.strength)], ['Battle Glory', battleGlory(p)]].filter((x) => x[1]);
+    const rows = [['Legacy Glory', legacy(st, p)], ['Veteran Glory', sum(p.units.map((u) => veteran(st, u.id)))], ['Strength left', CFG.gloryPerStrength * Math.max(0, p.strength)], ['Battle Glory', battleGlory(p)]].filter((x) => x[1]);
     return { base: p.glory, rows, total: p.glory + sum(rows.map((x) => x[1])) };
   }
   const promised = (st, p) => sum(ageGlory(st, p).map((x) => x[1]));
@@ -912,7 +913,7 @@
       const f = ACHIEVE[b.id];
       if (!f) return;
       const v = st.players.map((p) => (p.out ? 0 : f(st, p))), best = Math.max(...v);
-      st.players.forEach((p, i) => { if (best > 0 && v[i] === best) { b.claimed = b.claimed === null ? i : b.claimed; score(p, AGE_BONUSES.find((x) => x.id === b.id).name, CFG.ageBonusReward[st.age], 'Age Bonuses'); } });
+      st.players.forEach((p, i) => { if (best > 0 && v[i] === best) { b.claimed = b.claimed === null ? i : b.claimed; score(p, AGE_BONUSES.find((x) => x.id === b.id).name, CFG.ageBonusReward[st.age], 'Age Fates'); } });
     });
     st.players.forEach((p) => {
       if (!p.out) ageGlory(st, p).forEach(([name, n]) => score(p, name, n, name));
@@ -927,7 +928,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
-    attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, alike, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
+  const api = { rank, legacy, tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
+    attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
