@@ -128,7 +128,7 @@
   function roll(st, p) { // an active pool holds a limited number of each colour; each die that does not fit is exchanged for Glory
     let over = 0;
     p.free.splice(0).forEach((d) => { if (p.dice.filter((x) => x.c === d.c).length < p.maxDice[d.c]) { d.v = d6(st); p.dice.push(d); } else over++; });
-    if (over) { glory(st, p, over * CFG.trade.glory, 'Free actions'); log(st, p, `has no room for ${over} ${over > 1 ? 'dice' : 'die'} (+${over * CFG.trade.glory} Glory).`); }
+    if (over) { glory(st, p, over * CFG.gloryPerExtraDie, 'Extra dice'); log(st, p, `has no room for ${over} ${over > 1 ? 'dice' : 'die'} (+${over * CFG.gloryPerExtraDie} Glory).`); }
   }
 
   // ---------------------------------------------------------------- helpers
@@ -296,9 +296,7 @@
     if (CFG.tradesPerTurn && ((st.traded || {})[a.kind] || 0) >= CFG.tradesPerTurn) return no('You have already used this free action this turn.');
     if (a.kind === 'strength') return p.strength >= CFG.maxStrength ? no('Your Strength is at its highest.') : unpaid(p, 0, n) ? no(unpaid(p, 0, n)) : ok;
     if (a.kind === 'die') return !COLORS.includes(a.color) ? no('Choose a colour.') : unpaid(p, n, 0) ? no(unpaid(p, n, 0)) : ok;
-    if (a.kind === 'glory') return p.free.some((d) => d.c === a.color) ? ok : no(p.free.length ? 'Choose a colour from your free pool.' : 'Your free pool is empty.');
     if (a.kind === 'card') return !n ? no('Unknown action.') : p.hand.includes(a.id) ? ok : no(p.hand.length ? 'Choose a card in your hand.' : 'You have no cards in your hand.');
-    if (a.kind === 'reroll') return !p.dice.some((d) => d.id === a.die) ? no(p.dice.length ? 'Choose a die in your active pool.' : 'Your active pool is empty.') : unpaid(p, 0, n) ? no(unpaid(p, 0, n)) : ok;
     return no('Unknown action.');
   }
   // the dice a discarded card gives: how many, and the colours of its recruit cost to choose from
@@ -308,14 +306,12 @@
     st.traded[a.kind] = (st.traded[a.kind] || 0) + 1;
     if (a.kind === 'strength') { glory(st, p, -n, from); strength(st, p, 1); log(st, p, `exchanges ${n} Glory for 1 Strength.`); }
     if (a.kind === 'die') { strength(st, p, -n); gainDie(st, p, a.color); log(st, p, `exchanges ${n} Strength for a ${COLOR_NAME[a.color]} die.`); }
-    if (a.kind === 'glory') { p.free.splice(p.free.findIndex((d) => d.c === a.color), 1); glory(st, p, n, from); log(st, p, `exchanges a ${COLOR_NAME[a.color]} die for ${n} Glory.`); }
     if (a.kind === 'card') {
       const { n: k, colors } = refund(byId[a.id]);
       p.hand = p.hand.filter((id) => id !== a.id); st.discard.push(a.id);
       log(st, p, `discards ${byId[a.id].name} for ${k} ${k > 1 ? 'dice' : 'die'}.`);
       for (let i = 0; i < k; i++) if (colors.length > 1) st.pending.push({ t: 'gain', p: p.index, src: a.id, colors }); else { gainDie(st, p, colors[0]); receipt(st, p, a.id).got += colors[0]; }
     }
-    if (a.kind === 'reroll') { const d = p.dice.find((x) => x.id === a.die), was = d.v; glory(st, p, -n, from); d.v = d6(st); log(st, p, `pays ${n} Glory to reroll a ${COLOR_NAME[d.c]} ${was}: ${d.v}.`); }
   }
 
   function checkRecruit(st, p, card, dice) {

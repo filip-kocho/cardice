@@ -305,24 +305,22 @@
   }
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
   // the free actions, printed on the player board
-  const TRADES = [['strength', 'Glory', 'Strength'], ['die', 'Strength', 'a die in your free pool'], ['glory', 'die from your free pool', 'Glory'], ['reroll', 'Glory', 'a reroll in your active pool'], ['card', 'card from your hand', 'dice in your free pool']].filter(([k]) => CFG.trade[k]);
+  const TRADES = [['strength', 'Glory', 'Strength'], ['die', 'Strength', 'a die in your free pool'], ['card', 'card from your hand', 'dice in your free pool']].filter(([k]) => CFG.trade[k]);
   const anyDie = '<span class="die wait any"></span>';
   function canTrade(kind) { // null, or why not
-    const tries = kind === 'reroll' ? (G.players[G.current].dice[0] ? [{ die: G.players[G.current].dice[0].id }] : [{}]) : kind === 'strength' ? [{}] : kind === 'card' ? [{ id: G.players[G.current].hand[0] }] : E.COLORS.map((color) => ({ color }));
+    const tries = kind === 'strength' ? [{}] : kind === 'card' ? [{ id: G.players[G.current].hand[0] }] : E.COLORS.map((color) => ({ color }));
     const rs = tries.map((o) => E.check(G, { type: 'trade', kind, ...o }));
     return rs.some((r) => r.ok) ? null : rs[0].error;
   }
   function tradeRow(p, k0 = 'tr') {
     const on = myTurn() && !G.pending.length && G.current === p.index, t = CFG.trade;
-    const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), n(1, anyDie)], glory: [n(1, anyDie), n(t.glory, ic('laurel'))], reroll: [n(t.reroll, ic('laurel')), n(1, ic('reroll'))], card: [n(1, '<span class="cardpic"></span>'), n(CFG.trade.card, `${anyDie}<small>per Age</small>`)] };
-    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>each once per turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = k === 'card' ? `Discard 1 card from your hand, get ${CFG.trade.card} ${CFG.trade.card > 1 ? 'dice' : 'die'} for each Age of the card, in the colours of its cost, into your free pool` : `Pay ${k === 'glory' ? 1 : t[k]} ${a}, get ${k === 'strength' ? 1 : k === 'glory' ? t.glory : ''} ${b}`.replace(/ +/g, ' '); return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="${k0}${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${face[k][0]}<i>→</i>${face[k][1]}</button>`; }).join('')}</div>`;
+    const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), n(1, anyDie)], card: [1, 2, 3].map((a) => `<span class="toss"><span class="cardpic">${'I'.repeat(a)}</span><i>→</i>${anyDie.repeat(a * t.card)}</span>`) };
+    return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>each once per turn</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = k === 'card' ? `Discard 1 card from your hand, get ${CFG.trade.card} ${CFG.trade.card > 1 ? 'dice' : 'die'} for each Age of the card, in the colours of its cost, into your free pool` : `Pay ${t[k]} ${a}, get ${k === 'strength' ? '1 ' : ''}${b}`; return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="${k0}${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${k === 'card' ? face[k].join('') : `${face[k][0]}<i>→</i>${face[k][1]}`}</button>`; }).join('')}</div>`;
   }
   function tradePanel(p) {
     if (trade === 'card') return `<h2>Discard a card for dice</h2><p>Choose a card in your hand. You get ${CFG.trade.card === 1 ? '1 die' : `${CFG.trade.card} dice`} for each Age of the card, in the colours of its recruit cost. The dice wait in your free pool and are rolled in your ${G.phase ? 'next' : 'coming'} Prepare step.</p><div class="aims">${p.hand.map((id) => { const x = E.refund(byId[id]); return aimBtn('toss', { id }, `${count(x.n)} ${x.colors.map((c) => `<span class="die d-${c} wait mini" title="${E.COLOR_NAME[c]}"></span>`).join('')}`); }).join('')}</div><div class="acts"><button class="btn" data-act="close" data-key="close">Back</button></div>`;
-    const n = (c) => p.free.filter((d) => d.c === c).length;
-    const body = trade === 'reroll' ? `<p>Click a die to reroll it. Each reroll costs ${CFG.trade.reroll} Glory.</p>${tray(p)}`
-      : `<p>${trade === 'die' ? `Pay ${CFG.trade.die} Strength. Which colour do you want? The die waits in your free pool and is rolled in your ${G.phase ? 'next' : 'coming'} Prepare step.` : `Which die do you give back for ${CFG.trade.glory} Glory?`}</p><div class="colors">${E.COLORS.map((c) => `<button class="btn ${c}" data-act="swap" data-c="${c}" data-key="sw${c}" ${trade === 'glory' && !n(c) ? 'disabled' : ''}>${E.COLOR_NAME[c]}${trade === 'glory' ? ` (${n(c)})` : ''}</button>`).join('')}</div>`;
-    return `<h2>${{ die: 'Buy a die', glory: 'Give a die for Glory', reroll: 'Reroll a die' }[trade]}</h2>${body}<div class="acts"><button class="btn" data-act="close" data-key="close">Back</button></div>`;
+    const body = `<p>Pay ${CFG.trade.die} Strength. Which colour do you want? The die waits in your free pool and is rolled in your ${G.phase ? 'next' : 'coming'} Prepare step.</p><div class="colors">${E.COLORS.map((c) => `<button class="btn ${c}" data-act="swap" data-c="${c}" data-key="sw${c}">${E.COLOR_NAME[c]}</button>`).join('')}</div>`;
+    return `<h2>Buy a die</h2>${body}<div class="acts"><button class="btn" data-act="close" data-key="close">Back</button></div>`;
   }
 
   const { BADGE } = Guide;
@@ -343,7 +341,7 @@
       if (q.t === 'react') return d.c === 'B' ? 'can' : 'no';
       return 'no';
     }
-    if (trade) return trade === 'reroll' ? 'can' : 'no';
+    if (trade) return 'no';
     if (sel && sel.zone === 'none') return 'no';
     if (sel && sel.zone === 'attack') return 'no';
     if (sel && sel.zone.startsWith('track')) return E.fits(byId[sel.id].abilityDice, d) ? 'ok' : 'no';
@@ -359,7 +357,7 @@
   const cardBack = (id) => `<div class="cardback a${byId[id].age}" role="img" aria-label="A card in hand, Age ${'I'.repeat(byId[id].age)}"><b>Cardice</b><i>${'I'.repeat(byId[id].age)}</i><small>Ages of Power</small></div>`;
   // who goes first, second and so on in this round, beside the round counter
   function turnOrder() {
-    return `<ol class="order" aria-label="Player order in this round">${E.order(G).map((p, i) => { const now = p.index === G.current && G.status === 'playing', done = !now && i < G.turnOfRound; return `<li class="${now ? 'now' : done ? 'done' : ''} ${p.out ? 'out' : ''}" style="${color(p)}" ${now ? 'aria-current="true"' : ''} title="${esc(p.name)} goes ${NTH[i]} this round${p.out ? ', but is out of the game' : now ? ' and is playing now' : done ? ' and has played' : ''}"><i>${i + 1}</i><span>${esc(p.name)}</span></li>`; }).join('')}</ol>`;
+    return `<ol class="order" aria-label="Player order in this round">${E.order(G).map((p, i) => { const now = p.index === G.current && G.status === 'playing', done = !now && i < G.turnOfRound; return `<li class="${now ? 'now' : done ? 'done' : ''} ${p.out ? 'out' : ''}" style="${color(p)}" ${now ? 'aria-current="true"' : ''} title="${esc(p.name)} goes ${NTH[i]} this round${p.out ? ', but is out of the game' : now ? ' and is playing now' : done ? ' and has played' : ''}"><span class="sr">${esc(p.name)}</span></li>`; }).join('')}</ol>`;
   }
   // three or four players: every rival in short, and a click shows their board
   function rivalBar(top) {
@@ -446,7 +444,7 @@
   function hintText(x) {
     const a = x.action, keep = [...new Set((x.plan || []).map((y) => did(y.action)))].slice(0, 2).join(', then ');
     if (x.none) return `${x.none}<br>Instead: ${hintText({ ...x, none: '' })}`;
-    if (a.type === 'trade') return { strength: 'Trade 2 Glory for 1 Strength. At 0 Strength you lose.', die: `Trade 1 Strength for a ${E.COLOR_NAME[a.color]} die. It is rolled this turn.`, glory: 'Trade your free dice for Glory. You will not need them again.', reroll: 'Pay 1 Glory to reroll the marked die. It may give you the exact number you need.', card: a.id ? `Discard ${esc(byId[a.id].name)} for ${count(E.refund(byId[a.id]).n)}. You are unlikely to need this card.` : '' }[a.kind];
+    if (a.type === 'trade') return { strength: 'Trade 2 Glory for 1 Strength. At 0 Strength you lose.', die: `Trade 1 Strength for a ${E.COLOR_NAME[a.color]} die. It is rolled this turn.`, card: a.id ? `Discard ${esc(byId[a.id].name)} for ${count(E.refund(byId[a.id]).n)}. You are unlikely to need this card.` : '' }[a.kind];
     if (a.type === 'nextPhase') return keep ? `Go on to the next step. Keep your dice to ${keep}.` : 'Go on to the next step. Nothing here is worth its dice now.';
     if (a.type === 'endTurn') return 'End your turn. Nothing more is worth doing.';
     if (a.type === 'choose') return a.skip ? 'Skip it. It would not help you now.' : a.cards ? `Take ${a.cards.map((id) => esc(shortName(id))).join(', ')}.` : a.color ? `Take ${E.COLOR_NAME[a.color]}.` : a.value ? (a.die ? `Set the marked die to ${a.value}.` : `Choose ${a.value}.`) : a.id ? `Choose ${esc(shortName(a.id))}.` : 'Use the marked dice.';
@@ -455,7 +453,7 @@
   function showHint() { // put the idea on the table; the player still confirms it
     const a = hint.list[hint.i].action; if (!a) return;
     picked = []; aim = null; trade = null;
-    if (a.type === 'trade') { sel = null; if (a.kind !== 'strength') trade = a.kind; if (a.die) picked = [a.die]; return; }
+    if (a.type === 'trade') { sel = null; if (a.kind !== 'strength') trade = a.kind; return; }
     if (a.type === 'choose') { picked = a.cards ? a.cards.slice() : a.dice ? a.dice.slice() : a.die ? [a.die] : []; if (a.id && G.pending[0].t === 'react') aim = a.id; return; }
     if (a.type === 'nextPhase' || a.type === 'endTurn') { sel = null; return; }
     sel = { id: a.id, zone: a.type === 'activate' ? 'track' + a.track : a.type }; picked = (a.dice || []).slice(); aim = a.target || a.strike || a.replace || null;
@@ -827,7 +825,7 @@
       if (q) {
         if (!['set', 'reroll', 'react'].includes(q.t)) return;
         if (q.t === 'set') { picked = [id]; render(); return; }
-      } else if (trade === 'reroll') { if (act({ type: 'trade', kind: 'reroll', die: id }) !== false && myTurn() && !canTrade('reroll')) { trade = 'reroll'; render(); } return; } else if (!sel) { say('Choose a card first, then place dice on it.'); const h = $('.clicks .on'); if (h) { h.classList.remove('nudge'); void h.offsetWidth; h.classList.add('nudge'); } return; }
+      } else if (!sel) { say('Choose a card first, then place dice on it.'); const h = $('.clicks .on'); if (h) { h.classList.remove('nudge'); void h.offsetWidth; h.classList.add('nudge'); } return; }
       hint = null; picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
       render();
     },

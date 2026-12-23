@@ -30,7 +30,7 @@ window.playthrough = async function (mode, seat, count = 2) {
       else if (a.type === 'trade') {
         hit('trade ' + a.kind); click(`.seat:not(.foe) [data-act=trade][data-kind=${a.kind}]`, 'trade ' + a.kind);
         if (a.kind === 'card') click(steps % 2 ? `[data-act=toss][data-id="${a.id}"]` : `.handrow [data-act=card][data-id="${a.id}"]`, 'card to discard');
-        if (a.color) click(`[data-act=swap][data-c=${a.color}]`, 'colour'); if (a.die) click(`.panel button[data-die="${a.die}"]`, 'reroll');
+        if (a.color) click(`[data-act=swap][data-c=${a.color}]`, 'colour');
       } else if (a.type === 'choose') {
         const t = G.pending[0].t; hit('choice ' + t);
         if (a.skip) click('[data-act=skip]');

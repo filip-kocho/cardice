@@ -41,7 +41,8 @@
     // [RULE] end of each Age: Achievements, then Legacy Glory, then Veteran Glory; after Age III also Strength and Battle Glory
     gloryPerStrength: 2,                 // [RULE] at the end of the game
     // [RULE] free actions, any time in your turn: pay -> get
-    trade: { strength: 2, die: 1, glory: 1, reroll: 1, card: 1 }, // card [designer]: discard 1 card from your hand -> this many dice for each Age of the card, in the colours of its recruit cost (0 = off); 2 Glory -> 1 Strength; 1 Strength -> 1 die; 1 free die -> 1 Glory; 1 Glory -> 1 reroll
+    trade: { strength: 2, die: 1, card: 1 }, // card [designer]: discard 1 card from your hand -> this many dice for each Age of the card, in the colours of its recruit cost (0 = off); 2 Glory -> 1 Strength; 1 Strength -> 1 die
+    gloryPerExtraDie: 1,                 // [RULE] each die that does not fit in the active pool when you roll
     tradesPerTurn: 1,                    // [RULE] once per turn since 30 Strength; how often each free action may be used in a turn (0 = no limit)
   };
   if (typeof module !== 'undefined') module.exports = CONFIG; else root.CONFIG = CONFIG;

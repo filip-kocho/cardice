@@ -120,13 +120,11 @@ They are on the player board. A player may use each of them once per turn, in an
 |---|---|
 | 2 Glory | 1 Strength |
 | 1 Strength | 1 die of any colour in the free pool |
-| 1 die from the free pool | 1 Glory |
-| 1 Glory | Reroll 1 die in the active pool |
 | Discard 1 card from your hand | 1 die for each Age of the card (Age III: 3 dice) in the free pool, each in a colour of its recruit cost **[designer]** |
 
 The discarded card goes to the discard pile, where cards that take from it can bring it back. Reserved cards cannot be discarded **[P]**.
 
-When the free pool is rolled, each die over the limit of its colour is exchanged for 1 Glory automatically. Prices are in `trade` in `js/config.js`; `tradesPerTurn` sets how often each may be used (1).
+When the free pool is rolled, each die over the limit of its colour is exchanged for 1 Glory automatically (`gloryPerExtraDie`). Prices are in `trade` in `js/config.js`; `tradesPerTurn` sets how often each may be used (1).
 
 ## Age Bonus cards
 

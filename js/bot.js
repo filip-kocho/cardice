@@ -60,7 +60,7 @@
       ...(victim ? { retired: [...p.retired, victim], retiredIn: { ...p.retiredIn, [victim]: st.age } } : {}) });
     if (on('banners') && !us.some((u) => byId[u.id].faction === f)) v += point(st, p);
     if (on('crowns') && (hybrid || f === 'warlord')) v += 3 * TUNE.edict;
-    if (on('gates') && hybrid) v += TUNE.edict * (space(p) ? dieWorth(st) : roundsLeft(st) ? CFG.trade.glory : 0);
+    if (on('gates') && hybrid) v += TUNE.edict * (space(p) ? dieWorth(st) : roundsLeft(st) ? CFG.gloryPerExtraDie : 0);
     if (on('harvest') && f === 'worker' && !p.units.some((u) => byId[u.id].faction === 'worker')) v += TUNE.edict * Math.min(turns - 1, left);
     if (on('veterans') && turns - 1 <= left) v += 2 * TUNE.edict;
     return v;
@@ -85,7 +85,7 @@
       case 'strength': return might(st, Math.min(CFG.maxStrength, p.strength + f.n)) - might(st, p.strength) + Math.max(0, p.strength + f.n - CFG.maxStrength) * CFG.gloryPerExtraStrength;
       case 'add': return Math.max(0, ...E.addable(p, f.c).map((u) => addNet(st, p, u, f.c)));
       case 'break': return E.breakable(st, p, f.c).length ? 1.2 : 0;
-      case 'gain': { const k = f.dice.length, fit = Math.min(k, space(p)); return fit * w + (roundsLeft(st) ? k - fit : 0) * CFG.trade.glory + (fit ? gainBonus(st, p, fit) : 0); } // dice with no room become Glory
+      case 'gain': { const k = f.dice.length, fit = Math.min(k, space(p)); return fit * w + (roundsLeft(st) ? k - fit : 0) * CFG.gloryPerExtraDie + (fit ? gainBonus(st, p, fit) : 0); } // dice with no room become Glory
       case 'draw': return Math.min(3, roundsLeft(st)) / 3 * sum(Array.from({ length: Math.min(f.n, st.discard.length) }, (_, i) => TUNE.card * 0.75 ** (p.hand.length + i))); // the more cards in hand, the less one more helps
       case 'time': return timeValue(st, p) * f.n;
       case 'set': return 0.4;
@@ -311,7 +311,7 @@
     if (st.phase || !p.hand.length || (st.traded || {}).card) return null; // before the roll, so the dice can be used in this turn
     const seen = {}, list = p.hand.map((id) => ({ id, v: Math.max(0, handValue(st, p, byId[id])) })).sort((a, b) => b.v - a.v).map((x, i) => {
       const a = E.area(x.id), k = seen[a] = (seen[a] || 0) + 1, n = E.refund(byId[x.id]).n, fit = Math.min(n, space(p));
-      return { id: x.id, net: fit * Math.max(dieWorth(st), TUNE.now) + (n - fit) * CFG.trade.glory - x.v * TUNE.wait ** i * 0.8 ** (k - 1) }; // the more cards in hand, the later each one is summoned
+      return { id: x.id, net: fit * Math.max(dieWorth(st), TUNE.now) + (n - fit) * CFG.gloryPerExtraDie - x.v * TUNE.wait ** i * 0.8 ** (k - 1) }; // the more cards in hand, the later each one is summoned
     }).sort((a, b) => b.net - a.net);
     return list[0].net > TUNE.toss ? list[0].id : null;
   }
@@ -324,17 +324,6 @@
       if (c && dieWorth(st) - pay(st, p, CFG.trade.die) > TUNE.buy) { const a = can({ kind: 'die', color: c }); if (a) return a; }
     }
     const card = CFG.trade.card && tossed(st, p); if (card) { const a = can({ kind: 'card', id: card }); if (a) return a; }
-    if (st.phase && !roundsLeft(st) && p.free.length) return can({ kind: 'glory', color: p.free[0].c }); // no more use for them
-    if (st.phase === 2 && p.glory > 4) { // is there a die whose reroll is likely to make a card's exact number?
-      let best = null; const seen = new Set();
-      p.hand.filter((id) => !bestSummon(st, p, id).length).forEach((id) => p.dice.forEach((d) => {
-        if (seen.has(id + d.c + d.v)) return; seen.add(id + d.c + d.v);
-        let hits = 0, net = 0;
-        for (let v = 1; v <= 6; v++) { const x = bestSummon(st, { ...p, dice: p.dice.map((y) => (y === d ? { ...d, v } : y)) }, id)[0]; if (x && x.net > 0) { hits++; net += x.net / 6; } }
-        if (hits > 1 && net > CFG.trade.glory + 0.5 && (!best || net > best.net)) best = { net, die: d.id };
-      }));
-      if (best) return can({ kind: 'reroll', die: best.die });
-    }
     return null;
   }
 

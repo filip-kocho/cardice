@@ -92,7 +92,7 @@
       <p>Cardice is for 2 to ${CFG.maxPlayers} players. At the start of each round, cards are dealt to the market: <b>5</b> with 2 players, <b>4</b> with 3 and <b>3</b> with 4. Then the players take their turns clockwise, and one more card is dealt at the start of every turn after the first. So each round has ${CFG.cardsPerRound} cards. Cards left over go to the discard pile, where Mages, Beasts, Alchemists and Warlords can take them back (click the pile on the board to look at it), and the player with the most Glory goes first in the next round (if several are equal, the next of them clockwise). An Age Bonus card is dealt in the golden rounds.</p>`],
 
     ['Your turn', () => {
-      const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.trade.glory} Glory.`],
+      const S = [['Prepare', 'Your Workers produce dice. Then you roll your whole free pool into your active pool.', `The active pool holds ${CFG.maxDicePerColor} dice of each colour. Each die that does not fit becomes ${CFG.gloryPerExtraDie} Glory.`],
         ['Recruit', 'Recruit one card: pay dice to take it from the market into your hand. You may also reserve one card: pay dice and Glory, and get the benefit printed under the lock at once.', 'You may also recruit any of your reserved cards, on this turn or later. The dice you pay go to the common pool.'],
         ['Summon', `Place dice on a card in your hand to bring it into play. Your table has ${CFG.spaces.front} spaces for fighters, ${CFG.spaces.worker} for Workers and ${CFG.spaces.engineer} for Engineers; when they are full, the new card replaces one of yours, which retires at once. `+'You get its bonus once.', 'Extra dice cost Strength, but the card stays in play longer.'],
         ['Actions', 'Place dice on the actions of your cards in play.', 'A yellow hand on a Spell attacks at once.'],
@@ -140,8 +140,8 @@
     ['Free actions', () => {
       const t = CFG.trade, any = '<span class="die wait any"></span>', L = ic('laurel'), F = ic('fist');
       const row = (a, x, b, y, text) => `<div class="swap"><span>${a}${x}</span><i>→</i><span>${b}${y}</span><p>${text}</p></div>`;
-      return `<p class="lead">Five exchanges are printed on your player board. Use each one once per turn, in any step of your turn.</p>
-      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row(1, any, t.glory, L, 'A die from your free pool for Glory')}${row(t.reroll, L, 1, ic('reroll'), 'Glory to reroll one die in your active pool')}${row(1, '<span class="cardpic"></span>', t.card, `${any}<small>per Age</small>`, 'Discard a card from your hand for dice in the colours of its recruit cost, into your free pool: 1 die for an Age I card, 2 for Age II, 3 for Age III')}</div>
+      return `<p class="lead">Three free actions are printed on your player board. Use each one once per turn, in any step of your turn.</p>
+      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row('', '<span class="cardpic">III</span>', '', any.repeat(3 * t.card), 'Discard a card from your hand for dice in the colours of its recruit cost, into your free pool: 1 die for an Age I card, 2 for Age II, 3 for Age III')}</div>
       ${tip('Buy dice, or discard a card, in the Prepare step, before you roll. A die gained later waits in your free pool until your next turn.')}`;
     }],
 

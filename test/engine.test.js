@@ -654,17 +654,16 @@ test('Strength above the maximum becomes Glory, one for one', () => {
   assert.equal(p.glory, 5 - mage.reserve.glory + E.CFG.gloryPerExtraStrength, 'the extra point became Glory'); assert.equal(p.gloryFrom['Extra Strength'], 1);
 });
 
-test('free actions: the four exchanges, at any step of your own turn', () => {
+test('free actions: the two exchanges, at any step of your own turn', () => {
   const g = rig({ dice: 'R1 R1' }), { st, p } = g, go = (kind, o = {}) => E.apply(st, { type: 'trade', kind, ...o });
   p.free = dice('B1 B1'); st.phase = 4;
   assert.ok(go('strength').ok); assert.deepEqual([p.glory, p.strength], [8, 11]);
   assert.ok(!go('die').ok, 'a colour is needed'); assert.ok(go('die', { color: 'Y' }).ok); assert.equal(p.strength, 10); assert.deepEqual(p.free.map((d) => d.c), ['B', 'B', 'Y']);
-  assert.ok(!go('glory', { color: 'R' }).ok); assert.ok(go('glory', { color: 'B' }).ok); assert.equal(p.glory, 9); assert.equal(p.free.length, 2);
+  assert.ok(!go('glory', { color: 'B' }).ok, 'removed'); assert.ok(!go('reroll', { die: g.ids[0] }).ok, 'removed'); assert.equal(st.phase, 4, 'the step goes on');
   assert.match(go('strength').error, /already used this free action/, 'each one once per turn'); st.traded = {};
-  assert.ok(go('reroll', { die: g.ids[0] }).ok); assert.equal(p.glory, 8); assert.equal(p.dice.length, 2); assert.equal(st.phase, 4, 'the step goes on');
-  st.traded = {}; p.glory = 0; assert.match(go('reroll', { die: g.ids[0] }).error, /Costs 1 Glory/); p.glory = 1; assert.match(go('strength').error, /Costs 2 Glory/);
+  st.traded = {}; p.glory = 1; assert.match(go('strength').error, /Costs 2 Glory/);
   p.strength = 1; assert.match(go('die', { color: 'R' }).error, /none left you lose/); p.glory = 9; p.strength = 30; assert.ok(!go('strength').ok);
-  st.pending.push({ t: 'gain', p: 0 }); assert.match(go('reroll', { die: g.ids[0] }).error, /Finish the effect/);
+  st.pending.push({ t: 'gain', p: 0 }); assert.match(go('die', { color: 'R' }).error, /Finish the effect/);
 });
 
 test('rolling: each die that does not fit in the active pool becomes 1 Glory', () => {
