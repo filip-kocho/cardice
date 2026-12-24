@@ -152,7 +152,7 @@
       <p>A Challenge or an Achievement gives <b>${CFG.ageBonusReward.slice(1).map((n, i) => `${n} Glory in Age ${I(i + 1)}`).join(', ')}</b>.</p>${tip('Hover over an Age Fate on the board to see all three parts.')}`],
 
     ['Scoring', () => {
-      const T = [first('knight', 1)[0], first('knight', 2)[0], first('beast', 2)[0]], bg = T.map((id) => T.filter((x) => byId[x].faction === byId[id].faction).length * byId[id].age);
+      const T = [first('knight', 1)[0], ...CARDS.filter((c) => c.faction === 'knight' && c.age === 2).slice(0, 2).map((c) => c.id), first('beast', 1)[0]], bg = T.map((id) => T.filter((x) => byId[x].faction === byId[id].faction && byId[x].age === byId[id].age).length * byId[id].age);
       const li = (n, name, body) => `<li class="st${n}"><b>${n}</b><div><h3>${name}</h3>${body}</div></li>`, L = CFG.legacy, W = CFG.veteran, ages = [1, 2, 3];
       const kinds = [['common', 'Knight, Mage, Engineer, Worker', 1], ['hybrid', 'Machine, Beast, Alchemist', 2], ['warlord', 'Warlord', 3]];
       return `<p class="lead">You score during the whole game, and at the end of each Age.</p>
@@ -162,7 +162,7 @@
       ${li(3, 'Veteran Glory', '<p>For each of your cards still in play.</p>')}</ol>
       <table><thead><tr><th>Card</th><th>Legacy</th>${ages.map((x) => `<th>Veteran, Age ${I(x)}</th>`).join('')}</tr></thead><tbody>${kinds.map(([k, t, from]) => `<tr><td>${t}</td><td>${L[k]}</td>${ages.map((x) => `<td>${x < from ? '–' : x + W[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
       <h3>After Age III, add two more</h3><ol class="turn6">${li(4, 'Strength', `<p>${CFG.gloryPerStrength} Glory for each Strength you have left.</p>`)}
-      ${li(5, 'Battle Glory', `<p>Each trophy gives: your trophies of its type × its Age. Here two Knights and one Beast give ${bg.join(' + ')}.</p>${sumLine(T.map(V.lower).join('<i>+</i>'), bg.reduce((x, y) => x + y, 0))}`)}</ol>
+      ${li(5, 'Battle Glory', `<p>Each trophy gives: your trophies of the same type <b>and the same Age</b> × that Age. Here one Knight from Age I, two Knights from Age II and one Beast from Age II give ${bg.join(' + ')}.</p>${sumLine(T.map(V.lower).join('<i>+</i>'), bg.reduce((x, y) => x + y, 0))}`)}</ol>
       ${tip('The number beside your Glory shows what you would get if the Age ended now.')}`;
     }],
 

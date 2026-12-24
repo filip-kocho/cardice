@@ -889,8 +889,8 @@
 
   const rank = (id) => (byId[id].faction === 'warlord' ? 'warlord' : HYBRID[byId[id].faction] ? 'hybrid' : 'common');
   const legacy = (st, p) => sum(retiredNow(st, p).map((id) => CFG.legacy[rank(id)]));
-  // each trophy: how many trophies of its own type this player has, times the Age printed on it [RULE]
-  const battleGlory = (p) => sum(p.trophies.map((id) => p.trophies.filter((x) => byId[x].faction === byId[id].faction).length * byId[id].age));
+  // each trophy: how many trophies of its own type and Age this player has, times that Age [designer]
+  const battleGlory = (p) => sum(p.trophies.map((id) => p.trophies.filter((x) => byId[x].faction === byId[id].faction && byId[x].age === byId[id].age).length * byId[id].age));
   const veteran = (st, id) => st.age + CFG.veteran[rank(id)];
   // what the cards give when this Age ends, after the Achievements
   function ageGlory(st, p) {

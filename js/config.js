@@ -37,7 +37,7 @@
                                          // ('supply' = time dice, and every die on a card that leaves play, are lost)
 
     ageCardRounds: [1, 5],               // [RULE] an Age Fate card is dealt at the start of these rounds
-    ageBonusReward: [0, 4, 6, 8],        // [PROV] Glory for a Challenge or an Achievement, by Age
+    ageBonusReward: [0, 8, 12, 16],      // [designer] Glory for a Challenge or an Achievement, by Age
     // [RULE] end of each Age: Achievements, then Legacy Glory, then Veteran Glory; after Age III also Strength and Battle Glory
     // [RULE] what cards score. Common = Knight, Mage, Engineer, Worker; hybrid = Machine, Beast, Alchemist
     legacy: { common: 1, hybrid: 2, warlord: 3 },  // for each card that retired in this Age, when the Age ends

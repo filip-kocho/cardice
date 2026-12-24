@@ -132,7 +132,7 @@ Prices are in `trade` in `js/config.js`; `tradesPerTurn` sets how often each may
 - **Edict:** a rule for all players, from when it is dealt until the Age ends.
 - **Challenge:** the first player to do it gets the reward. "From now on" counts from when the card is dealt **[P]**.
 - **Achievement:** scored when the Age ends. Players who are equal all score **[P]**.
-- Challenges and Achievements give 4 / 6 / 8 Glory by Age **[P]**. The texts of all 36 lines (12 cards) are **[P]**; they are in `js/cards.js`.
+- Challenges and Achievements give 8 / 12 / 16 Glory by Age **[designer]**. The texts of all 36 lines (12 cards) are **[P]**; they are in `js/cards.js`.
 
 ## The Glory of a card
 
@@ -159,7 +159,7 @@ Commons are Knights, Mages, Engineers and Workers. Hybrids are Machines, Beasts 
 - A player with 0 Strength loses at once, whatever the Glory. The last player standing wins. The final results show a total Glory for every player, also the defeated ones, for comparison only **[designer]**.
 - Otherwise the most Glory among the players still in the game after Age III wins. After the three steps above, add:
   - 1 Glory for each Strength left;
-  - **Battle Glory:** each trophy gives the number of the player's trophies of the same type × the Age printed on the trophy. A hybrid counts only its own type **[P]**.
+  - **Battle Glory:** each trophy gives the number of the player's trophies of the same type and the same Age × that Age **[designer]**. Example: 3 Knights from Age I and 2 from Age II give 3 × 3 × 1 + 2 × 2 × 2 = 17. A hybrid counts only its own type **[P]**.
 - Ties go to the higher Strength **[P]**.
 
 ## Waiting for your design

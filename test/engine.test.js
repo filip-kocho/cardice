@@ -669,7 +669,8 @@ test('a card gives its Glory when it is summoned, and its owner loses it when it
 test('end of the game: 1 Glory for each Strength, and Battle Glory', () => {
   const g = rig({}), T = ['Sir Mortain', 'Sir Aldric', 'Bloodfang', 'Warlord of Souls'].map((n) => find(n)), [k1, k2, b, w] = T.map((c) => c.age);
   g.st.age = 3; g.st.round = 8; g.p.trophies = T.map((c) => c.id); g.p.strength = 7; g.q.strength = 4;
-  const battle = 2 * k1 + 2 * k2 + b + w; // trophies of the same type x Age
+  const battle = k1 + k2 + b + w; // the two Knights are from different Ages: they do not count together
+  assert.equal(E.battleGlory({ trophies: ['Sir Aldric', 'Dame Evelyne', 'Sir Baldwin', 'Sir Draven', 'Dame Seraphina'].map((n) => find(n).id) }), 17, '3 x 3 x 1 + 2 x 2 x 2');
   assert.equal(E.battleGlory(g.p), battle); end(g.st); end(g.st);
   assert.equal(g.st.status, 'over'); assert.equal(g.p.glory, 10 + 7 + battle); assert.equal(g.q.glory, 10 + 4); assert.equal(g.st.winner, 0);
 });
@@ -718,13 +719,13 @@ test('Age Fate lines: Edicts, Challenges and Achievements', () => {
   [g, plain].forEach((x) => act(x.st, 'summon', x.p.hand[0], { dice: x.ids }));
   assert.equal(g.p.strength, plain.p.strength + 1); assert.equal(g.p.glory, plain.p.glory + 3); assert.ok(g.st.pending.some((q) => q.t === 'gain'));
   g = on({ units: ['Sir Aldric: R1 / R1'], rival: ['Sir Baldwin: R1'], rivalDice: '' }, 'war', 'lastwar', 'blood'); act(g.st, 'attack', g.p.units[0].id, { target: g.q.units[0].id });
-  assert.equal(g.p.glory, 10 + 2 + 4 + 4 - (g.p.units.length ? 0 : find('Sir Aldric').glory), 'two Edicts and the Challenge'); assert.equal(g.st.bonuses[2].claimed, 0);
+  assert.equal(g.p.glory, 10 + 2 + 4 + 8 - (g.p.units.length ? 0 : find('Sir Aldric').glory), 'two Edicts and the Challenge'); assert.equal(g.st.bonuses[2].claimed, 0);
   g = on({ dice: 'Y1 B3 B4', units: ['Garrik: Y1', 'Aldwin: B1'], rivalDice: '' }, 'forge', 'sorcery', 'harvest');
   act(g.st, 'activate', g.p.units[0].id, { track: 1, dice: [g.ids[0]] }); assert.equal(g.p.strength, 11);
   act(g.st, 'activate', g.p.units[1].id, { track: 0, dice: g.ids.slice(1) }); assert.equal(g.p.strength, 12);
   g = on({ units: ['Borin: '] }, 'veterans'); end(g.st); assert.equal(g.p.glory, 12);
-  g = on({ dice: '', rivalDice: '', units: ['Sir Aldric: R1 R1 R1', 'Aldwin: B1 B1 B1', 'Garrik: Y1 Y1 Y1'], rival: ['Selene: B1 B1 B1'] }, 'powers', 'legion', 'guilds'); g.st.round = 8; end(g.st); assert.equal(g.p.glory, 14, 'claimed once');
-  end(g.st); assert.equal(g.p.glory, 14 + 4 + 4 + 3, 'and Veteran Glory for three commons'); assert.equal(g.q.glory, 10 + 1);
+  g = on({ dice: '', rivalDice: '', units: ['Sir Aldric: R1 R1 R1', 'Aldwin: B1 B1 B1', 'Garrik: Y1 Y1 Y1'], rival: ['Selene: B1 B1 B1'] }, 'powers', 'legion', 'guilds'); g.st.round = 8; end(g.st); assert.equal(g.p.glory, 18, 'claimed once');
+  end(g.st); assert.equal(g.p.glory, 18 + 8 + 8 + 3, 'and Veteran Glory for three commons'); assert.equal(g.q.glory, 10 + 1);
 });
 
 // three or four players, player 0 to move; units: the cards of players 1, 2 and 3
@@ -813,7 +814,7 @@ test('the Computer counts Edicts, Challenges and Achievements', () => {
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
   near(net(beast, 'summon', ['crowns']) - net(beast, 'summon', []), 3);
   near(net(fight, 'attack', ['war']) - net(fight, 'attack', []), 2);
-  near(net(fight, 'attack', ['blood']) - net(fight, 'attack', []), 4); // completes the Challenge
+  near(net(fight, 'attack', ['blood']) - net(fight, 'attack', []), 8); // completes the Challenge
   near(net(fight, 'attack', ['blood'], (g) => { g.st.bonuses[0].claimed = 1; }) - net(fight, 'attack', []), 0); // somebody else was first
   const last = (g) => { g.st.round = 8; }, early = (g) => { g.st.round = 2; };
   assert.ok(net(fight, 'attack', ['conquerors'], last) > net(fight, 'attack', [], last) + 1); near(net(fight, 'attack', ['conquerors'], early), net(fight, 'attack', [], early));
