@@ -18,7 +18,7 @@ Where all three are silent I made a provisional call, marked **[P]**. Most of th
 1. Cards are dealt to the market: **5** with 2 players, **4** with 3, **3** with 4.
 2. The first player takes a full turn and may recruit **one** market card and also reserve **one**.
 3. One more card is dealt at the start of each next player's turn, who takes a full turn with the same limits. So every round has 6 cards (`cardsPerRound` in `js/config.js`), and 8 rounds use exactly the 48 cards of an Age.
-4. Cards left over are discarded and the player with the most Glory goes first in the next round. If several have the same, the next of them clockwise after the last first player goes first **[P]**. Round 1 of the game is drawn by lot.
+4. Cards left over are discarded and the player with the least Glory goes first in the next round **[designer]** (`firstPlayer` in `js/config.js`). If several have the same, the next of them clockwise after the last first player goes first **[P]**. Round 1 of the game is drawn by lot.
 
 Recruiting your own reserved cards does not count toward the limit: you may recruit any number of them, also one reserved this turn **[P]**. The limits are `recruitsPerTurn` and `reservesPerTurn` in `js/config.js`.
 
@@ -86,6 +86,7 @@ Attacks can happen in every round.
 
 - Each player starts with 30 Strength (a full track) and 0 Glory.
 - Strength never goes above 30. Each point gained above 30 becomes 1 Glory at once **[designer]** (`gloryPerExtraStrength` in `js/config.js`).
+- **Dice on the Strength track [designer]:** spaces 19 and 9 show a die. The first time a player's Strength drops to such a space or below it, they gain 1 die of any colour for their free pool, whether the Strength was paid or lost to an attack. Each space gives its die once in the game **[P]**; a blow that passes both gives both. A player who falls to 0 has lost and gains nothing (`strengthDice` in `js/config.js`).
 - A die cannot be placed if its printed Glory or Strength cannot be paid in full. This holds for summoning, actions, quick actions and gained dice. Costs never bring Glory below 0.
 - Reserving is the one exception **[ASSUMPTION]**: a player short of Glory may still reserve and pays only the Glory they have. The reserved card stays face up beside its owner, with the paid dice on its lock spaces, so all players can see it. When it is recruited, those dice go back to the common pool.
 - A player cannot pay their last Strength, because 0 Strength loses the game **[P]** (`keepStrength` in `js/config.js`).
@@ -162,7 +163,6 @@ Commons are Knights, Mages, Engineers and Workers. Hybrids are Machines, Beasts 
 
 ## Waiting for your design
 
-- What happens at 15, 20 and 25 Strength. The game document lists these milestones without a reward, so they do nothing now.
 - The six Warlords are a proposal built from the hybrids' pattern, still to be tested.
 - The final texts of the Age Fates. Mine are in `js/cards.js`.
 - Leaders: the 1 Attack, 1 Defense and 1 Ward printed on the player board do nothing yet. The one-use cubes of earlier versions are removed.

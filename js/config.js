@@ -10,7 +10,7 @@
     extraPerTurn: 1,                     // [SPEC] cards dealt when each next player's turn starts
     recruitsPerTurn: 1,                  // [RULE] market cards a player may recruit per turn (0 = no limit); reserved cards do not count
     reservesPerTurn: 1,                  // [RULE] market cards a player may also reserve per turn (0 = no limit)
-    firstPlayer: 'glory',                // [RULE] the player with the most Glory goes first in each round; when equal, the order swaps [PROV] ('swap' = always swaps)
+    firstPlayer: 'least',                // [RULE] the player with the least Glory goes first in each round; when equal, the order swaps [PROV] ('most' = the most Glory first, 'swap' = always swaps)
 
     startDice: { R: 3, B: 3, Y: 3 },     // [RULE] in the free pool, rolled in your first Prepare step; no free dice each turn
     prepareDice: 0,                      // [RULE] dice of any colour each player gains in Prepare (0 = none; try 1 to 3)
@@ -20,6 +20,7 @@
 
     startStrength: 30,                   // [RULE] a full track
     maxStrength: 30,                     // [CARD]
+    strengthDice: [19, 9],               // [RULE] the first time a player's Strength drops to each of these spaces or below, they gain 1 die of any colour ([] = off)
     spaces: { front: 4, worker: 3, engineer: 2 }, // [designer] cards a player may have in play in each area; full: a new card replaces one, which retires at once (0 = no limit)
     gloryPerExtraStrength: 1,            // [designer] Glory for each point of Strength gained above maxStrength
     startGlory: 0,                       // [RULE]

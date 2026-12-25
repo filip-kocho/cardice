@@ -10,7 +10,7 @@ for (let seed = from; seed < to; seed++) {
     seen.add(`${st.age}.${st.round}.${st.turnOfRound}`);
     const a = Bot.next(st), copy = seed % 3 === 0 && seed < 12 && JSON.parse(JSON.stringify(st));
     const r = E.apply(st, a); assert.ok(r.ok, JSON.stringify(a) + r.error);
-    if (copy) { E.apply(copy, a); assert.deepEqual(JSON.parse(JSON.stringify(st)), copy); }
+    if (copy) { E.apply(copy, a); assert.deepEqual(JSON.parse(JSON.stringify(st)), JSON.parse(JSON.stringify(copy))); } // as they would be saved
     assert.equal(st.players.length, n);
     if (st.round === 8 && st.turnOfRound === st.turns - 1) assert.equal(st.deck.length, 0, 'eight rounds use all 48 cards');
     const ids = st.players.flatMap((p) => [...p.dice, ...p.free, ...p.units.flatMap(E.cardDice)].map((d) => d.id));

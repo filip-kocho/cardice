@@ -60,7 +60,7 @@
         index: i, name: o.name || `Player ${i + 1}`, bot: !!o.bot,
         strength: CFG.startStrength, glory: CFG.startGlory,
         dice: [], maxDice: { R: CFG.maxDicePerColor, B: CFG.maxDicePerColor, Y: CFG.maxDicePerColor },
-        hand: [], reserved: [], units: [], retired: [], trophies: [], free: [], summoned: [], retiredIn: {}, gloryFrom: { Start: CFG.startGlory },
+        hand: [], reserved: [], units: [], retired: [], trophies: [], free: [], summoned: [], marks: [], retiredIn: {}, gloryFrom: { Start: CFG.startGlory },
       };
       st.players.push(p);
       COLORS.forEach((c) => { for (let k = 0; k < CFG.startDice[c]; k++) gainDie(st, p, c); }); // rolled in the first Prepare step
@@ -82,9 +82,9 @@
     st.round++; st.turnOfRound = 0;
     const live = alive(st); st.turns = live.length;
     if (st.round > 1 || st.age > 1) { // the first round of the game is drawn by lot
-      const most = Math.max(...live.map((p) => p.glory)), best = CFG.firstPlayer === 'glory' ? live.filter((p) => p.glory === most) : live, lead = best.length === 1;
+      const goes = { least: Math.min, most: Math.max }[CFG.firstPlayer], n = goes && goes(...live.map((p) => p.glory)), best = goes ? live.filter((p) => p.glory === n) : live, lead = best.length === 1;
       st.first = lead ? best[0].index : clockwise(st, st.first).find((p) => best.includes(p)).index; // equal: the next of them clockwise after the last first player
-      log(st, st.players[st.first], lead ? 'has the most Glory and goes first.' : 'goes first this round.');
+      log(st, st.players[st.first], lead ? `has the ${CFG.firstPlayer} Glory and goes first.` : 'goes first this round.');
     }
     st.current = st.first;
     st.market = st.deck.splice(0, marketSize(st));
@@ -163,11 +163,16 @@
   // can this price be paid? Glory down to 0, Strength down to the last point: 0 Strength loses the game
   const unpaid = (p, s, g) => (s > 0 && p.strength - s < CFG.keepStrength ? `Costs ${s} Strength; you have ${p.strength}${p.strength >= s ? ', and with none left you lose' : ''}.` : g > 0 && p.glory < g ? `Costs ${g} Glory; you have ${p.glory}.` : null);
   const affords = (p, s, g) => !unpaid(p, s, g);
+  const marksPassed = (p, from, to) => (to > 0 ? CFG.strengthDice.filter((m) => from > m && to <= m && !(p.marks || []).includes(m)) : []);
   // Strength above the maximum is not lost: each extra point becomes 1 Glory [designer]
   function strength(st, p, n) {
-    const over = Math.max(0, p.strength + n - CFG.maxStrength);
+    const was = p.strength, over = Math.max(0, was + n - CFG.maxStrength);
     p.strength = Math.max(0, Math.min(CFG.maxStrength, p.strength + n));
     if (over) { glory(st, p, over * CFG.gloryPerExtraStrength, 'Extra Strength'); log(st, p, `has no room for ${over} more Strength (+${over * CFG.gloryPerExtraStrength} Glory).`); }
+    marksPassed(p, was, p.strength).forEach((m) => { // a die printed on the track: once in the game for each of these spaces
+      (p.marks = p.marks || []).push(m); st.pending.unshift({ t: 'gain', p: p.index, mark: m });
+      log(st, p, `drops to ${p.strength} Strength and gains the die on space ${m}.`);
+    });
   }
   const newDie = (st, c, v) => ({ id: st.nextDie++, c, v: v || d6(st) }); // from the common pool
   const gainDie = (st, p, c) => { p.free.push(newDie(st, c)); }; // gained dice wait in the free pool
@@ -929,6 +934,6 @@
   }
 
   const api = { rank, legacy, tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
-    attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, ageGlory, battleGlory, veteran, retiredNow, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
+    attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, marksPassed, ageGlory, battleGlory, veteran, retiredNow, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -651,3 +651,83 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 .lessons>:nth-child(4n+1):last-child{grid-column:1/-1}
 .lookup{padding:14px 16px}.lookup .ic{flex:none;font-size:2.1rem;color:var(--bronze)}
 @media(max-width:700px){.hero2{padding:18px}}
+
+/* ---------- the dice on the Strength track ---------- */
+.str .gift{overflow:visible}.str .gift .die{--s:16px;width:16px;height:16px;border-radius:4px;opacity:1;box-shadow:0 0 0 1px #fff}.str .gift .taken{opacity:.25;filter:grayscale(1)}
+
+/* ---------- the switch between the standard and the compact view ---------- */
+.viewbtn{display:inline-flex;align-items:center;gap:.5em}
+.knob{position:relative;width:30px;height:17px;border-radius:9px;background:#cdb58c;box-shadow:inset 0 1px 3px #5b3d2466;transition:background .15s}
+.knob::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #5b3d2480;transition:left .15s}
+[aria-pressed=true]>.knob{background:#2f8f4e}[aria-pressed=true]>.knob::after{left:15px}
+@media(max-width:1199px){.viewbtn{display:none}}
+
+/* ---------- the compact view, in a wide window: the whole table on one screen. fitTable() in js/ui.js sets --z, --side, --sw and --sh ---------- */
+@media(min-width:1200px){
+  body:has(.fit) .top{padding:6px 14px;height:50px}
+  body:has(.fit) .top .btn{padding:.35em .8em}
+  .game.fit{display:flex;gap:12px;padding:0 12px 8px;max-width:none;margin:0;align-items:flex-start}
+  .fit .panel{flex:none;width:var(--side);top:8px;max-height:calc(100vh - 62px);padding:18px 16px}
+  .fit .stage{flex:none;zoom:var(--z);width:var(--sw);height:var(--sh);display:flex;flex-direction:column;gap:9px}
+  .fit .stage>*{flex:none}
+  /* the rival */
+  .fit .rivals{flex-wrap:nowrap}.fit .rivaltab{padding:6px 12px;flex-wrap:nowrap;white-space:nowrap}
+  .fit .brief{display:flex;align-items:center;gap:16px;height:84px;padding:6px 14px;border-left:7px solid var(--pc);border-radius:14px}
+  .bhead p{display:flex;align-items:center;gap:10px;white-space:nowrap}.bhead p+p{margin-top:5px;gap:16px}.bhead .who{font-size:1.15rem}.bhead small{display:none}.bhead .stat{font-size:1.15rem}
+  .bhead .tag{background:var(--pc);color:#fff;border-radius:7px;padding:1px 8px;font-size:.85rem;font-weight:700}
+  .bunits{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px 8px;align-content:center}
+  .bunits .pickcard{width:auto;border-radius:9px}
+  .fc{display:flex;align-items:center;gap:7px;height:32px;padding:0 9px;border-radius:9px;color:#fff;background:linear-gradient(color-mix(in srgb,var(--f) 82%,#fff),var(--f));border:1px solid #0004;text-shadow:0 1px 1px #0007;font-size:.95rem}
+  .fc .ic{color:#fff;font-size:1.2em}
+  .fc>span{display:inline-flex;align-items:center;gap:2px;font-style:normal;font-weight:700;background:#0003;border-radius:6px;padding:1px 5px}
+  .bdice{display:grid;gap:3px}.bdice span{display:flex;gap:3px;min-height:4px}.bdice .die{--s:20px}
+  .bmore{display:grid;gap:4px 12px;grid-template-columns:auto auto;align-items:center;white-space:nowrap;font-size:.95rem}.bmore>span{display:inline-flex;align-items:center;gap:6px}.bmore .btn{grid-column:1/-1;padding:.2em .8em}
+  .bmore .die{--s:18px;width:18px;height:18px;border-radius:5px;opacity:1}.bmore .cardpic{width:16px;height:21px}
+  /* the market, with the round and the Age Fates beside it */
+  .fit .mb{--mw:min(164px,calc((var(--sw) - 445px)/6));grid-template-columns:repeat(42,minmax(0,1fr));grid-template-rows:23px repeat(8,minmax(0,1fr)) 23px;padding:8px}
+  .fit .inner{grid-column:2/42;grid-row:2/10;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 12px;align-content:stretch}
+  .fit .market{grid-row:1/3;grid-template-columns:repeat(6,var(--mw));gap:10px;align-content:center}
+  .fit .market .in{font-size:calc(var(--mw)/50)}
+  .fit .mid{grid-template-columns:minmax(0,1fr);gap:6px}
+  .fit .rounds{flex-wrap:wrap;padding:5px 6px;gap:4px;justify-content:center}.fit .rounds b{display:block;font-size:.95rem;margin:0}
+  .fit .rounds .rd{flex:none;width:22px;height:22px;font-size:.82rem}.fit .order{gap:4px;margin:0;padding:0 0 0 7px;min-height:22px}.fit .order li{zoom:.66}.fit .order .now{margin:0 2px}
+  .fit .deck{display:flex;justify-content:center;align-items:center;gap:10px;padding:3px 8px;font-size:.92rem;white-space:nowrap}
+  .fit .fates{grid-template-columns:auto minmax(0,1fr);gap:6px 8px;min-height:0}.fit .agenow{grid-row:1/3;width:36px}.fit .agenow small{display:none}
+  .fit .fate.small{grid-template-rows:minmax(0,1fr);padding:4px;min-height:0}.fit .small .part{padding:1px 6px;font-size:.86rem;line-height:1.15}.fit .fateback{gap:2px}
+  /* your table */
+  .fit .seat:not(.brief){--uw:214px;flex:1;min-height:0;padding:10px 12px;gap:8px 14px;align-items:stretch;
+    grid-template:"head head head" 30px "f s x" auto "low1 low1 low1" 40px "low2 low2 low2" minmax(0,1fr)/auto auto minmax(0,1fr)}
+  .fit .seat h3{margin-bottom:4px;font-size:.88rem;height:20px;justify-content:flex-start;white-space:nowrap}
+  .fit .pb{display:contents}
+  .fit .pbhead{grid-area:head;flex-wrap:nowrap;white-space:nowrap;width:46%;align-self:center;gap:16px}.fit .pbhead .who{font-size:1.15rem}
+  .fit .str{grid-area:head;width:52%;justify-self:end;align-self:center;overflow:visible}.fit .str span{height:22px}
+  .fit .units .pickcard,.fit .side .pickcard{width:var(--uw)}
+  .fit .front .units{display:grid;grid-template-columns:repeat(2,var(--uw));grid-auto-rows:115px;gap:8px;min-height:238px;justify-content:start;align-items:start}
+  .fit .front .units .empty{grid-column:1/-1}
+  .fit .sides{display:flex;gap:14px;align-items:flex-start}
+  .fit .side{display:grid;grid-template-rows:20px 115px 115px;grid-auto-flow:column;gap:4px 8px;row-gap:8px;min-width:var(--uw);align-items:start}
+  .fit .side h3{margin:0 0 -4px}.fit .side+.side{min-width:calc(2*var(--uw) + 8px);justify-content:start}
+  .fit .trades{grid-row:3/5;grid-column:1/-1;width:23%;grid-template-columns:1fr 1fr;padding:6px 10px;gap:5px 8px;align-content:center}.fit .trades>b{font-size:.92rem;line-height:1.1}
+  .fit .trade{min-height:0;height:34px;font-size:1rem}.fit .trade:last-child{grid-column:1/-1}
+  .fit .freepool{grid-area:low1;width:38%;margin-left:24%;min-height:0;padding:2px 14px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}.fit .freepool .fdice{flex-wrap:nowrap}.fit .freepool .die{--s:24px}.fit .freepool>small{font-size:.8rem}
+  .fit .wellhead{display:none}
+  .fit .steps6 li{font-size:min(.78rem,calc(var(--side)*.034))}
+  .fit .wells{grid-area:low2;width:38%;margin-left:24%;gap:8px;min-height:0}.fit .well{min-height:0;padding:4px 6px;gap:4px;border-radius:18px}.fit .well .row{gap:5px}.fit .well .die{--s:30px}.fit .well .cnt{font-size:.78rem;white-space:nowrap}
+  /* the hand: large cards beside those in play; many of them overlap, and the one under the mouse comes to the front */
+  .fit .handrow{container-type:size;grid-area:x;display:block;min-height:0;overflow:hidden}
+  .fit .hand{--cw:min(calc((100cqh - 30px)*5/7),calc((100cqw - 14px*var(--k))/(var(--k) + .36*(var(--n) - var(--k)))));--col:min(calc(var(--cw) + 7px),calc((100cqw - 14px*var(--k) - var(--k)*var(--cw))/max(1,var(--n) - var(--k))))}
+  .fit .hand{display:inline-block;vertical-align:top}.fit .hand h3{overflow:hidden}
+  .fit .hand .row{display:grid;gap:0;grid-auto-flow:column;grid-auto-columns:var(--col);justify-content:start;padding:3px max(3px,calc(var(--cw) - var(--col) + 3px)) 0 3px}.fit .hand+.hand{margin-left:8px}.fit .hand .row .empty{width:200px}
+  .fit .hand .pickcard{width:var(--cw)}.fit .hand .pickcard:is(:hover,.sel,:focus-visible){z-index:2}.fit .hand .in{font-size:calc(var(--cw)/50)}
+  .fit .hand.kept h3 small{display:none}
+  .fit .retired{grid-row:3/5;grid-column:1/-1;width:37%;margin-left:63%;grid-template:minmax(0,1fr)/repeat(3,minmax(0,1fr));gap:8px;margin-bottom:42px}
+  .fit .agebox{flex-direction:row;flex-wrap:wrap;align-content:flex-start;min-height:0;overflow:auto;padding:4px 6px;gap:4px}.fit .lower{font-size:.8rem;padding:1px 6px}
+  .fit .skulls{grid-row:3/5;grid-column:1/-1;width:37%;margin-left:63%;align-self:end;min-height:34px;max-height:34px;overflow:auto;padding:3px 10px;gap:4px;font-size:.84rem}
+  .slim .fit .handrow{grid-row:3/5;grid-column:1/-1;width:37%;margin-left:63%}
+  .slim .fit .retired{grid-area:x;width:auto;margin:0 0 46px;grid-template:repeat(3,minmax(0,1fr))/minmax(0,1fr);gap:6px}.slim .fit .skulls{grid-area:x;width:auto;margin:0;min-height:38px;font-size:.78rem}.slim .fit .skulls>.ic{display:none}
+  .slim .fit .pbhead{width:55%;gap:12px}.slim .fit .str{width:44%}.slim .fit .stat small{font-size:.85rem}
+  .fit .side+.side h3{grid-column:1/3}.fit .side .pickcard+.pickcard{margin:0}
+}
+/* the rival's whole board, opened from the strip */
+.sheet.board{max-width:1240px;padding:20px 24px}.sheet.board .seat{zoom:.8;box-shadow:none;margin-bottom:14px}.sheet.board .trades{display:none}
+.sheet.board>.btn{position:sticky;bottom:0;display:block;margin-left:auto}

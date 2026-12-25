@@ -18,7 +18,7 @@ function rig(o = {}) {
   const st = E.newGame({ seed: 1, first: 0 });
   st.bonuses = [];
   const [p, q] = st.players;
-  [p, q].forEach((x) => { x.strength = 10; x.glory = 10; }); // a position from the middle of a game
+  [p, q].forEach((x) => { x.strength = 10; x.glory = 10; x.marks = [19, 9]; }); // a position from the middle of a game; the dice on the Strength track are taken
   E.apply(st, { type: 'nextPhase' }); q.dice = q.free.splice(0); // both have rolled
   if (o.dice !== undefined) p.dice = dice(o.dice);
   if (o.rivalDice !== undefined) q.dice = dice(o.rivalDice);
@@ -105,12 +105,23 @@ test('one market card recruited and one reserved per turn; reserved cards do not
   assert.ok(act(st, 'recruit', b, { dice: [st.players[1].dice[0].id] }).ok, 'the rival has a turn of their own');
 });
 
-test('turn order: the most Glory goes first; equal Glory swaps the order', () => {
-  const { st, p, q } = { ...rig({ dice: '', rivalDice: '' }) }; p.glory = 20; q.glory = 5;
-  end(st); assert.equal(st.current, 1); end(st); assert.equal(st.round, 2); assert.equal(st.first, 0, 'the leader stays first');
-  q.glory = 30; end(st); end(st); assert.equal(st.first, 1, 'now the rival leads'); assert.equal(st.current, 1);
+test('turn order: the least Glory goes first; equal Glory swaps the order', () => {
+  const { st, p, q } = { ...rig({ dice: '', rivalDice: '' }) }; p.glory = 5; q.glory = 20;
+  end(st); assert.equal(st.current, 1); end(st); assert.equal(st.round, 2); assert.equal(st.first, 0, 'the player behind stays first');
+  p.glory = 30; end(st); end(st); assert.equal(st.first, 1, 'now the rival is behind'); assert.equal(st.current, 1);
   p.glory = q.glory; end(st); end(st); assert.equal(st.first, 0, 'equal: the order swaps');
-  st.round = 8; q.glory = 90; end(st); end(st); assert.equal(st.age, 2); assert.equal(st.first, 1, 'also when an Age begins');
+  st.round = 8; p.glory = 90; end(st); end(st); assert.equal(st.age, 2); assert.equal(st.first, 1, 'also when an Age begins');
+});
+
+test('the dice on the Strength track: once each, when Strength drops to 19 and to 9', () => {
+  const { st, p, q } = { ...rig({ dice: '', rivalDice: '' }) }; p.marks = []; p.hand = []; st.phase = 1; p.strength = 21; p.free = [];
+  assert.ok(act(st, 'trade', undefined, { kind: 'die', color: 'R' }).ok); assert.equal(st.pending.length, 0, '20: nothing yet');
+  assert.ok(act(st, 'trade', undefined, { kind: 'die', color: 'R' }).ok); assert.deepEqual([st.pending[0].t, st.pending[0].p, st.pending[0].mark], ['gain', 0, 19]);
+  assert.ok(!chk(st, { type: 'choose', skip: true }).ok); assert.ok(E.apply(st, { type: 'choose', color: 'B' }).ok);
+  assert.equal(p.free.map((d) => d.c).join(''), 'RRB');
+  p.strength = 20; assert.ok(act(st, 'trade', undefined, { kind: 'die', color: 'Y' }).ok); assert.equal(st.pending.length, 0, 'only the first time');
+  delete q.marks; q.strength = 22; // also a game saved before this rule, and both dice at once from one heavy blow
+  assert.deepEqual(E.marksPassed(q, 22, 5), [19, 9]); assert.deepEqual(E.marksPassed(q, 22, 0), [], 'nothing for a player who has lost');
 });
 
 test('a round: five cards, one more for the second player, the rest discarded, and the order changes', () => {
@@ -285,7 +296,7 @@ test('black spaces: Attack rises, Defense falls, and all dice are placed in one 
   assert.ok(!chk(g.st, on(0, 1, 2)).ok, '5 after 5');
   assert.ok(act(g.st, 'activate', id, on(0, 0, 1)).ok); assert.equal(E.attackOf(u), 3, 'printed 1 plus two dice'); assert.equal(g.p.glory, 9);
   assert.match(chk(g.st, on(0, 4)).error, /cannot add more/, 'same turn');
-  end(g.st); end(g.st); end(g.st); assert.equal(g.st.current, 0);
+  end(g.st); end(g.st); assert.equal(g.st.current, 0);
   assert.match(chk(g.st, on(0, 4)).error, /cannot add more/, 'later turn'); assert.equal(E.attackOf(u), 3, 'they stay');
   assert.ok(act(g.st, 'activate', id, on(1, 2, 3)).ok, 'Defense is another line'); assert.equal(E.guardOf(u, 'attack'), 3);
   g.st.pending.push({ t: 'add', c: 'attack', p: 0 }); assert.ok(E.apply(g.st, { type: 'choose', id }).ok); assert.equal(E.attackOf(u), 4, 'a white sword still adds one');
@@ -543,7 +554,7 @@ test('gained dice pay the printed penalty, and are refused when it cannot be pai
 
 test('quick action: once per round, on either turn', () => {
   const g = rig({ dice: 'B2 B3 B1 B3 B1 B2 B5 B5', units: ['Vaelin: B1 B1 B1 B1'] }), u = g.p.units[0], cast = (from, n) => act(g.st, 'activate', u.id, { track: 0, dice: g.ids.slice(from, from + n) });
-  assert.ok(cast(0, 6).ok); g.st.pending = [];
+  assert.ok(cast(0, 6).ok); g.st.pending = []; g.q.glory = 0; // the rival goes first in the next round
   E.apply(g.st, { type: 'endTurn' }); E.apply(g.st, { type: 'nextPhase' }); assert.equal(g.st.current, 1);
   E.apply(g.st, { type: 'endTurn' }); assert.equal(g.st.pending.length, 0, 'already used this round'); assert.equal(g.st.round, 2);
   E.apply(g.st, { type: 'nextPhase' }); g.p.dice = dice('B1 B2 B2 B3 B1 B3 B5 B5'); const ids = g.p.dice.map((d) => d.id);
@@ -749,7 +760,7 @@ test('Age Fate lines: Edicts, Challenges and Achievements', () => {
 // three or four players, player 0 to move; units: the cards of players 1, 2 and 3
 function table(n, units = [], mine = []) {
   const st = E.newGame({ seed: 1, first: 0, count: n });
-  st.bonuses = []; st.players.forEach((p, i) => { p.strength = 10; p.glory = 10; p.units = (i ? units[i - 1] || [] : mine).map(unit); });
+  st.bonuses = []; st.players.forEach((p, i) => { p.strength = 10; p.glory = 10; p.marks = [19, 9]; p.units = (i ? units[i - 1] || [] : mine).map(unit); });
   E.apply(st, { type: 'nextPhase' }); st.players.forEach((p) => { p.dice = []; p.free = []; });
   return st;
 }
@@ -765,12 +776,12 @@ test('2, 3 and 4 players: 5, 4 and 3 cards, and one more for each next turn', ()
   assert.equal(E.newGame({ seed: 1 }).players.length, 2); assert.equal(E.newGame({ seed: 1, count: 9 }).players.length, 4);
 });
 
-test('4 players: the most Glory goes first; equal: the next of them clockwise', () => {
+test('4 players: the least Glory goes first; equal: the next of them clockwise', () => {
   const next = (glory, first) => {
     const st = table(4); st.first = first; st.current = (first + 3) % 4; st.turnOfRound = 3; st.players.forEach((p, i) => { p.glory = glory[i]; });
     assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st); return st.first;
   };
-  assert.equal(next([1, 2, 9, 4], 0), 2); assert.equal(next([9, 2, 9, 4], 0), 2); assert.equal(next([9, 2, 9, 4], 2), 0); assert.equal(next([5, 5, 5, 5], 3), 0);
+  assert.equal(next([7, 6, 1, 4], 0), 2); assert.equal(next([1, 6, 1, 4], 0), 2); assert.equal(next([1, 6, 1, 4], 2), 0); assert.equal(next([5, 5, 5, 5], 3), 0);
 });
 
 test('4 players: each attacking card chooses its target among all rivals', () => {
@@ -807,7 +818,7 @@ test('3 players: 0 Strength puts a player out, the others go on, the last one st
   assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st);
   assert.equal(st.current, 2, 'their turn is passed over'); assert.equal(st.deck.length, deck - 2, 'its card is still dealt');
   assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st);
-  assert.equal(st.round, 2); assert.notEqual(st.first, 1, 'the most Glory, but out'); assert.equal(st.market.length, 5, 'two players are left');
+  assert.equal(st.round, 2); assert.notEqual(st.first, 1, 'the least Glory, but out'); assert.equal(st.market.length, 5, 'two players are left');
   assert.ok(act(late, 'attack', late.players[0].units[1].id, { target: 'player2' }).ok); pass(late);
   assert.equal(late.status, 'over'); assert.equal(late.winner, 0);
 });
@@ -886,7 +897,7 @@ test('a defeated player also gets a total Glory score, but cannot win with it', 
 
 test('full games: no die is in two places, 48 turns, decks run out, save/load is exact', async () => {
   const { Worker } = require('node:worker_threads');
-  await Promise.all(Array.from({ length: 20 }, (_, i) => i * 3).map((from) => new Promise((ok, fail) => { // 60 games, three on each thread
-    new Worker(path.join(__dirname, 'games.js'), { workerData: { from, to: from + 3 } }).on('error', fail).on('exit', ok);
-  })));
+  let next = 0; // 60 games; each of 20 threads takes the next one when it is ready
+  const game = (from) => new Promise((ok, fail) => { new Worker(path.join(__dirname, 'games.js'), { workerData: { from, to: from + 1 } }).on('error', fail).on('exit', ok); });
+  await Promise.all(Array.from({ length: 20 }, async () => { while (next < 60) await game(next++); }));
 });

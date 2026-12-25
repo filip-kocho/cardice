@@ -20,7 +20,8 @@
 
   // what it is worth to go from one Strength to another: the last points are precious, because 0 loses the game
   const might = (st, s) => (s <= 0 ? -1000 : (roundsLeft(st) ? TUNE.str : CFG.gloryPerStrength) * s - TUNE.fear / s);
-  const pay = (st, p, n) => (n ? might(st, p.strength) - might(st, p.strength - n) : 0);
+  const gift = (st, p, n) => E.marksPassed(p, p.strength, p.strength - n).length * dieWorth(st); // the dice on the Strength track
+  const pay = (st, p, n) => (n ? might(st, p.strength) - might(st, p.strength - n) - gift(st, p, n) : 0);
 
   let memo = new Map(); // answers already worked out; emptied for every new question
   // ---------------------------------------------------------------- Age Fates
@@ -107,7 +108,7 @@
   // gain from hitting a card with `power`
   function hitValue(st, p, t, power, how, u) { // u: the card that attacks
     const o = E.victim(st, p, t.id), lead = st.players.length > 2 && E.rivals(st, p).every((x) => x.glory <= o.glory) ? 1.2 : 1; // among several rivals, rather the one with the most Glory
-    if (E.struck(st, p, t.id)) return lead * (might(st, o.strength) - might(st, o.strength - power * (how === 'spell' ? CFG.spellStrength : 1)));
+    if (E.struck(st, p, t.id)) return lead * pay(st, o, power * (how === 'spell' ? CFG.spellStrength : 1));
     const g = E.guardOf(t, how), prize = (x, by) => trophyBonus(st, by) + TUNE.kill * byId[x.id].glory + TUNE.trophy * trophyGain(by, x.id) + 0.4 * life(x) + 0.8 + (E.lineDice(x, ['attack', 'defense', 'ward']).length) * 0.4;
     const back = E.backOf(t, how), own = E.guardOf(u, how); // both strike at once
     return (power >= g ? lead * prize(t, p) : 0.4 * Math.min(power, g - CFG.printedValue)) - (!back ? 0 : back >= own ? prize(u, o) : 0.4 * Math.min(back, own - CFG.printedValue));

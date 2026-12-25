@@ -151,15 +151,15 @@
     if (still.matches || document.hidden || !layer() || !layer().animate) return;
     const now = look(), poolAt = (p) => rect(now.pools.get(String(p)));
     dealt.forEach((id, i) => { // from the deck to the market
-      const el = now.cards.get(id), to = rect(el), from = rect(now.deck); if (!to || !from) return;
-      el.animate([{ transform: `translate(${from.x - to.x}px,${from.y - to.y}px) rotate(-14deg) scale(.25)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none' }], { duration: 480, delay: i * 110, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+      const el = now.cards.get(id), to = rect(el), from = rect(now.deck), z = el.currentCSSZoom || 1; if (!to || !from) return;
+      el.animate([{ transform: `translate(${(from.x - to.x) / z}px,${(from.y - to.y) / z}px) rotate(-14deg) scale(.25)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: 'none' }], { duration: 480, delay: i * 110, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
     });
     B.players.forEach((p, i) => {
       const w = A.players[i], g = p.glory - w.glory, s = p.strength - w.strength, find = (k) => document.querySelector(`.stage [data-stat="${k}${i}"]`);
       if (g) pop(find('g'), `${g > 0 ? '+' : '−'}${Math.abs(g)}`, g > 0);
       if (s) pop(find('s'), `${s > 0 ? '+' : '−'}${Math.abs(s)}`, s > 0);
-      const el = now.marks.get(String(i)), a = shot.marks.get(String(i)), b = rect(el);
-      if (g && a && b) el.animate([{ translate: `${a.x - b.x}px ${a.y - b.y}px`, zIndex: 5 }, { translate: '0 0', zIndex: 5 }], { duration: 700, easing: 'ease-in-out' });
+      const el = now.marks.get(String(i)), a = shot.marks.get(String(i)), b = rect(el), z = (el && el.currentCSSZoom) || 1;
+      if (g && a && b) el.animate([{ translate: `${(a.x - b.x) / z}px ${(a.y - b.y) / z}px`, zIndex: 5 }, { translate: '0 0', zIndex: 5 }], { duration: 700, easing: 'ease-in-out' });
     });
     if (turned || shown) return;
     changed.forEach(([id, n]) => {

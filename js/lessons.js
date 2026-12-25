@@ -28,7 +28,7 @@
     const [p, q] = st.players, turn = o.turn || 0;
     Object.assign(st, { age: o.age || 1, round: o.round || 3, phase: o.phase === undefined ? 1 : o.phase, current: turn, first: o.first === undefined ? turn : o.first, pending: [], reports: [], log: [], nextDie: 5000 });
     st.turnOfRound = st.first === turn ? 0 : 1;
-    Object.assign(p, { strength: o.strength || 24, glory: o.glory === undefined ? 12 : o.glory, dice: dice(o.dice), free: dice(o.free), hand: ids(o.hand), units: (o.units || []).map(unit), trophies: ids(o.trophies) });
+    Object.assign(p, { marks: E.CFG.strengthDice.filter((m) => (o.strength || 24) <= m), strength: o.strength || 24, glory: o.glory === undefined ? 12 : o.glory, dice: dice(o.dice), free: dice(o.free), hand: ids(o.hand), units: (o.units || []).map(unit), trophies: ids(o.trophies) });
     Object.assign(q, { strength: o.foeStrength || 24, glory: o.foeGlory === undefined ? 10 : o.foeGlory, dice: dice(o.foeDice || 'R3 R5 Y2'), free: [], hand: ids(o.foeHand || ['Sir Baldwin']), units: (o.rival || []).map(unit), trophies: ids(o.foeTrophies) });
     [[p, o.retired], [q, o.foeRetired]].forEach(([x, l]) => { x.retired = ids(l); x.retired.forEach((id) => { x.retiredIn[id] = st.age; }); x.gloryFrom = { Start: x.glory }; });
     st.market = ids(o.market || ['Sir Cedric D', 'Selene', 'Kara', 'Otis', 'Aldwin']);
@@ -101,9 +101,9 @@
         { t: 'Your hand', x: 'Cards you recruit come here first. They do nothing until you summon them. Your rival sees only the back of these cards.', at: `${YOURS}.handrow` },
         { t: 'Retired cards and trophies', x: 'A card leaves the table when its time ends. It goes to this row, under the current Age.<br><br>Cards that you defeat become trophies {skull}. Both give Glory later.', at: [`${YOURS}.retired`, `${YOURS}.skulls`] },
         { t: 'The market', x: 'You recruit new cards here. In each round 6 cards come out. Cards that nobody takes go to the discard pile.', at: '.market' },
-        { t: 'Rounds and Ages', x: 'The game has <b>3 Ages</b> with <b>8 rounds</b> each. In a round every player takes one turn. The player with the most Glory goes first.', at: ['.mid', '.agenow'] },
+        { t: 'Rounds and Ages', x: 'The game has <b>3 Ages</b> with <b>8 rounds</b> each. In a round every player takes one turn. The player with the least Glory goes first.', at: ['.mid', '.agenow'] },
         { t: 'Age Fates', x: 'In rounds 1 and 5 of each Age an Age Fate comes out. It is a rule for all, a race, or a prize at the end of the Age.', at: ['.fateslot', '.fateback'] },
-        { t: 'Your rival', x: 'Your rival has the same board. You see their cards and dice, but not their hand.', at: '.seat.foe' },
+        { t: 'Your rival', x: 'Your rival has the same board. You see their cards and dice, but not their hand.<br><br>The switch <b>Compact</b> at the top shows the whole table on one screen, with your rival in short.', at: '.seat.foe' },
         { t: 'The path of your turn', x: 'Your turn has six steps: Prepare, Recruit, Summon, Actions, Attack and End Turn. You always go forward, never back.<br><br>This panel always tells you what to do next.', at: '.steps6' },
         { t: 'A quick question', x: '', quiz: { q: 'You have 90 Glory and your rival has 60. Then you lose your last Strength. Who wins?', a: ['I win, I have more Glory', 'My rival wins', 'Nobody wins'], ok: 1, why: 'With 0 Strength you lose at once. Glory is not compared.' } },
       ],
@@ -262,12 +262,13 @@
     },
     {
       id: 'trade', part: 2, title: 'Free actions', art: 'worker-08', about: 'Three trades that help you out of trouble.',
-      sum: ['2 Glory give 1 Strength.', '1 Strength gives 1 die of any colour.', 'A card from your hand gives 1 die for each Age of the card.', 'Use them in any step of your own turn.'],
+      sum: ['2 Glory give 1 Strength.', '1 Strength gives 1 die of any colour.', 'A card from your hand gives 1 die for each Age of the card.', 'Use them in any step of your own turn.', `The first time your Strength drops to ${E.CFG.strengthDice.join(' and to ')}, you get a die.`],
       steps: [
         { set: { phase: 0, strength: 9, glory: 14, dice: 'R5', free: 'Y', hand: ['Sir Aldric', 'Kara'], units: ['Sir Cedric D: R4 R6'], foeHand: ['Otis'] },
           t: 'Free actions', x: 'These three trades are printed on your board. You may use them in <b>any step of your own turn</b>, as often as you like.', at: `${YOURS}.trades` },
         { t: 'Glory for Strength', x: 'Pay 2 Glory and get 1 Strength. This can save you when your Strength is low.', do: { type: 'trade', kind: 'strength' }, ok: (G) => me(G).strength === 10 && me(G).glory === 12 },
         { t: 'Strength for a die', x: 'Pay 1 Strength and get one die. You choose the colour. Take <b>blue</b>.', do: { type: 'trade', kind: 'die', color: 'B' }, ok: (G) => me(G).strength === 9 && me(G).free.length === 2 },
+        { t: 'Dice on the Strength track', x: `Two spaces of your Strength track show a die: <b>${E.CFG.strengthDice.join('</b> and <b>')}</b>. The first time your Strength drops to one of them, or below it, you get one die of any colour. It does not matter why your Strength drops.<br><br>In this lesson both dice are already taken.`, at: `${YOURS}.str` },
         { t: 'A card for dice', x: 'Discard a card from your hand that you do not need. You get one die for each Age of the card, in the colours of its price. Discard <b>Kara</b>.', do: { type: 'trade', kind: 'card', card: 'Kara' }, ok: (G) => me(G).hand.length === 1 && me(G).free.length === 3 },
         { t: 'Before you roll', x: 'All these dice go to your free pool. In the Prepare step you can trade <b>before</b> you roll, so you can use the new dice in the same turn.', at: `${YOURS}.freepool` },
         { t: 'Roll them', x: 'Now roll them all.', do: { type: 'nextPhase' }, ok: (G) => me(G).dice.length === 4 },
