@@ -39,6 +39,16 @@
     if (key !== viewKey) { viewKey = key; if (G.current !== me.index) view = G.current; } // follow whoever is playing
     return os.find((p) => p === hit) || os.find((p) => p.index === view) || os.find((p) => !p.out) || os[0];
   }
+  // every player has a crest too, not only a colour: sun, moon, tower and leaf
+  const SIGN = [
+    '<circle cx="12" cy="12.5" r="3.8"/><path d="M12 4.3v3M12 17.7v3M3.8 12.5h3M17.2 12.5h3M6.2 6.7l2.1 2.1M15.7 16.2l2.1 2.1M17.8 6.7l-2.1 2.1M8.3 16.2l-2.1 2.1" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>',
+    '<path d="M14.8 5a7.6 7.6 0 1 0 4.2 11.8A6.6 6.6 0 0 1 14.8 5Z"/>',
+    '<path d="M6.5 5h2.6v2h1.7V5h2.4v2h1.7V5h2.6v5l-1.7 1.5V18h1.2v2.5H7V18h1.2v-6.5L6.5 10Z"/>',
+    '<path d="M12 4c5 3.5 6.5 8 0 13.5C5.5 12 7 7.5 12 4Z"/><path d="M12 9v12" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+  ];
+  const crest = (p) => `<svg class="crest" viewBox="0 0 24 28" style="${color(p)}" aria-hidden="true"><path class="shield" d="M1.5 1.5h21V14c0 6-4.5 9.8-10.5 12.5C6 23.8 1.5 20 1.5 14Z"/><g fill="#fff">${SIGN[p.index % 4]}</g></svg>`;
+  // the marker on the Glory track: a thick disc seen a little from above, with the emblem on its face
+  const disc = (p) => `<svg class="disc" viewBox="0 0 44 40" aria-hidden="true"><path class="side" d="M2 16v8.5a20 13.5 0 0 0 40 0V16Z"/><path class="ribs" d="M7 25v7.5M13 28.8v7.7M22 30.5v7.5M31 28.8v7.7M37 25v7.5"/><ellipse class="face" cx="22" cy="16" rx="20" ry="13.5"/><ellipse class="ring" cx="22" cy="16" rx="16.8" ry="11"/><path class="shine" d="M5 13A18 12 0 0 1 30 4.5A26 18 0 0 0 5 13Z"/><g fill="#fff" transform="translate(22 16.2) scale(1.4 1.02) translate(-12 -12.5)">${SIGN[p.index % 4]}</g></svg>`;
   const NTH = ['first', 'second', 'third', 'fourth'];
   const myTurn = () => G.status === 'playing' && (online ? actor().index === online.seat : !actor().bot) && !G.reports.length;
   const color = (p) => `--pc:var(--p${p.index})`;
@@ -199,6 +209,7 @@
   const seatList = (names, n, you) => `<ul class="seats">${Array.from({ length: n }, (_, i) => `<li style="--pc:var(--p${i})">${names[i] ? `<b>${esc(names[i])}</b><small>${i === you ? 'you' : i ? 'joined' : 'opened the room'}</small>` : '<i>waiting for a friend…</i>'}</li>`).join('')}</ul>`;
   // the waiting screens: the host's room, joining, and waiting for the host to start
   function lobby() {
+    lookOf();
     G = null; const o = online, L = (t) => `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power"></div><div class="sheet menu lobby">${t}</div></main>`;
     const err = o.lobby ? `<p class="lob-err" role="alert">${esc(o.lobby)}</p>` : '';
     if (o.joinForm) {
@@ -236,7 +247,7 @@
 
   // ------------------------------------------------------------ pieces
   const gloryStat = (p) => { const n = G.status === 'playing' && E.promised(G, p), tip = n ? E.ageGlory(G, p).filter((x) => x[1]).map((x) => `${x[0]} ${x[1]}`).join(', ') : ''; return `<span class="stat" title="${tip && `If Age ${'I'.repeat(G.age)} ended now: ${tip}`}"><span data-stat="g${p.index}">${ic('laurel')}${p.glory}</span> <small>Glory${n ? `, +${n} if the ${G.age === CFG.ages ? 'game' : 'Age'} ended now` : ''}</small></span>`; };
-  const strengthStat = (p) => `<span class="stat ${p.strength <= 3 ? 'low' : ''}" title="With 0 Strength a player loses the game"><span data-stat="s${p.index}">${ic('fist')}${p.strength}</span> <small>Strength</small></span>`;
+  const strengthStat = (p) => `<span class="stat ${p.strength < 5 ? 'low' : ''}" title="With 0 Strength a player loses the game"><span data-stat="s${p.index}">${ic('fist')}${p.strength}</span> <small>Strength</small></span>`;
 
   // cards a click would choose right now
   function aimable() {
@@ -275,9 +286,9 @@
   const wide = window.matchMedia('(min-width:1200px)'), fitting = () => compact && wide.matches;
   let compact = false; try { compact = localStorage.getItem('cardice-view') === 'compact'; } catch (e) { /* no storage: the standard view */ }
   function fitTable() {
-    const W = document.documentElement.clientWidth, H = Math.max(600, window.innerHeight), side = Math.round(Math.max(322, Math.min(370, W * 0.215))), room = W - side - 36, tall = G && G.players.length > 2 ? 940 : 890;
-    const z = Math.min(1.4, (H - 62) / tall, room / 1290), set = (k, v) => document.documentElement.style.setProperty(k, v);
-    set('--z', z); set('--side', side + 'px'); set('--sw', room / z + 'px'); set('--sh', (H - 62) / z + 'px');
+    const W = document.documentElement.clientWidth, H = Math.max(600, window.innerHeight), side = Math.round(Math.max(322, Math.min(370, W * 0.215))), room = W - side - 58, tall = G && G.players.length > 2 ? 940 : 890;
+    const z = Math.min(1.4, (H - 76) / tall, room / 1290), set = (k, v) => document.documentElement.style.setProperty(k, v);
+    set('--z', z); set('--side', side + 'px'); set('--sw', room / z + 'px'); set('--sh', (H - 76) / z + 'px');
     document.documentElement.classList.toggle('slim', room / z < 1420); // no room for the retired cards beside the others
   }
   window.addEventListener('resize', () => { if (G) fitTable(); });
@@ -289,9 +300,9 @@
     const C = fitting() ? 42 : 32, R = fitting() ? 10 : 20, N = 2 * (C + R) - 4;
     for (let i = 0; i < N; i++) {
       const [r, c] = i < C ? [1, i + 1] : i < C + R - 1 ? [i - C + 2, C] : i < 2 * C + R - 2 ? [R, 2 * C + R - 2 - i] : [N - i + 1, 1];
-      const here = G.players.filter((p) => Math.max(0, p.glory) % N === i);
-      const mk = here.map((p) => `<span data-mk="${p.index}" class="mk ${here.length > 2 ? 'q' + here.indexOf(p) : here.length > 1 ? 'ab'[here.indexOf(p)] : ''}" style="${color(p)}" title="${esc(p.name)}: ${p.glory} Glory">${p.glory < 0 ? '−' + -p.glory : p.glory >= N ? '×' + Math.floor(p.glory / N) : ''}</span>`).join('');
-      cells.push(`<span class="gc" style="grid-area:${r}/${c}">${i % 5 === 0 ? V.laurel(i) : ''}${mk}</span>`);
+      const here = E.track(G).filter((p) => Math.max(0, p.glory) % N === i).reverse(); // the bottom disc first
+      const mk = here.map((p, k) => `<span data-mk="${p.index}" class="mk" style="${color(p)};--k:${k}" title="${esc(p.name)}: ${p.glory} Glory${here.length > 1 ? `. From the top: ${here.slice().reverse().map((x) => esc(x.name)).join(', ')}. The top disc comes first in the player order` : ''}">${disc(p)}${p.glory < 0 ? `<b>−${-p.glory}</b>` : p.glory >= N ? `<b>×${Math.floor(p.glory / N)}</b>` : ''}</span>`).join('');
+      cells.push(`<span class="gc ${i % 5 ? '' : 'five'}" style="grid-area:${r}/${c}">${i % 5 === 0 ? V.laurel(i) : ''}${mk}</span>`);
     }
     const market = Array.from({ length: CFG.cardsPerRound }, (_, i) => {
       const id = marketSlots[i];
@@ -303,7 +314,7 @@
       const deal = CFG.ageCardRounds.includes(n); // a new Age Fate is dealt at the start of this round
       return `<span class="rd ${n < G.round ? 'done' : n === G.round ? 'now' : ''} ${deal ? 'deal' : ''}" title="Round ${n}${deal ? ': a new Age Fate is dealt' : ''}">${n}</span>`;
     }).join('');
-    const ages = `<ol class="agenow" aria-label="Age">${[1, 2, 3].map((a) => `<li class="${a === G.age ? 'now' : a < G.age ? 'done' : ''}" ${a === G.age ? 'aria-current="true"' : ''}><small>Age</small>${'I'.repeat(a)}</li>`).join('')}</ol>${CFG.ageCardRounds.map((r, i) => {
+    const ages = `<ol class="agenow" aria-label="Age">${[1, 2, 3].map((a) => `<li class="${a === G.age ? 'now' : a < G.age ? 'done' : ''}" ${a === G.age ? 'aria-current="true"' : ''} title="Age ${'I'.repeat(a)} – ${CFG.ageNames[a]}"><small>Age</small>${'I'.repeat(a)}</li>`).join('')}</ol>${CFG.ageCardRounds.map((r, i) => {
       const b = G.bonuses[i], w = b && b.claimed;
       if (!b) return `<div class="fateback"><b>Age Fate</b><span>Dealt in round ${r}</span></div>`;
       return `<div class="fateslot" data-age="${b.card}">${Guide.ageCard(b.card, G.age, { small: true, won: w !== null ? { style: color(G.players[w]), text: `Won by ${esc(G.players[w].name)}` } : null })}</div>`;
@@ -367,11 +378,11 @@
   const cardBack = (id) => `<div class="cardback a${byId[id].age}" role="img" aria-label="A card in hand, Age ${'I'.repeat(byId[id].age)}"><b>Cardice</b><i>${'I'.repeat(byId[id].age)}</i><small>Ages of Power</small></div>`;
   // who goes first, second and so on in this round, beside the round counter
   function turnOrder() {
-    return `<ol class="order" aria-label="Player order in this round">${E.order(G).map((p, i) => { const now = p.index === G.current && G.status === 'playing', done = !now && i < G.turnOfRound; return `<li class="${now ? 'now' : done ? 'done' : ''} ${p.out ? 'out' : ''}" style="${color(p)}" ${now ? 'aria-current="true"' : ''} title="${esc(p.name)} goes ${NTH[i]} this round${p.out ? ', but is out of the game' : now ? ' and is playing now' : done ? ' and has played' : ''}"><span class="sr">${esc(p.name)}</span></li>`; }).join('')}</ol>`;
+    return `<ol class="order" aria-label="Player order in this round">${E.order(G).map((p, i) => { const now = p.index === G.current && G.status === 'playing', done = !now && i < G.turnOfRound; return `<li class="${now ? 'now' : done ? 'done' : ''} ${p.out ? 'out' : ''}" style="${color(p)}" ${now ? 'aria-current="true"' : ''} title="${esc(p.name)} goes ${NTH[i]} this round${p.out ? ', but is out of the game' : now ? ' and is playing now' : done ? ' and has played' : ''}">${crest(p)}<span class="sr">${esc(p.name)}</span></li>`; }).join('')}</ol>`;
   }
   // three or four players: every rival in short, and a click shows their board
   function rivalBar(top) {
-    return `<nav class="rivals" aria-label="Your rivals">${others().map((p) => { const n = (how) => p.units.filter((u) => E.guardOf(u, how)).length; return `<button class="rivaltab ${p === top ? 'on' : ''} ${p.out ? 'out' : ''} ${actor() === p && G.status === 'playing' ? 'acting' : ''}" style="${color(p)}" data-act="seat" data-n="${p.index}" data-key="seat${p.index}" aria-pressed="${p === top}"><b>${esc(p.name)}</b>${p.out ? `<small>out of the game</small>${p.tally ? `<span title="Final score">${ic('laurel')}${p.tally.total}</span>` : ''}` : `<span data-stat="g${p.index}" title="Glory">${ic('laurel')}${p.glory}</span><span data-stat="s${p.index}" title="Strength">${ic('fist')}${p.strength}</span><span title="Cards with Attack">${ic('attack')}${p.units.filter((u) => E.attackOf(u)).length}</span><span title="Cards with Defense">${ic('defense')}${n('attack')}</span><span title="Cards with Ward">${ic('ward')}${n('spell')}</span>`}${actor() === p && G.status === 'playing' ? '<small>playing</small>' : ''}</button>`; }).join('')}</nav>`;
+    return `<nav class="rivals" aria-label="Your rivals">${others().map((p) => { const n = (how) => p.units.filter((u) => E.guardOf(u, how)).length; return `<button class="rivaltab ${p === top ? 'on' : ''} ${p.out ? 'out' : ''} ${actor() === p && G.status === 'playing' ? 'acting' : ''}" style="${color(p)}" data-act="seat" data-n="${p.index}" data-key="seat${p.index}" aria-pressed="${p === top}">${crest(p)}<b>${esc(p.name)}</b>${p.out ? `<small>out of the game</small>${p.tally ? `<span title="Final score">${ic('laurel')}${p.tally.total}</span>` : ''}` : `<span data-stat="g${p.index}" title="Glory">${ic('laurel')}${p.glory}</span><span data-stat="s${p.index}" title="Strength">${ic('fist')}${p.strength}</span><span title="Cards with Attack">${ic('attack')}${p.units.filter((u) => E.attackOf(u)).length}</span><span title="Cards with Defense">${ic('defense')}${n('attack')}</span><span title="Cards with Ward">${ic('ward')}${n('spell')}</span>`}${actor() === p && G.status === 'playing' ? '<small>playing</small>' : ''}</button>`; }).join('')}</nav>`;
   }
   // the rival in short, for the table that fits on one screen; a click on the button shows the whole board
   function foeCard(u) {
@@ -381,7 +392,7 @@
   function rivalStrip(p) {
     const mine = actor() === p && G.status === 'playing', units = [...p.units.filter((u) => !isBack(u)), ...p.units.filter(isBack)];
     return `<section class="seat foe brief ${mine ? 'mine' : ''} ${p.out ? 'gone' : ''}" style="${color(p)}" aria-label="${esc(p.name)}’s table">
-      <div class="bhead"><p><span class="who">${esc(p.name)}</span>${p.out ? '<span class="tag">Out of the game</span>' : mine ? `<span class="tag">${G.current === p.index ? 'Playing' : 'May react'}</span>` : ''}</p><p>${gloryStat(p)}${strengthStat(p)}</p></div>
+      <div class="bhead"><p>${crest(p)}<span class="who">${esc(p.name)}</span>${p.out ? '<span class="tag">Out of the game</span>' : mine ? `<span class="tag">${G.current === p.index ? 'Playing' : 'May react'}</span>` : ''}</p><p>${gloryStat(p)}${strengthStat(p)}</p></div>
       <div class="bunits">${units.map((u) => cardBtn(u.id, { unit: u, brief: true })).join('') || '<p class="empty">No cards in play</p>'}</div>
       <div class="bdice" title="Dice this player can use now">${E.COLORS.map((c) => `<span>${p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v).map((d) => die(d)).join('')}</span>`).join('')}</div>
       <div class="bmore"><span data-pool="${p.index}" title="Dice in the free pool, rolled in the next Prepare step">${anyDie(p.free.length)} free</span><span title="Cards in hand"><span class="cardpic"></span>${p.hand.length} in hand</span><button class="btn" data-act="foe" data-key="foe">Whole board</button></div></section>`;
@@ -405,8 +416,8 @@
       <div class="front"><h3>${['knight', 'mage', 'beast', 'alchemist', 'machine', 'warlord'].map((f) => ic(f)).join('')}${room('front', front.length)}</h3><div class="units">${unitCards(front) || `<p class="empty">Knights, Mages, hybrids and Warlords ${you ? 'you summon' : 'summoned'} stand here.</p>`}</div></div>
       <div class="retired" aria-label="Retired cards">${ages}</div>
       <div class="pb">
-        <div class="pbhead"><span class="who">${esc(p.name)}</span>${turnTag ? `<span class="tag">${turnTag}</span>` : ''}${gloryStat(p)}${strengthStat(p)}</div>
-        <div class="str" role="img" aria-label="Strength ${p.strength} of ${CFG.maxStrength}">${track}</div>
+        <div class="pbhead">${crest(p)}<span class="who">${esc(p.name)}</span>${turnTag ? `<span class="tag">${turnTag}</span>` : ''}${gloryStat(p)}${strengthStat(p)}</div>
+        <div class="str ${p.strength < 5 ? 'low' : ''}" role="img" aria-label="Strength ${p.strength} of ${CFG.maxStrength}">${track}</div>
         ${tradeRow(p, foe ? 'ftr' : 'tr')}
         ${freePool(p)}
         <div class="wellhead"><b>Active pool</b><small>Dice you can use now</small></div>
@@ -455,7 +466,7 @@
     const push = free && !sel && !readyIds.length;
     const wise = myTurn() && (G.phase < 5 || G.pending.length) ? `<button class="btn tip" data-act="suggest" data-key="sug" title="Shows a good move. Press again for another one.">${hint && hint.list.length > 1 ? 'Another idea' : 'Suggest'}</button>` : '';
     const btns = free ? `${hintBox()}<div class="go">${wise}${undo ? '<button class="btn" data-act="undo" data-key="undo">Undo</button>' : ''}${live ? `<button class="btn main ${r.ok ? 'push' : ''}" data-act="go" data-key="go" ${r.ok ? '' : 'disabled'}>${doIt()}</button>` : ''}<button class="btn ${push ? 'main push' : ''}" data-act="${np === null ? 'end' : 'next'}" data-key="end">${label}</button></div>` : wise && `${hintBox()}<div class="go">${wise}</div>`;
-    return `<section class="path st${G.phase}" style="${color(me)}" aria-label="Your turn, step by step"><div class="whose"><b>${esc(me.name)}</b><small>Age ${'I'.repeat(G.age)}, round ${G.round} of ${CFG.roundsPerAge}</small></div><ol class="steps6">${steps}</ol><div class="todo2">${todo}${btns}</div></section>`;
+    return `<section class="path st${G.phase}" style="${color(me)}" aria-label="Your turn, step by step"><div class="whose"><b>${crest(me)}${esc(me.name)}</b><small>Age ${'I'.repeat(G.age)}, round ${G.round} of ${CFG.roundsPerAge}<em>${CFG.ageNames[G.age]}</em></small></div><ol class="steps6">${steps}</ol><div class="todo2">${todo}${btns}</div></section>`;
   }
   // ------------------------------------------------------------ Suggest
   const did = (a) => `${{ recruit: 'recruit', reserve: 'reserve', summon: 'summon', activate: 'use', attack: 'attack with' }[a.type]} ${esc(shortName(a.id))}`;
@@ -544,7 +555,7 @@
     const ids = E.aims(G, me, how), many = G.players.length > 2;
     return `<div class="aims">${E.rivals(G, me).map((o) => {
       const own = ids.filter((id) => E.victim(G, me, id) === o);
-      return `${many ? `<p class="whom" style="${color(o)}"><b>${esc(o.name)}</b> ${o.glory} Glory, ${o.strength} Strength</p>` : ''}${own.map((id) => {
+      return `${many ? `<p class="whom" style="${color(o)}"><b>${crest(o)}${esc(o.name)}</b> ${o.glory} Glory, ${o.strength} Strength</p>` : ''}${own.map((id) => {
         const u = E.unitOf(o, id);
         if (u) return aimBtn(act, u, how === 'attack' ? `Attack ${E.attackOf(u)}, Defense ${E.guardOf(u, 'attack')}` : `Ward ${E.guardOf(u, 'spell')}`);
         return `<button class="btn aimbtn" data-act="${act}" data-id="${id}" data-key="a${id}" aria-pressed="${aim === id}">${ic('fist')}<span>${esc(o.name)}’s Strength</span><small>nobody defends</small></button>`;
@@ -690,13 +701,13 @@
       return r.final ? `<h2>${by} wins</h2><p>${who} has no Strength left and loses the game at once.${G.players.length > 2 ? ` ${by} is the last player standing.` : ''}</p>${r.sides ? `<h3>Total Glory of every player</h3>${scoreTable(r.sides)}<p class="why">For comparison only: the points as if the game had been scored ${G.players.length > 2 ? 'when each player lost, or now for the winner' : 'now'}. They do not change who wins.</p>` : ''}`
         : `<h2>${who} is out of the game</h2><p>${by} took the last Strength of ${who}, who loses at once. The cards of ${who} leave the table. The other players go on.</p>${r.sides ? `<p>Final score of ${who}: <b>${r.sides[0].total} Glory</b>.</p>` : ''}`;
     }
-    const win = r.final ? (G.winner === null ? 'The game ends in a draw' : `${esc(G.players[G.winner].name)} wins`) : `Age ${'I'.repeat(r.age)} ends`;
+    const win = r.final ? (G.winner === null ? 'The game ends in a draw' : `${esc(G.players[G.winner].name)} wins`) : `Age ${'I'.repeat(r.age)} ends<small class="agename">${CFG.ageNames[r.age]}</small>`;
     const sources = r.final ? `<h3>Where the Glory came from</h3><table><tbody>${[...new Set(G.players.flatMap((p) => Object.keys(p.gloryFrom)))].map((k) => `<tr><td>${k}</td>${G.players.map((p) => `<td>${p.gloryFrom[k] || 0}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p>Cards in play stay, with their dice. New cards arrive from the next Age’s deck.</p>';
     return `<h2>${win}</h2>${scoreTable(r.sides)}${sources}`;
   }
   function scoreTable(sides) { // what each player earned, line by line
     const names = [...new Set(sides.flatMap((s) => s.rows.map((x) => x[0])))], at = (s, n) => { const x = s.rows.find((y) => y[0] === n); return x ? '+' + x[1] : ''; };
-    return `<table><thead><tr><th>Scoring</th>${G.players.map((p) => `<th>${esc(p.name)}${p.out || G.fallen === p.index ? ' (defeated)' : ''}</th>`).join('')}</tr></thead><tbody>${sides.some((s) => s.base !== undefined) ? `<tr><td>Glory during the game</td>${sides.map((s) => `<td>${s.base}</td>`).join('')}</tr>` : ''}${names.map((n) => `<tr><td>${n}</td>${sides.map((s) => `<td>${at(s, n)}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Total Glory</td>${sides.map((s) => `<td>${s.total}</td>`).join('')}</tr></tfoot></table>`;
+    return `<table><thead><tr><th>Scoring</th>${G.players.map((p) => `<th>${crest(p)}${esc(p.name)}${p.out || G.fallen === p.index ? ' (defeated)' : ''}</th>`).join('')}</tr></thead><tbody>${sides.some((s) => s.base !== undefined) ? `<tr><td>Glory during the game</td>${sides.map((s) => `<td>${s.base}</td>`).join('')}</tr>` : ''}${names.map((n) => `<tr><td>${n}</td>${sides.map((s) => `<td>${at(s, n)}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Total Glory</td>${sides.map((s) => `<td>${s.total}</td>`).join('')}</tr></tfoot></table>`;
   }
 
   const logSheet = () => `<h2>Game log</h2><div class="logl">${G.log.slice().reverse().map((l) => `<div style="${l.p !== null ? color(G.players[l.p]) : ''}">${'I'.repeat(l.age)}.${l.round} ${l.p !== null ? `<b>${esc(G.players[l.p].name)}</b> ` : ''}${esc(l.text)}</div>`).join('')}</div>`;
@@ -783,6 +794,7 @@
   const SEEN = 'cardice-story-seen';
   let beat = -1;
   function story() {
+    lookOf();
     G = null; beat = 0;
     $('#app').innerHTML = `<main class="story" aria-label="The story of Cardice"><div class="view"><div class="scene"></div></div>
       <div class="tale"><p aria-live="polite"></p><span class="beads" aria-hidden="true">${TALE.map(() => '<i></i>').join('')}</span>
@@ -810,6 +822,7 @@
     return `<button type="button" class="learn" data-act="${p.count ? 'rules' : 'lesson'}" data-n="${p.next}"><span class="cap">${ic('ward')}</span><span><b>${!p.count ? 'New to Cardice? Learn by playing' : left ? `Next lesson: ${T.LESSONS[p.next].title}` : 'All lessons complete'}</b><small>${!p.count ? `${p.total} short lessons on the real table, step by step` : left ? `${p.count} of ${p.total} lessons complete` : 'Play any lesson again, or open the rulebook'}</small></span><i aria-hidden="true"></i></button>`;
   }
   function home() {
+    lookOf();
     unzoom();
     if (online) { Net.leave(); online = null; }
     G = null; sel = null; clear(); undo = null; clearTimeout(timer); document.title = `${CFG.title}: ${CFG.subtitle}`;
@@ -818,7 +831,7 @@
     $('#app').innerHTML = `<main class="home"><div class="hero" role="img" aria-label="Cardice: Ages of Power. Eight powers surround a glowing crystal die."></div><form class="sheet menu" id="start">
       <h1 class="sr">${CFG.title}: ${CFG.subtitle}</h1>
       <p class="orn"><span>Choose your battle</span></p>
-      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Rivals who play by the same rules.'], ['two', 'knight-02', 'On one screen', 'Share this device and take turns.'], ['online', 'mage-03', 'Online with friends', 'Each on their own device, with a room code.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="background-image:url(assets/art/${art}.jpg)"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
+      <div class="modes" role="radiogroup" aria-label="Opponent">${[['bot', 'warlord-02', 'Against the Computer', 'Rivals who play by the same rules.'], ['two', 'knight-02', 'On one screen', 'Share this device and take turns.'], ['online', 'mage-03', 'Online with friends', 'Each on their own device, with a room code.']].map(([v, art, name, text], i) => `<label class="mode"><input type="radio" name="mode" value="${v}" ${i ? '' : 'checked'}><span class="mpic" style="${V.pic(art)}"></span><span class="mtxt"><b>${name}</b><small>${text}</small></span><i class="seal" aria-hidden="true"></i></label>`).join('')}</div>
       <div class="howmany" role="radiogroup" aria-label="Number of players"><span>Players</span>${[2, 3, 4].map((n) => `<label><input type="radio" name="count" value="${n}" ${n === 2 ? 'checked' : ''}><b>${n}</b></label>`).join('')}</div>
       <div class="names">${[1, 2, 3, 4].map((n) => `<label class="field" ${n > 1 ? 'hidden' : ''}><span>Player ${n}</span><input name="${'abcd'[n - 1]}" maxlength="16" value="Player ${n}"></label>`).join('')}</div>
       <div class="go">${back ? `<button type="button" class="btn resume" data-act="rejoin">Rejoin<small>room ${esc(back.code)} as ${esc(back.name)}</small></button>` : ''}${can ? `<button type="button" class="btn resume" data-act="resume">Continue<small>${s.online ? `reopens room ${esc(s.online.code)}` : 'your saved game'}</small></button>` : ''}<button class="btn main begin"><span>Begin the First Age</span></button></div>
@@ -827,9 +840,20 @@
       </form></main>`;
   }
 
+  // the table, the boards and the light change with the Age (css/world.css); the start screen has its own look
+  const lookOf = (age) => { if (age) { document.body.dataset.age = age; loadArt(age); } else delete document.body.dataset.age; };
+  // the pictures of an Age are loaded before its cards are dealt, so that a figure never comes later than its card
+  const loaded = {};
+  function loadArt(age) {
+    if (loaded[age]) return;
+    const cards = window.DATA.CARDS.filter((c) => c.age === age);
+    loaded[age] = [...new Set(cards.flatMap((c) => [`art/${c.art}`, `scenes/${c.faction}-${c.age}`]))].map((f) => { const i = new Image(); i.src = `assets/${f}.webp`; return i; });
+  }
+  const ageTitle = (age) => { if (!T.on) Fx.title(`Age ${'I'.repeat(age)}`, CFG.ageNames[age], age); };
+
   function render() {
     if (!G) { home(); return; }
-    trackMarket(); unzoom(); fitTable();
+    trackMarket(); unzoom(); fitTable(); lookOf(G.reports[0] && G.reports[0].type === 'age' ? G.reports[0].age : G.age);
     const key = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
     const keep = $('.panel') ? $('.panel').scrollTop : 0, was = $('.panel') ? $('.panel').dataset.k : '';
     const me = bottom();
@@ -903,7 +927,7 @@
     undo() { G = JSON.parse(undo); undo = null; clear(); if (sel) { const z = zonesFor(sel.id); sel = z.length ? { id: sel.id, zone: z[0] } : null; } store.save(); render(); },
     next() { act({ type: 'nextPhase' }); },
     end() { act({ type: 'endTurn' }); },
-    report() { G.reports.shift(); G.status === 'over' && !G.reports.length ? store.clear() : store.save(); render(); Fx.report(G.reports[0], G); },
+    report() { const old = G.reports.shift(); G.status === 'over' && !G.reports.length ? store.clear() : store.save(); render(); Fx.report(G.reports[0], G); if (old && old.type === 'age' && !old.final) ageTitle(G.age); },
     audio(el) { Fx.toggle(el.dataset.k); document.querySelectorAll('.audio').forEach((x) => { x.outerHTML = Fx.buttons(); }); const b = $(`.audio [data-k=${el.dataset.k}]`); if (b) b.focus({ preventScroll: true }); },
     rules() { sheet = 'learn'; modal(); },
     how(el) { sheet = 'rules'; page = +el.dataset.n; modal(); },
@@ -981,7 +1005,7 @@
     }
     G = E.newGame({ players: Array.from({ length: n }, (_, i) => (i && !two ? { name: n > 2 ? `Computer ${i}` : 'Computer', bot: true } : { name: f.get('abcd'[i]).trim() || `Player ${i + 1}` })) });
     sel = null; clear(); undo = null; doing = ''; lastDice = {}; store.save(); render();
-    Fx.sound('shuffle');
+    Fx.sound('shuffle'); ageTitle(1);
   });
 
   // a large picture of the card under the mouse, beside it and never in the way of a click

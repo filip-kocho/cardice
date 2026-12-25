@@ -1,0 +1,177 @@
+/* The world of the game: a table picture for each Age, landscapes behind the figures, the Glory track, the frame of the Age Fates,
+   real dice, the crests of the players and the big moments. Loaded after theme.css. */
+
+/* ---------- the three Ages. js/ui.js sets data-age while a game is on ---------- */
+body[data-age]{--on-table:#2f1a0a;--on-soft:#553718;--on-gold:#6b3a08;--tray:#fff8e88f;--tray-edge:#ffffff8c;--shade:#6b401f5c;color:var(--ink)}
+/* I. The Age of Foundations: a wall, a crane and the drawing of the builders */
+body[data-age="1"]{--wood:#e2b981;--wood-2:#c8965a;--sun:#fff6d6cc;--edge:#cfa666;--edge-2:#e6cd9f;--linen:radial-gradient(120% 90% at 50% 0,#fffdf6,#fbf1da 60%,#f3e2bf);--rim:#9a6330;--rim-2:#6b4020;--metal-1:#e0a86a;
+  --road:#e9d3a4;--road-2:#d6b87f;--road-line:#b18a4e}
+/* II. The Age of Ascendancy: towers that rise into a bright sky */
+body[data-age="2"]{--wood:#cfdbe4;--wood-2:#a3b7c6;--sun:#ffffffd9;--on-table:#1c2a36;--on-soft:#3a4c5b;--on-gold:#6f3d0c;--tray:#ffffff8c;--tray-edge:#ffffffa6;--shade:#3b526652;--edge:#b6a07e;--edge-2:#d5cab5;--bronze:#7d4a1b;--linen:radial-gradient(120% 90% at 50% 0,#fdfefd,#edf4f6 60%,#d8e7ef);--rim:#a8713a;--rim-2:#5d4630;--metal-1:#e8b27a;
+  --road:#e4eef2;--road-2:#bdd3e0;--road-line:#7f9db1}
+/* III. The Age of Power: a throne hall in golden light */
+body[data-age="3"]{--wood:#f7dfc4;--wood-2:#dcaea6;--sun:#ffe9ccf2;--on-table:#3a1a1c;--on-soft:#623b36;--on-gold:#7a3f06;--tray:#fff7f399;--tray-edge:#fff0c8b3;--shade:#7a3f3657;--edge:#d0a13c;--edge-2:#ecd59a;--bronze:#7c4d0c;--linen:radial-gradient(120% 90% at 50% 0,#fffdf4,#fdf1d9 55%,#f6dcb8);--rim:#e2b23e;--rim-2:#7c5210;--metal-1:#ffe08a;
+  --road:#f3dc9e;--road-2:#dcb45c;--road-line:#a2741c}
+
+/* a light table; the boards on it are lighter still, and cards and dice have the strongest colours */
+html:has(body[data-age]){background:#d9b482}
+body[data-age]::before{background:linear-gradient(var(--sun),#fff0 110px),var(--scene) 66% 100%/cover no-repeat,linear-gradient(var(--wood),var(--wood-2))}
+body[data-age="1"]{--scene:url(../assets/tables/age-1.svg);--board:url(../assets/tables/board-1.svg)}
+body[data-age="2"]{--scene:url(../assets/tables/age-2.svg);--board:url(../assets/tables/board-2.svg)}
+body[data-age="3"]{--scene:url(../assets/tables/age-3.svg);--board:url(../assets/tables/board-3.svg)}
+body[data-age] .top{color:var(--on-table)}
+body[data-age] .top h1{background:linear-gradient(#8a4d12,#532a07);background-clip:text;-webkit-background-clip:text;filter:drop-shadow(0 1px 0 #fff9)}
+
+/* the boards: flowing layers in the colours of the Age, with fine gold lines. A player board adds ribbons in the colour of its player */
+body[data-age] :is(.mb,.pb){background:var(--board) 0 0/100% 100%}
+body[data-age] .panel{background:var(--board) 0 0/100% 100%}
+body[data-age] .pb{position:relative;isolation:isolate}
+body[data-age] :is(.pb,.seat)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 70%,#fff),var(--pc));opacity:.24;-webkit-mask:url(../assets/tables/ribbon.svg) 0 100%/100% min(100%,420px) no-repeat;mask:url(../assets/tables/ribbon.svg) 0 100%/100% min(100%,420px) no-repeat}
+body[data-age] .seat{position:relative;isolation:isolate}
+body[data-age] .pb::after{content:"";position:absolute;inset:17px 7px 7px;z-index:-1;border:1.5px solid var(--metal-1);border-radius:9px;pointer-events:none}
+/* the fields on a board: clear white glass */
+body[data-age] .pb::before{opacity:.16}
+body[data-age] :is(.trades,.freepool,.skulls,.agebox,.rounds,.deck){background:#ffffffb8;border:1px solid #fff;box-shadow:0 0 0 1px color-mix(in srgb,var(--edge) 55%,#0000),0 3px 10px color-mix(in srgb,var(--shade) 45%,#0000)}
+body[data-age] .well{border:1px solid #fff;border-radius:22px;background:radial-gradient(ellipse at 50% 38%,#fffffff2,color-mix(in srgb,var(--c) 30%,#fff) 92%);box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 45%,#fff),0 3px 10px color-mix(in srgb,var(--c) 26%,#0000)}
+body[data-age] .market .space{background:#ffffff59;border:1.5px solid #ffffffd9;border-radius:9px;box-shadow:0 0 0 1px color-mix(in srgb,var(--edge) 50%,#0000)}
+body[data-age] :is(.mb,.panel){border:0;border-image:none;clip-path:none;border-radius:16px;box-shadow:0 0 0 2px var(--rim-2),0 0 0 7px var(--rim),0 0 0 8px var(--metal-1),0 0 0 10px var(--rim-2),0 14px 30px var(--shade)}
+body[data-age] .pb{border:0;border-image:none;clip-path:none;border-radius:14px;box-shadow:inset 0 9px 0 var(--pc),inset 0 11px 0 var(--metal-1),0 0 0 2px var(--rim-2),0 8px 20px var(--shade);padding-top:26px}
+body[data-age] .game{padding-top:12px;column-gap:24px}
+body[data-age] .stage{row-gap:20px}
+
+/* a player's place: a pale tray in the light of the table */
+body[data-age] .seat{background:linear-gradient(color-mix(in srgb,var(--pc) 34%,#0000),#0000 130px),var(--tray);border:1px solid var(--tray-edge);box-shadow:0 8px 24px var(--shade);--soft:var(--on-soft);--bronze:var(--on-gold);color:var(--on-table)}
+body[data-age] .seat.mine{box-shadow:0 0 0 3px var(--pc),0 0 0 4px #fff7,0 8px 24px var(--shade)}
+body[data-age] .seat :is(.pb,.agebox,.skulls,.freepool,.trades,.well,.str,.card,.btn,.fate){--soft:#6d5338;--bronze:#7d4a14;color:var(--ink)}
+body[data-age] .seat .btn.main{color:#40260a}
+body[data-age] :is(.sheet .seat){box-shadow:none}
+body[data-age] .seat .pickcard{box-shadow:0 5px 12px var(--shade)}
+body[data-age] .seat h3 .room:not(.full){background:#fffc;border-color:var(--tray-edge);color:var(--on-gold)}
+body[data-age] .seat .empty{color:var(--on-soft)}
+body[data-age] .seat .agebox .empty,body[data-age] .pb .empty{color:#6d5338}
+
+/* ---------- card pictures: the figure in its landscape ---------- */
+.card .in .art{background-color:#5c5650;background-blend-mode:screen;background-position:50% 30%;background-size:cover}
+.card .art img{mix-blend-mode:normal;filter:brightness(1.16) saturate(1.05) drop-shadow(0 0 .3em #3b251466)}
+.mpic,.ltile .pic{background-size:cover,cover!important;background-position:50% 18%,50% 40%!important}
+.card.a3 .in .art{background-color:#8a7872}
+/* the frame of a card follows its Age */
+.card.a1 .in{box-shadow:inset 0 0 0 .4em #c99a5e,inset 0 0 0 .62em #6d4522}
+.card.a2 .in{box-shadow:inset 0 0 0 .4em #dfe4e8,inset 0 0 0 .62em #57626c}
+.card.a3 .in{box-shadow:inset 0 0 0 .45em #ffd865,inset 0 0 0 .7em #8a5a10}
+
+
+/* ---------- crests ---------- */
+.crest{width:1.25em;height:1.46em;flex:none;vertical-align:-.36em;filter:drop-shadow(0 1px 1px #0006)}
+.crest .shield{fill:var(--pc);stroke:#fff3d2;stroke-width:2.2}
+.pbhead .crest{font-size:1.75rem}.bhead .crest{font-size:1.5rem}.rivaltab .crest{font-size:1.25rem;margin-right:2px}.whose .crest{margin-right:.45em;font-size:1.25em}
+.order li{width:26px;height:31px;background:none;clip-path:none}.order .crest{width:100%;height:100%;display:block}
+.order .now .crest{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #ff9d1f)}
+
+/* ---------- the Glory road ---------- */
+body[data-age] .gc{background:linear-gradient(90deg,#0000 calc(100% - 1.5px),var(--road-line) 0),linear-gradient(var(--road),var(--road-2));border:solid var(--road-line);border-width:1.5px 0;color:#5a3a14;margin:0}
+body[data-age] .gc:not([style*="grid-area:1/"]):not([style*="grid-area:20/"]):not([style*="grid-area:10/"]){background:linear-gradient(#0000 calc(100% - 1.5px),var(--road-line) 0),linear-gradient(90deg,var(--road),var(--road-2));border-width:0 1.5px}
+body[data-age] .gc.five{background-color:#fff}
+/* the markers: thick discs in the colour of the player. --k: how many discs lie below */
+.mk{position:absolute;inset:auto;left:50%;bottom:calc(1px + var(--k)*var(--dw)*.2);--dw:28px;width:var(--dw);margin-left:calc(var(--dw)/-2);border:0;border-radius:0;background:none;box-shadow:none;z-index:3;display:block;line-height:0}
+.disc{display:block;width:100%;height:auto;overflow:visible}.mk[style*="--k:0"] .disc{filter:drop-shadow(1px 3px 2px #3b251480)}
+.disc .side{fill:color-mix(in srgb,var(--pc) 68%,#1a0800);stroke:color-mix(in srgb,var(--pc) 45%,#1a0800);stroke-width:1}.disc .ribs{fill:none;stroke:color-mix(in srgb,var(--pc) 72%,#fff);stroke-width:1.6;opacity:.75}
+.disc .face{fill:color-mix(in srgb,var(--pc) 92%,#fff);stroke:color-mix(in srgb,var(--pc) 55%,#fff);stroke-width:1.4}.disc .ring{fill:color-mix(in srgb,var(--pc) 88%,#1a0800);stroke:none}.disc .shine{fill:#fff;opacity:.5}
+.mk b{position:absolute;right:-9px;top:-6px;padding:0 3px;border-radius:6px;background:#fffaf0;border:1.5px solid var(--pc);color:#3a2005;font:700 .62rem/1.15 var(--text);font-variant-numeric:lining-nums}
+
+/* ---------- the Strength track in danger ---------- */
+.str.low{animation:danger 1.6s ease-in-out infinite;border-color:#d8402d}
+body[data-age] .str.low .fill{background:linear-gradient(#ffb09c,#ea6a50);color:#4c0f06}.str.low .at{background:linear-gradient(#ef4a35,#a81c10)}
+@keyframes danger{0%,100%{box-shadow:0 0 0 2px #e0402c88,0 0 8px #ff3a2466}50%{box-shadow:0 0 0 3px #ff4a34,0 0 22px #ff3a24cc}}
+
+/* ---------- a battle: the attacker runs in and strikes; the defeated card cracks and falls ---------- */
+.duel.hit>:first-child{animation:strike .85s cubic-bezier(.6,-.25,.3,1) both}
+.duel.hit.dead>:last-child .card,.duel.hit.both>:first-child .card{position:relative}
+.duel.hit.dead>:last-child .card::after,.duel.hit.both>:first-child .card::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;background:var(--crack) center/100% 100%;animation:crack .35s .42s both cubic-bezier(.1,.9,.3,1);
+  --crack:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linejoin='bevel'%3E%3Cpath id='c' stroke='%23fff' stroke-width='2.6' d='M48 62L34 44 38 26 20 0M48 62L70 50 74 30 100 14M48 62L76 78 82 98 100 112M48 62L46 90 58 110 50 140M48 62L22 74 18 94 0 104M38 26L56 14 60 0M22 74L0 58M82 98L70 122 78 140'/%3E%3Cpath stroke='%23140a06' stroke-width='1.2' d='M48 62L34 44 38 26 20 0M48 62L70 50 74 30 100 14M48 62L76 78 82 98 100 112M48 62L46 90 58 110 50 140M48 62L22 74 18 94 0 104M38 26L56 14 60 0M22 74L0 58M82 98L70 122 78 140'/%3E%3C/g%3E%3C/svg%3E")}
+.duel.hit.dead>:last-child{animation:shake .4s .34s,fall .8s 1.15s forwards}
+.duel.hit.both>:first-child{animation:strike .85s cubic-bezier(.6,-.25,.3,1),fall .8s 1.15s forwards}
+.duel.hit.magic>:first-child{animation-name:cast}.duel.hit.magic.both>:first-child{animation-name:cast,fall}
+@keyframes strike{0%{transform:none}28%{transform:translateX(-22%) rotate(-7deg)}50%{transform:translateX(92%) rotate(7deg) scale(1.06)}60%{transform:translateX(84%) rotate(4deg) scale(1.04)}100%{transform:none}}
+@keyframes crack{from{opacity:0;clip-path:circle(0 at 48% 44%)}to{opacity:1;clip-path:circle(120% at 48% 44%)}}
+
+/* ---------- big moments over the whole width. A click ends them ---------- */
+.moment{position:fixed;inset:0;z-index:50;display:grid;place-items:center;overflow:hidden;cursor:pointer;animation:curtain 2.3s both}
+.moment.newage{background:#fff6e0d9}
+.moment.newage::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 60% at 50% 100%,#ffcf70,#0000);animation:sunrise 2.3s both}
+.moment.newage.a2::before{background:radial-gradient(60% 70% at 50% 0,#8fccf2,#0000)}
+.moment.newage.a3::before{background:radial-gradient(70% 60% at 50% 100%,#ffa14e,#f2a0b888 60%,#0000)}
+.agecard{position:relative;display:grid;justify-items:center;gap:12px;color:#4d2a0c;text-align:center;font-family:var(--display);text-shadow:0 1px 0 #fff;animation:rise 2.3s cubic-bezier(.1,.8,.2,1) both}
+.agecard b{font-size:clamp(4rem,13vw,10rem);line-height:1;padding:0 .06em .16em;margin-bottom:-.1em;letter-spacing:.04em;background:linear-gradient(#b9702c,#6d3910 85%);background-clip:text;-webkit-background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 6px #6b401f4d)}
+.agecard.a2 b{background-image:linear-gradient(#6f8aa0,#2f4759 85%)}.agecard.a3 b{background-image:linear-gradient(#d99a1c,#8a4d06 85%)}
+.agecard span{font-size:clamp(1.3rem,3vw,2.3rem);letter-spacing:.12em}
+.agecard i{width:min(70vw,620px);height:3px;background:linear-gradient(90deg,#0000,#b57a26,#0000)}
+.moment.lord{animation-duration:2.6s;background:#fff1dc99}
+.lordband{position:relative;width:100%;height:min(46vh,430px);background:#2a1218;box-shadow:0 0 50px #6b355480;border-block:5px solid #d9a441;display:flex;align-items:flex-end;justify-content:center;gap:4vw;animation:unroll 2.6s cubic-bezier(.1,.9,.2,1) both}
+.lordband i{position:absolute;inset:0;overflow:hidden}.lordband u{position:absolute;inset:-14px;background:50% 62%/cover;filter:blur(5px) brightness(1.25)}
+.lordband img{position:relative;height:112%;align-self:flex-end;mask:linear-gradient(90deg,#0000,#000 9% 91%,#0000);filter:drop-shadow(0 0 24px #ff8a3aa0);animation:march 2.6s cubic-bezier(.1,.85,.2,1) both}
+.lordband p{position:relative;align-self:center;margin:0;color:#fff0d2;font-family:var(--display);text-shadow:0 3px 12px #000;max-width:44vw}
+.lordband small{display:block;font-size:clamp(1rem,1.8vw,1.4rem);color:#ffd487;letter-spacing:.06em}.lordband b{font-size:clamp(1.8rem,4.6vw,4rem);line-height:1.08}
+@keyframes curtain{0%,100%{opacity:0}10%,84%{opacity:1}}
+@keyframes sunrise{0%{opacity:0;transform:translateY(30%)}40%,100%{opacity:.85;transform:none}}
+@keyframes rise{0%{transform:scale(.72);letter-spacing:-.1em}40%,100%{transform:none}}
+@keyframes unroll{0%{clip-path:inset(50% 0)}16%,100%{clip-path:inset(-12% 0 0)}}
+@keyframes march{0%{transform:translateX(-46vw)}30%{transform:none}100%{transform:translateX(1.2vw)}}
+
+@media(prefers-reduced-motion:reduce){.str.low{animation:none;box-shadow:0 0 0 3px #e0402c}.duel.hit *::after{animation:none!important}.moment{display:none}}
+
+/* ---------- the compact view ---------- */
+@media(min-width:1200px){
+  body[data-age] .fit .pbhead{color:var(--on-table);--soft:var(--on-soft);--bronze:var(--on-gold)}
+  body[data-age] .fit :is(.pbhead,.bhead) .stat .ic{color:#9a5a10}
+  body[data-age] .fit :is(.pbhead,.bhead) .stat.low{--soft:#a81c10;color:#a81c10}body[data-age] .fit :is(.pbhead,.bhead) .stat.low .ic{color:#a81c10}
+  body[data-age] .fit .brief{background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 38%,#0000),#0000 60%),var(--tray)}
+  body[data-age] .game.fit{padding:12px 18px 10px;gap:22px}
+  .fit .order li{zoom:.8}
+  .fit .pbhead .crest{font-size:1.3rem}
+  .fit .mk{--dw:25px}
+}
+@media(max-width:700px){
+  body[data-age] :is(.mb,.panel){box-shadow:0 0 0 1px var(--rim-2),0 0 0 4px var(--rim),0 0 0 5px var(--metal-1),0 8px 18px var(--shade)}
+}
+body[data-age] .veil{background:#8a63405c}
+body[data-age] .hand.kept h3 small{color:var(--on-soft)}
+
+/* the names of the Ages */
+.whose small{text-align:right;line-height:1.2}.whose em{display:block;font:600 .92em var(--display);letter-spacing:.02em}
+.agename{display:block;font:600 1.1rem/1.4 var(--text);letter-spacing:.02em}
+.ages3 em{display:block;font:italic .95rem/1.3 var(--text);color:var(--soft)}
+
+/* ---------- the frame of the Age Fates: gold with a ruby in each corner. The rounds that bring a new Age Fate wear it too ---------- */
+:root{--fateframe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23ffeaa6'/%3E%3Cstop offset='.5' stop-color='%23e0a637'/%3E%3Cstop offset='1' stop-color='%23a86c18'/%3E%3C/linearGradient%3E%3CradialGradient id='r' cx='.35' cy='.3'%3E%3Cstop stop-color='%23ff9a86'/%3E%3Cstop offset='.45' stop-color='%23cf3324'/%3E%3Cstop offset='1' stop-color='%237c120a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg transform='rotate(0 60 60)'%3E%3Cpath fill='%236b400c' d='M40 8.7h40v12.1h-40z'/%3E%3Cpath fill='%23fff0b8' d='M40 10.2h40v2.2h-40z'/%3E%3Cpath fill='%23eebd4c' d='M40 12.4h40v2.6h-40z'/%3E%3Cpath fill='%23c98f25' d='M40 15h40v2.5h-40z'/%3E%3Cpath fill='%238f5a14' d='M40 17.5h40v1.8h-40z'/%3E%3Cpath fill='%23fff0b8' opacity='.8' d='M40 23h40v1.2h-40z'/%3E%3Cpath fill='%23a06a1c' d='M40 24.2h40v1h-40z'/%3E%3C/g%3E%3Cg transform='rotate(90 60 60)'%3E%3Cpath fill='%236b400c' d='M40 8.7h40v12.1h-40z'/%3E%3Cpath fill='%23fff0b8' d='M40 10.2h40v2.2h-40z'/%3E%3Cpath fill='%23eebd4c' d='M40 12.4h40v2.6h-40z'/%3E%3Cpath fill='%23c98f25' d='M40 15h40v2.5h-40z'/%3E%3Cpath fill='%238f5a14' d='M40 17.5h40v1.8h-40z'/%3E%3Cpath fill='%23fff0b8' opacity='.8' d='M40 23h40v1.2h-40z'/%3E%3Cpath fill='%23a06a1c' d='M40 24.2h40v1h-40z'/%3E%3C/g%3E%3Cg transform='rotate(180 60 60)'%3E%3Cpath fill='%236b400c' d='M40 8.7h40v12.1h-40z'/%3E%3Cpath fill='%23fff0b8' d='M40 10.2h40v2.2h-40z'/%3E%3Cpath fill='%23eebd4c' d='M40 12.4h40v2.6h-40z'/%3E%3Cpath fill='%23c98f25' d='M40 15h40v2.5h-40z'/%3E%3Cpath fill='%238f5a14' d='M40 17.5h40v1.8h-40z'/%3E%3Cpath fill='%23fff0b8' opacity='.8' d='M40 23h40v1.2h-40z'/%3E%3Cpath fill='%23a06a1c' d='M40 24.2h40v1h-40z'/%3E%3C/g%3E%3Cg transform='rotate(270 60 60)'%3E%3Cpath fill='%236b400c' d='M40 8.7h40v12.1h-40z'/%3E%3Cpath fill='%23fff0b8' d='M40 10.2h40v2.2h-40z'/%3E%3Cpath fill='%23eebd4c' d='M40 12.4h40v2.6h-40z'/%3E%3Cpath fill='%23c98f25' d='M40 15h40v2.5h-40z'/%3E%3Cpath fill='%238f5a14' d='M40 17.5h40v1.8h-40z'/%3E%3Cpath fill='%23fff0b8' opacity='.8' d='M40 23h40v1.2h-40z'/%3E%3Cpath fill='%23a06a1c' d='M40 24.2h40v1h-40z'/%3E%3C/g%3E%3Cg transform='rotate(0 60 60)'%3E%3Cpath d='M40 9.5C31 9 29 3.5 21 3.5C15 3.5 11 6 8.5 8.5C6 11 3.5 15 3.5 21C3.5 29 9 31 9.5 40L20 40C20 33 27 32 29.5 29.5C32 27 33 20 40 20Z' fill='url(%23g)' stroke='%236b400c' stroke-width='1.6'/%3E%3Cpath d='M36 13C29 12 28 7 21 7C12 7 7 12 7 21C7 28 12 29 13 36' fill='none' stroke='%23fff4c4' stroke-width='1.5' opacity='.9'/%3E%3Cpath d='M37 17C32 18 32 22 36 24M17 37C18 32 22 32 24 36' fill='none' stroke='%238a5413' stroke-width='1.5'/%3E%3Ccircle cx='18' cy='18' r='8.2' fill='%237a4a10'/%3E%3Ccircle cx='18' cy='18' r='6.8' fill='url(%23r)'/%3E%3Cellipse cx='16' cy='15.5' rx='2.6' ry='1.7' fill='%23fff' opacity='.85' transform='rotate(-35 16 15.5)'/%3E%3C/g%3E%3Cg transform='rotate(90 60 60)'%3E%3Cpath d='M40 9.5C31 9 29 3.5 21 3.5C15 3.5 11 6 8.5 8.5C6 11 3.5 15 3.5 21C3.5 29 9 31 9.5 40L20 40C20 33 27 32 29.5 29.5C32 27 33 20 40 20Z' fill='url(%23g)' stroke='%236b400c' stroke-width='1.6'/%3E%3Cpath d='M36 13C29 12 28 7 21 7C12 7 7 12 7 21C7 28 12 29 13 36' fill='none' stroke='%23fff4c4' stroke-width='1.5' opacity='.9'/%3E%3Cpath d='M37 17C32 18 32 22 36 24M17 37C18 32 22 32 24 36' fill='none' stroke='%238a5413' stroke-width='1.5'/%3E%3Ccircle cx='18' cy='18' r='8.2' fill='%237a4a10'/%3E%3Ccircle cx='18' cy='18' r='6.8' fill='url(%23r)'/%3E%3Cellipse cx='16' cy='15.5' rx='2.6' ry='1.7' fill='%23fff' opacity='.85' transform='rotate(-35 16 15.5)'/%3E%3C/g%3E%3Cg transform='rotate(180 60 60)'%3E%3Cpath d='M40 9.5C31 9 29 3.5 21 3.5C15 3.5 11 6 8.5 8.5C6 11 3.5 15 3.5 21C3.5 29 9 31 9.5 40L20 40C20 33 27 32 29.5 29.5C32 27 33 20 40 20Z' fill='url(%23g)' stroke='%236b400c' stroke-width='1.6'/%3E%3Cpath d='M36 13C29 12 28 7 21 7C12 7 7 12 7 21C7 28 12 29 13 36' fill='none' stroke='%23fff4c4' stroke-width='1.5' opacity='.9'/%3E%3Cpath d='M37 17C32 18 32 22 36 24M17 37C18 32 22 32 24 36' fill='none' stroke='%238a5413' stroke-width='1.5'/%3E%3Ccircle cx='18' cy='18' r='8.2' fill='%237a4a10'/%3E%3Ccircle cx='18' cy='18' r='6.8' fill='url(%23r)'/%3E%3Cellipse cx='16' cy='15.5' rx='2.6' ry='1.7' fill='%23fff' opacity='.85' transform='rotate(-35 16 15.5)'/%3E%3C/g%3E%3Cg transform='rotate(270 60 60)'%3E%3Cpath d='M40 9.5C31 9 29 3.5 21 3.5C15 3.5 11 6 8.5 8.5C6 11 3.5 15 3.5 21C3.5 29 9 31 9.5 40L20 40C20 33 27 32 29.5 29.5C32 27 33 20 40 20Z' fill='url(%23g)' stroke='%236b400c' stroke-width='1.6'/%3E%3Cpath d='M36 13C29 12 28 7 21 7C12 7 7 12 7 21C7 28 12 29 13 36' fill='none' stroke='%23fff4c4' stroke-width='1.5' opacity='.9'/%3E%3Cpath d='M37 17C32 18 32 22 36 24M17 37C18 32 22 32 24 36' fill='none' stroke='%238a5413' stroke-width='1.5'/%3E%3Ccircle cx='18' cy='18' r='8.2' fill='%237a4a10'/%3E%3Ccircle cx='18' cy='18' r='6.8' fill='url(%23r)'/%3E%3Cellipse cx='16' cy='15.5' rx='2.6' ry='1.7' fill='%23fff' opacity='.85' transform='rotate(-35 16 15.5)'/%3E%3C/g%3E%3C/svg%3E")}
+.fate,.fateback{position:relative}
+.fate::after,.fateback::after,.rd.deal::after,.ages3 .deal::after{content:"";position:absolute;inset:var(--fo,-7px);width:auto;height:auto;transform:none;background:none;box-shadow:none;border-radius:0;border:var(--fw,22px) solid #0000;border-image:var(--fateframe) 40;pointer-events:none;z-index:2;filter:drop-shadow(0 1px 1px #5b3d2473)}
+.fate{--fw:30px;--fo:-9px;border-color:#0000}
+.fate.small,.fateback{--fw:21px;--fo:-5px;border-color:#0000;border-radius:8px;box-shadow:none}
+.fates{gap:14px 16px;padding:5px}
+.rd.deal,.ages3 .deal{position:relative;border:0;border-radius:4px;--fw:13px;--fo:-6px}
+.rd.deal{background:#fffaf0;margin:0 5px}.rd.deal.done{background:#f3e6cc}
+.rd.deal.now{background:radial-gradient(circle at 40% 30%,#fff3cb,#f7b93f 75%);box-shadow:0 0 0 7px #fff,0 0 12px 6px #f7b93f}
+.ages3 .deal{background:#fff0c4;color:#5a3411;margin:0 4px;--fw:11px;--fo:-5px}
+
+/* ---------- dice like real ones: a rounded glossy body, a slightly raised face, drilled pips and a shadow on the table ---------- */
+.die:not(.mini){position:relative;border:0;border-radius:24%;padding:calc(var(--s)*.15);
+  --hi:color-mix(in srgb,var(--bg) 45%,#fff);--lo:color-mix(in srgb,var(--bg) 62%,#1a0500);
+  --body:inset calc(var(--s)*.035) calc(var(--s)*.04) calc(var(--s)*.05) #ffffff8f,inset calc(var(--s)*-.05) calc(var(--s)*-.07) calc(var(--s)*.09) color-mix(in srgb,var(--lo) 75%,#0000);
+  --ground:0 calc(var(--s)*.05) calc(var(--s)*.04) #3b251466,calc(var(--s)*.05) calc(var(--s)*.15) calc(var(--s)*.2) #3b251459;
+  background:linear-gradient(145deg,var(--hi),var(--bg) 38%,var(--lo));box-shadow:var(--body),var(--ground)}
+.die:not(.mini)::before{content:"";position:absolute;inset:8%;border-radius:30%;pointer-events:none;background:radial-gradient(75% 60% at 28% 20%,#ffffff80,#fff0 70%),linear-gradient(150deg,color-mix(in srgb,var(--bg) 84%,#fff),var(--bg) 55%,color-mix(in srgb,var(--bg) 90%,#000))}
+.die:not(.mini)>u{position:relative;width:calc(var(--s)*.185);height:calc(var(--s)*.185);background:radial-gradient(circle at 60% 68%,var(--pip) 35%,color-mix(in srgb,var(--pip) 72%,var(--lo)) 100%);box-shadow:inset 0 calc(var(--s)*.035) calc(var(--s)*.04) #0000006b,0 calc(var(--s)*.018) 0 #ffffff73}
+.d-Y>u{--pip:#3c2204}
+button.die:not(.mini):hover:not(:disabled){box-shadow:var(--body),0 calc(var(--s)*.12) calc(var(--s)*.1) #3b25144d,calc(var(--s)*.08) calc(var(--s)*.26) calc(var(--s)*.28) #3b251459}
+.die.can:not(.mini){box-shadow:var(--body),0 0 0 2px #fff,0 0 0 4px #5fae57}
+button.die[aria-pressed=true]:not(.mini){box-shadow:var(--body),0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 13px #3b251473}
+.die.wait:not(.mini){box-shadow:var(--body)}
+.slot .die:not(.mini),.strip .die:not(.mini){border-radius:.9em;box-shadow:var(--body)}
+.flyer>.die:not(.mini){padding:15%;box-shadow:inset 1px 2px 2px #ffffff8f,inset -2px -3px 4px color-mix(in srgb,var(--lo) 75%,#0000)}.flyer>.die>u{width:60%;height:60%;box-shadow:inset 0 1px 1px #0006}
+@media(min-width:1200px){
+  .fit .fates{gap:12px 12px;padding:4px}.fit :is(.fate.small,.fateback){--fw:17px;--fo:-5px}
+  .fit .rd.deal{--fw:10px;--fo:-5px;margin:0 4px;width:20px;height:20px}
+}
+@container (max-width:472px){.rounds .rd.deal{--fw:9px;--fo:-4px;margin:0 3px;width:20px;height:20px}}
+@media(min-width:1200px){.fit .fateback{min-height:32px;grid-auto-flow:column;align-items:center;gap:8px}.fit .fateback b{font-size:.92rem;letter-spacing:.04em}.fit .fateback span{font-size:.8rem}}

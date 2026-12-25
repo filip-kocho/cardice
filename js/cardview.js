@@ -98,6 +98,12 @@
   // how a card is dressed: the frame of its Age
   root.DATA.CARDS.forEach((c) => { c.look = `a${c.age}`; });
 
+  // the figure stands before the landscape of its type, in the light of its Age: morning, midday or sunset
+  const figure = (c) => `<img src="assets/art/${c.art}.webp" alt="" draggable="false" decoding="sync">`;
+  const scene = (c) => `assets/scenes/${c.faction}-${c.age}.webp`;
+  const behind = (c) => `style="background-image:url(${scene(c)})"`;
+  const pic = (art) => { const c = root.DATA.CARDS.find((x) => x.art === art); return `background-image:url(assets/art/${art}.webp)${c ? `,url(${scene(c)})` : ''}`; }; // for round and small pictures
+
   /* o: zone, assigned (dice in order), unit (its dice in play), kept (dice on the reserve spaces of a reserved card), live (zones clickable) */
   function card(id, o = {}) {
     const c = byId[id], f = FACTIONS[c.faction];
@@ -113,9 +119,9 @@
     const summon = c.summon.map((x, i) => `<span class="slot ${tint(x)}">${put('summon', i) || (i === 0 ? ic('anchor') : '')}</span>`).join('')
       + c.summonPenalty.map((s, i) => `<span class="slot s-any opt">${put('summon', ns + i) || (s.fx ? ic('construct') : fist('−' + s.s))}</span>`).join('');
     const bonus = `<span>${c.bonus.map(fxWord).join('')}</span>`;
-    const art = c.art ? `<img src="assets/art/${c.art}.jpg" alt="" draggable="false">` : `<span class="noart">${ic('warlord')}${c.placeholder ? '<small>placeholder</small>' : ''}</span>`;
+    const art = c.art ? figure(c) : `<span class="noart">${ic('warlord')}${c.placeholder ? '<small>placeholder</small>' : ''}</span>`;
     return `<div class="card f-${c.faction} ${c.look}" style="--f:${f.color}"><div class="in">
-      <div class="art">${art}</div><span class="notch">${ic(c.faction)}</span>
+      <div class="art" ${behind(c)}>${art}</div><span class="notch">${ic(c.faction)}</span>
       <div class="recruit ${on('recruit')}" ${zone('recruit')}><span class="no">${c.no}</span>${recruit}</div>${reserve}
       <div class="summon ${on('summon')}" ${zone('summon')}><span class="sv"><b>${c.summonValue}</b></span>${summon}${ic('hourglass', 'orange')}</div>
       <div class="name ${c.name.length > 27 ? 'xl' : c.name.length > 21 ? 'l' : ''}"><span>${nameHTML(c.name)}</span></div>
@@ -184,5 +190,5 @@
     return `Uses ${any ? 'dice of any colour' : cols + ' dice'}${sums ? `; ${sums}` : ''}. ${stay}${what}${only}${bolt}${track.thunder ? ' The lightning group is a quick action: once per round, play it on your turn or on a rival’s.' : ''}<ol class="steps">${steps}</ol>`;
   }
 
-  root.View = { esc, ic, die, mini, cards, card, strip, lower, say, sayAll, diceWord, explain, laurel, fist, signed, cn, pips };
+  root.View = { esc, ic, die, mini, cards, card, pic, strip, lower, say, sayAll, diceWord, explain, laurel, fist, signed, cn, pips };
 })(window);

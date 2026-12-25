@@ -66,6 +66,8 @@
       COLORS.forEach((c) => { for (let k = 0; k < CFG.startDice[c]; k++) gainDie(st, p, c); }); // rolled in the first Prepare step
     }
     st.first = opts.first === undefined ? Math.floor(rand(st) * n) : opts.first;
+    st.seq = clockwise(st, st.first - 1 + n).map((p) => p.index);
+    st.seq.forEach((i, k) => { st.players[i].at = n - k; }); st.moved = n; // the discs start in one stack, the first player on top
     startAge(st, 1);
     return st;
   }
@@ -74,7 +76,7 @@
     st.age = age; st.round = 0;
     st.deck = shuffle(st, CARDS.filter((c) => c.age === age).map((c) => c.id));
     st.bonuses = [];
-    log(st, null, `Age ${'I'.repeat(age)} begins.`);
+    log(st, null, `Age ${'I'.repeat(age)} – ${CFG.ageNames[age]} – begins.`);
     startRound(st);
   }
 
@@ -82,9 +84,10 @@
     st.round++; st.turnOfRound = 0;
     const live = alive(st); st.turns = live.length;
     if (st.round > 1 || st.age > 1) { // the first round of the game is drawn by lot
-      const goes = { least: Math.min, most: Math.max }[CFG.firstPlayer], n = goes && goes(...live.map((p) => p.glory)), best = goes ? live.filter((p) => p.glory === n) : live, lead = best.length === 1;
-      st.first = lead ? best[0].index : clockwise(st, st.first).find((p) => best.includes(p)).index; // equal: the next of them clockwise after the last first player
-      log(st, st.players[st.first], lead ? `has the ${CFG.firstPlayer} Glory and goes first.` : 'goes first this round.');
+      const goes = { least: 1, most: -1 }[CFG.firstPlayer], round = clockwise(st, st.first).filter((p) => !p.out);
+      const line = goes ? round.slice().sort((a, b) => goes * (a.glory - b.glory) || onTop(a, b)) : round, [a, b] = line;
+      st.first = a.index; st.seq = (CFG.turnOrder === 'track' ? line : clockwise(st, st.first - 1 + st.players.length).filter((p) => !p.out)).map((p) => p.index);
+      log(st, a, !goes ? 'goes first this round.' : a.glory !== b.glory ? `has the ${CFG.firstPlayer} Glory and goes first.` : 'is on top of the stack on the Glory track and goes first.');
     }
     st.current = st.first;
     st.market = st.deck.splice(0, marketSize(st));
@@ -141,7 +144,9 @@
   const fits = (colors, d) => colors === '*' || colors.includes(d.c);
   const alive = (st) => st.players.filter((p) => !p.out); // out: this player lost all Strength in a game of three or four
   const clockwise = (st, i) => st.players.map((_, k) => st.players[(i + 1 + k) % st.players.length]); // everyone, starting after player i
-  const order = (st) => clockwise(st, st.first - 1 + st.players.length).filter((p) => !p.out || p.out === roundNo(st)); // who plays when in this round
+  const onTop = (a, b) => (b.at || 0) - (a.at || 0); // two discs on one space of the Glory track: the one that came last lies on top
+  const track = (st) => st.players.slice().sort((a, b) => a.glory - b.glory || onTop(a, b)); // the discs along the Glory track, each stack from top to bottom
+  const order = (st) => (st.seq && st.seq[0] === st.first ? st.seq.map((i) => st.players[i]) : clockwise(st, st.first - 1 + st.players.length)).filter((p) => !p.out || p.out === roundNo(st)); // who plays when in this round
   const rivals = (st, p) => clockwise(st, p.index).filter((o) => o !== p && !o.out);
   // types that count together: a hybrid with its two commons, a Warlord with all hybrids
   const HYBRID = { machine: ['knight', 'engineer'], beast: ['knight', 'mage'], alchemist: ['mage', 'engineer'] };
@@ -159,6 +164,7 @@
   function log(st, p, text) { st.log.push({ p: p ? p.index : null, age: st.age, round: st.round, text }); if (st.log.length > 400) st.log.shift(); }
   function glory(st, p, n, from) {
     if (!n) return;
+    p.at = st.moved = (st.moved || 0) + 1; // the disc moves, and lands on top of any other there
     p.glory += n; p.gloryFrom[from] = (p.gloryFrom[from] || 0) + n;
   }
   // can this price be paid? Glory down to 0, Strength down to the last point: 0 Strength loses the game
@@ -879,11 +885,11 @@
     p.units.map((u) => u.id).forEach((id) => exhaust(st, p, id));
     nextTurn(st);
   }
-  function nextTurn(st) { // clockwise; a player who lost in this round is passed over, but the card for that turn is still dealt
+  function nextTurn(st) { // a player who lost in this round is passed over, but the card for that turn is still dealt
     let due = 0;
     for (st.turnOfRound++; st.turnOfRound < (st.turns || 2); st.turnOfRound++) {
       due += CFG.extraPerTurn;
-      const p = clockwise(st, st.current).find((x) => !x.out || x.out === roundNo(st));
+      const p = order(st)[st.turnOfRound];
       st.current = p.index;
       if (!p.out) { startTurn(st, due); return; }
     }
@@ -921,7 +927,7 @@
       const v = st.players.map((p) => (p.out ? 0 : f(st, p))), best = Math.max(...v);
       st.players.forEach((p, i) => { if (best > 0 && v[i] === best) { b.claimed = b.claimed === null ? i : b.claimed; score(p, AGE_BONUSES.find((x) => x.id === b.id).name, CFG.ageBonusReward[st.age], 'Age Fates'); } });
     });
-    st.players.forEach((p) => {
+    [...order(st), ...st.players.filter((p) => !order(st).includes(p))].forEach((p) => { // in player order: the last one to score lands on top
       if (!p.out) ageGlory(st, p).forEach(([name, n]) => score(p, name, n, name));
       rep.sides[p.index].total = p.glory;
       if (final && p.tally) rep.sides[p.index] = { rows: p.tally.rows, total: p.tally.total };
@@ -934,7 +940,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { addedText, rank, legacy, tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
+  const api = { addedText, rank, legacy, tally, refund, order, track, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, marksPassed, ageGlory, battleGlory, veteran, retiredNow, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

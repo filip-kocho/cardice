@@ -118,6 +118,22 @@
     setTimeout(() => b.remove(), 1500);
   }
 
+  // ------------------------------------------------------------ big moments: a picture over the whole width, gone after two seconds or at a click
+  let show = null;
+  function stage(html, cls, ms) {
+    if (still.matches || document.hidden) return;
+    if (show) show.remove();
+    const box = document.createElement('div'); box.className = `moment ${cls}`; box.setAttribute('aria-hidden', 'true'); box.innerHTML = html; document.body.append(box); show = box;
+    const gone = () => { box.remove(); if (show === box) show = null; };
+    box.addEventListener('pointerdown', gone); setTimeout(gone, ms);
+  }
+  const title = (big, small, age) => stage(`<div class="agecard a${age}"><i></i><b>${big}</b><span>${small}</span><i></i></div>`, `newage a${age}`, 2300);
+  function entrance(id, p) {
+    const c = root.DATA.byId[id];
+    stage(`<div class="lordband"><i><u style="background-image:url(assets/scenes/${c.faction}-${c.age}.webp)"></u></i><img src="assets/art/${c.art}.webp" alt=""><p><small>${V.esc(p.name)} summons a Warlord</small><b>${V.esc(c.name)}</b></p></div>`, 'lord', 2600);
+    sound('age', 250);
+  }
+
   /* shot: snap() taken before; A, B: the state before and after; turned: the table was turned to the other player */
   function play(shot, A, B, turned) {
     const da = diceOf(A), db = diceOf(B), ca = cardsOf(A), cb = cardsOf(B), shown = B.reports.length > A.reports.length;
@@ -159,8 +175,10 @@
       if (g) pop(find('g'), `${g > 0 ? '+' : '−'}${Math.abs(g)}`, g > 0);
       if (s) pop(find('s'), `${s > 0 ? '+' : '−'}${Math.abs(s)}`, s > 0);
       const el = now.marks.get(String(i)), a = shot.marks.get(String(i)), b = rect(el), z = (el && el.currentCSSZoom) || 1;
-      if (g && a && b) el.animate([{ translate: `${(a.x - b.x) / z}px ${(a.y - b.y) / z}px`, zIndex: 5 }, { translate: '0 0', zIndex: 5 }], { duration: 700, easing: 'ease-in-out' });
+      if (g && a && b) el.animate([{ translate: `${(a.x - b.x) / z}px ${(a.y - b.y) / z}px`, zIndex: 5 }, { translate: `${(a.x - b.x) / z / 2}px ${(a.y - b.y) / z / 2 - 22}px`, zIndex: 5 }, { translate: '0 0', zIndex: 5 }], { duration: 700, easing: 'ease-in-out' });
     });
+    const lord = changed.find(([id, n]) => n.at === 'play' && root.DATA.byId[id].faction === 'warlord');
+    if (lord && !shown) entrance(lord[0], B.players[lord[1].p]);
     if (turned || shown) return;
     changed.forEach(([id, n]) => {
       const w = ca.get(id), el = now.cards.get(id), small = n.at === 'retired' || n.at === 'trophy';
@@ -178,5 +196,5 @@
     });
   }
 
-  root.Fx = { sound, toggle, buttons, report, snap, play };
+  root.Fx = { sound, toggle, buttons, report, snap, play, title };
 })(window);

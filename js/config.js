@@ -4,13 +4,15 @@
 (function (root) {
   const CONFIG = {
     title: 'Cardice', subtitle: 'Ages of Power',
+    ageNames: ['', 'The Age of Foundations', 'The Age of Ascendancy', 'The Age of Power'], // [designer] Age I, II, III
     ages: 3, roundsPerAge: 8,            // [SPEC]
     maxPlayers: 4,                       // [designer]
     cardsPerRound: 6,                    // [designer] 2 players: 5 cards + 1 for the next turn; 3: 4 + 1 for each next turn; 4: 3 + 1 for each; always 6, so 8 rounds use exactly the 48 cards
     extraPerTurn: 1,                     // [SPEC] cards dealt when each next player's turn starts
     recruitsPerTurn: 1,                  // [RULE] market cards a player may recruit per turn (0 = no limit); reserved cards do not count
     reservesPerTurn: 1,                  // [RULE] market cards a player may also reserve per turn (0 = no limit)
-    firstPlayer: 'least',                // [RULE] the player with the least Glory goes first in each round; when equal, the order swaps [PROV] ('most' = the most Glory first, 'swap' = always swaps)
+    firstPlayer: 'least',                // [RULE] the player with the least Glory goes first in each round; in a stack, the top disc comes first ('most' = the most Glory first, 'swap' = always swaps)
+    turnOrder: 'track',                  // the others follow in the order of the Glory track, a stack from top to bottom ('clockwise' = only the first player is set by the track)
 
     startDice: { R: 3, B: 3, Y: 3 },     // [RULE] in the free pool, rolled in your first Prepare step; no free dice each turn
     prepareDice: 0,                      // [RULE] dice of any colour each player gains in Prepare (0 = none; try 1 to 3)

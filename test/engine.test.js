@@ -31,6 +31,7 @@ function rig(o = {}) {
 const PHASE = { recruit: 1, reserve: 1, summon: 2, activate: 3, attack: 4 };
 // end the turn, and prepare the next player's
 const end = (st) => { assert.ok(E.apply(st, { type: 'endTurn' }).ok); if (st.status === 'playing' && !st.phase) E.apply(st, { type: 'nextPhase' }); };
+const onTop = (st, i) => { st.players[i].at = st.moved = (st.moved || 0) + 1; }; // the disc of player i lies on top of the stack
 const jump = (st, a) => { if (a.type in PHASE) st.phase = PHASE[a.type]; return a; };
 const chk = (st, a) => E.check(st, jump(st, a));
 const act = (st, type, id, o = {}) => E.apply(st, jump(st, { type, id, ...o }));
@@ -43,7 +44,8 @@ test('card data: 48 per Age, unique ids, right shape, borders, lightning, art', 
     assert.equal(c.summon.length + c.summonPenalty.length, 6, c.name);
     c.tracks.forEach((t) => { assert.equal(t.slots.length, 6, c.name); t.slots.forEach((s) => assert.ok('wkgt'.includes(s.b), c.name)); });
     assert.equal(c.tracks.some((t) => t.thunder), c.faction === 'mage', 'only Mages react');
-    if (c.art) assert.ok(fs.existsSync(path.join(__dirname, '../assets/art', c.art + '.jpg')), c.art);
+    if (c.art) assert.ok(fs.existsSync(path.join(__dirname, '../assets/art', c.art + '.webp')), c.art);
+    assert.ok(fs.existsSync(path.join(__dirname, '../assets/scenes', c.faction + '-' + c.age + '.webp')), 'scene of ' + c.faction + ' ' + c.age);
   }
 });
 
@@ -105,11 +107,12 @@ test('one market card recruited and one reserved per turn; reserved cards do not
   assert.ok(act(st, 'recruit', b, { dice: [st.players[1].dice[0].id] }).ok, 'the rival has a turn of their own');
 });
 
-test('turn order: the least Glory goes first; equal Glory swaps the order', () => {
+test('turn order: the least Glory goes first; in a stack the top disc goes first', () => {
   const { st, p, q } = { ...rig({ dice: '', rivalDice: '' }) }; p.glory = 5; q.glory = 20;
   end(st); assert.equal(st.current, 1); end(st); assert.equal(st.round, 2); assert.equal(st.first, 0, 'the player behind stays first');
   p.glory = 30; end(st); end(st); assert.equal(st.first, 1, 'now the rival is behind'); assert.equal(st.current, 1);
-  p.glory = q.glory; end(st); end(st); assert.equal(st.first, 0, 'equal: the order swaps');
+  p.glory = q.glory; p.at = 100; q.at = 99; end(st); end(st); assert.equal(st.first, 0, 'equal: player 1 is on top');
+  end(st); end(st); assert.equal(st.first, 0, 'and stays on top'); q.at = 101; end(st); end(st); assert.equal(st.first, 1);
   st.round = 8; p.glory = 90; end(st); end(st); assert.equal(st.age, 2); assert.equal(st.first, 1, 'also when an Age begins');
 });
 
@@ -130,7 +133,7 @@ test('a round: five cards, one more for the second player, the rest discarded, a
   st.market = five.filter((x) => x !== c); p.hand.push(c);
   end(st);
   assert.equal(st.current, 1); assert.equal(st.market.length, 5, 'four left and one new'); assert.equal(st.deck.length, 42);
-  const seen = [...five, ...st.market];
+  const seen = [...five, ...st.market]; onTop(st, 1);
   end(st);
   assert.equal(st.round, 2); assert.equal(st.current, 1, 'the second player now goes first');
   assert.equal(st.market.length, 5); assert.ok(st.market.every((x) => !seen.includes(x))); assert.equal(st.deck.length, 37);
@@ -227,8 +230,8 @@ test('time: one die per own turn returns to the free pool; with none left the ca
   const { st, p } = rig({ dice: '', units: ['Sir Aldric: R3 R4 / R2 / R6'] }), id = p.units[0].id, first = p.units[0].summon[0].id;
   end(st);
   assert.deepEqual(p.units[0].summon.map((d) => d.id), [first]); assert.equal(all(p), 4, 'nothing is lost'); assert.equal(p.free.length, 1);
-  end(st); end(st); // the rival's two turns
-  assert.equal(p.units[0].summon.length, 1, 'rival turns do not count');
+  onTop(st, 1); end(st); end(st); // the rival's two turns
+  assert.equal(p.units[0].summon.length, 1, 'rival turns do not count'); onTop(st, 0);
   end(st); assert.equal(p.units[0].summon.length, 0); assert.equal(p.units.length, 1, 'one more turn');
   assert.deepEqual(E.upkeep(p).retire.map((x) => [x.id, x.lost.length]), [[id, 2]]);
   end(st); assert.equal(st.current, 1); end(st); end(st);
@@ -242,7 +245,7 @@ test('prepare: the free pool is rolled into the active pool', () => {
   assert.match(E.check(st, { type: 'endTurn' }).error, /Prepare/); assert.ok(!E.check(st, { type: 'recruit', id: st.market[0], dice: [] }).ok);
   E.apply(st, { type: 'nextPhase' });
   assert.equal(st.phase, 1); assert.equal(p.free.length, 0); assert.equal(p.dice.length, 9);
-  end(st); // the rival rolls theirs; they also open round 2
+  end(st); onTop(st, 1); // the rival rolls theirs; they also open round 2
   E.apply(st, { type: 'endTurn' });
   assert.equal(st.current, 1); assert.equal(st.phase, 0, 'a die can still be bought before the roll');
   st.players.forEach((p) => { p.strength = 1; }); E.apply(st, { type: 'nextPhase' }); end(st); E.apply(st, { type: 'endTurn' }); assert.equal(st.phase, 1, 'nothing to roll and nothing to buy: the step is skipped');
@@ -268,7 +271,7 @@ test('worker: income each turn; Rally dice return at the end of the turn', () =>
   assert.match(chk(g.st, { type: 'activate', id, track: 0, dice: [] }).error, /Place/);
   E.apply(g.st, { type: 'choose', skip: true });
   end(g.st);
-  assert.equal(g.p.free.length, 3, 'two Rally dice and a time die');
+  assert.equal(g.p.free.length, 3, 'two Rally dice and a time die'); onTop(g.st, 1);
   end(g.st); end(g.st);
   assert.equal(g.st.current, 0); assert.equal(g.p.dice.length, 4, 'plus a red die');
 });
@@ -567,7 +570,7 @@ test('quick action: once per round, on either turn', () => {
 
 test('the active pool holds six of a colour; Workers produce before the roll', () => {
   const g = rig({ dice: 'R1 R1 R1 R1 R1', units: ['Borin: Y1 Y1 Y1'] }); g.p.free = dice('R1 R1 B1');
-  end(g.st); end(g.st); end(g.st);
+  end(g.st); onTop(g.st, 1); end(g.st); end(g.st);
   assert.equal(g.st.current, 0); assert.equal(g.p.dice.filter((d) => d.c === 'R').length, 6); assert.equal(g.p.dice.length, 8); assert.equal(g.p.free.length, 0);
 });
 
@@ -776,12 +779,24 @@ test('2, 3 and 4 players: 5, 4 and 3 cards, and one more for each next turn', ()
   assert.equal(E.newGame({ seed: 1 }).players.length, 2); assert.equal(E.newGame({ seed: 1, count: 9 }).players.length, 4);
 });
 
-test('4 players: the least Glory goes first; equal: the next of them clockwise', () => {
-  const next = (glory, first) => {
-    const st = table(4); st.first = first; st.current = (first + 3) % 4; st.turnOfRound = 3; st.players.forEach((p, i) => { p.glory = glory[i]; });
-    assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st); return st.first;
+test('4 players: the order follows the Glory track, each stack from top to bottom', () => {
+  const next = (glory, first, at) => {
+    const st = table(4); st.first = first; st.current = (first + 3) % 4; st.turnOfRound = 3; st.players.forEach((p, i) => { p.glory = glory[i]; p.at = at[i]; });
+    assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st); const seats = E.order(st).map((p) => p.index), played = [];
+    for (let i = 0; i < 4; i++) { played.push(st.current); E.apply(st, { type: 'nextPhase' }); assert.ok(E.apply(st, { type: 'endTurn' }).ok); pass(st); }
+    assert.deepEqual(played, seats, 'and they play in this order'); return seats.join('');
   };
-  assert.equal(next([7, 6, 1, 4], 0), 2); assert.equal(next([1, 6, 1, 4], 0), 2); assert.equal(next([1, 6, 1, 4], 2), 0); assert.equal(next([5, 5, 5, 5], 3), 0);
+  assert.equal(next([7, 6, 1, 4], 0, [1, 2, 3, 4]), '2310'); assert.equal(next([1, 6, 1, 4], 0, [1, 2, 3, 4]), '2031'); assert.equal(next([1, 6, 1, 4], 2, [3, 2, 1, 4]), '0231');
+  assert.equal(next([5, 5, 5, 5], 3, [2, 4, 1, 3]), '1302'); assert.equal(next([1, 9, 9, 9], 0, [9, 1, 3, 2]), '0231', 'the stack counts for the later places too');
+});
+
+test('Glory track: a disc that moves lands on top of the stack; old saves without a stack still work', () => {
+  const st = E.newGame({ seed: 1, first: 2, count: 4 }); assert.equal(E.track(st).map((p) => p.index).join(''), '2301', 'at the start the first player is on top');
+  const g = rig({ units: ['Borin: '] }); g.p.glory = 10; g.q.glory = 12; g.q.at = 50; g.st.moved = 50; g.st.bonuses = [{ id: 'veterans', card: 'x', claimed: null, base: [] }]; end(g.st);
+  assert.equal(g.p.glory, 12); assert.deepEqual(E.track(g.st), [g.p, g.q], 'player 1 came later and lies on top');
+  const old = table(4); delete old.seq; delete old.moved; old.players.forEach((p) => { delete p.at; p.glory = 5; });
+  for (let i = 0; i < 4; i++) { assert.ok(E.apply(old, { type: 'endTurn' }).ok || (E.apply(old, { type: 'nextPhase' }), E.apply(old, { type: 'endTurn' })).ok); pass(old); }
+  assert.equal(old.round, 2); assert.equal(old.seq.length, 4);
 });
 
 test('4 players: each attacking card chooses its target among all rivals', () => {

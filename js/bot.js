@@ -29,7 +29,7 @@
   const cached = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
   // the table as it will be when the Age ends: cards that run out of time are retired, dice on white spaces are gone
   function atAgeEnd(st, p) {
-    const order = [st.players[st.current], ...E.rivals(st, st.players[st.current])], turns = ageLeft(st) + (order.indexOf(p) < 0 || order.findIndex((o) => o.index === p.index) < (st.turns || 2) - st.turnOfRound ? 1 : 0);
+    const seat = E.order(st).indexOf(p), turns = ageLeft(st) + (seat < 0 || seat >= st.turnOfRound ? 1 : 0); // is the turn of this round still to come?
     const stay = p.units.filter((u) => u.summon.length >= turns), gone = p.units.filter((u) => u.summon.length < turns).map((u) => u.id);
     return { ...p, retired: [...p.retired, ...gone], retiredIn: { ...p.retiredIn, ...Object.fromEntries(gone.map((id) => [id, st.age])) },
       units: stay.map((u) => ({ ...u, tracks: u.tracks.map((ds, i) => ds.map((d, k) => (d && byId[u.id].tracks[i].slots[k].b === 'w' ? null : d))) })) };

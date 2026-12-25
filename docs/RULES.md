@@ -13,12 +13,14 @@ Where all three are silent I made a provisional call, marked **[P]**. Most of th
 
 ## Turn
 
-2 to 4 players. Eight rounds per Age, three Ages, every player takes one turn per round, clockwise. Each round goes like this:
+2 to 4 players. Three Ages of eight rounds: Age I – The Age of Foundations, Age II – The Age of Ascendancy, Age III – The Age of Power **[designer]**. Every player takes one turn per round, in the player order. Each round goes like this:
 
 1. Cards are dealt to the market: **5** with 2 players, **4** with 3, **3** with 4.
 2. The first player takes a full turn and may recruit **one** market card and also reserve **one**.
 3. One more card is dealt at the start of each next player's turn, to the first empty place of the market. That player takes a full turn with the same limits. So every round has 6 cards (`cardsPerRound` in `js/config.js`), and 8 rounds use exactly the 48 cards of an Age.
-4. Cards left over are discarded and the player with the least Glory goes first in the next round **[designer]** (`firstPlayer` in `js/config.js`). If several have the same, the next of them clockwise after the last first player goes first **[P]**. Round 1 of the game is drawn by lot.
+4. Cards left over are discarded and a new player order is made from the Glory track **[designer]**: the player with the least Glory goes first, then the next one on the track (`firstPlayer` and `turnOrder` in `js/config.js`). Round 1 of the game is drawn by lot.
+
+**Stacks on the Glory track [designer].** Each player has a disc on the track. A disc that comes to a space with other discs goes on top of them. In the player order, the top disc of a stack comes before the ones below it. When an Age ends, the players score in player order, so the last one to score lands on top **[P]**. At the start of the game all discs are in one stack, with the first player on top **[P]**.
 
 Recruiting your own reserved cards does not count toward the limit: you may recruit any number of them, also one reserved this turn **[P]**. The limits are `recruitsPerTurn` and `reservesPerTurn` in `js/config.js`.
 

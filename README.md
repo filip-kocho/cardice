@@ -41,7 +41,7 @@ Roll red, blue and yellow dice and spend them to recruit cards from a shared mar
 2. **Recruit.** Pay with dice to take a card from the market.
 3. **Summon.** Put dice on a card to bring it into play. They decide how long it stays.
 4. **Act and attack.** Place dice on your cards to build, cast spells, defend and strike.
-5. After three Ages of eight rounds, the most Glory wins.
+5. After three Ages of eight rounds (Age I – The Age of Foundations, Age II – The Age of Ascendancy, Age III – The Age of Power), the most Glory wins.
 
 The best start is **How to play** inside the game: 14 short lessons on the real table. Full rules: [docs/RULES.md](docs/RULES.md).
 
@@ -77,6 +77,9 @@ node test/balance.js 20            # the computer plays itself, for balancing
 | `js/tutorial.js` | Plays the lessons on the real table |
 | `js/fx.js` | Movement and sound |
 | `assets/art/` | Free card pictures, with their [credits](assets/art/CREDITS.txt) |
+| `assets/scenes/` | The landscapes behind the figures, one for each card type and Age |
+| `assets/tables/` | The pictures behind the table (Foundations, Ascendancy and Power) and the surfaces of the boards |
+| `css/` | `style.css` layout, `theme.css` look, `world.css` the three Ages, Glory track, crests and big moments |
 | `assets/sounds/` | CC0 sound effects and music, with their [credits](assets/sounds/CREDITS.txt) |
 | `test/` | Engine tests and balance runs |
 
