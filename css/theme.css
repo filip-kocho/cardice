@@ -59,7 +59,6 @@ h1,h2,h3{font-family:var(--display)}
 .pickcard:hover{transform:translateY(-5px);box-shadow:0 11px 20px #7a4a1c66}
 .pickcard.ready{box-shadow:0 0 0 3px #fff,0 0 0 6px #5fae57,0 5px 14px #3f7a3866}
 .pickcard.sel{box-shadow:0 0 0 3px #fff,0 0 0 7px #f0a92f,0 8px 22px #b8741f80}
-.pickcard.extra::after{background:var(--honey);color:#40260a;top:auto;bottom:-9px;border-radius:8px}
 .rounds{background:linear-gradient(90deg,#f9c3b5,#dcc6ec 33%,#bcd8f5 62%,#fbe3a2);border:1px solid var(--edge);border-radius:12px;gap:9px}
 .rounds b{font:700 1.15rem/1 var(--display);letter-spacing:.04em;color:#54301a;text-shadow:none}
 .rd{border-radius:50%;width:30px;height:30px;background:#fffaf0;border:1px solid var(--edge);color:var(--soft)}
@@ -285,7 +284,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 @media(max-width:700px){.trades{grid-template-columns:1fr 1fr}}
 .trade[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px #f0a92f}
 .trade:disabled{opacity:.45}
-.die.any{background:conic-gradient(var(--R) 0 33%,var(--B) 0 66%,var(--Y) 0)}
+.trade .mini{display:inline-grid;font-size:7px}.trade .mini b,.str .mini b,.bmore .mini b,.swap .mini b{font-family:var(--text);font-variant-numeric:lining-nums;line-height:1}.swap span.mini:not(.die){display:inline-grid;gap:0;font-size:11px}
 
 /* Age Fates: one line shows in the slot, all three in the large picture */
 .badge{width:1.35em;height:1.35em;fill:var(--t);flex:none}
@@ -653,7 +652,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
 @media(max-width:700px){.hero2{padding:18px}}
 
 /* ---------- the dice on the Strength track ---------- */
-.str .gift{overflow:visible}.str .gift .die{--s:16px;width:16px;height:16px;border-radius:4px;opacity:1;box-shadow:0 0 0 1px #fff}.str .gift .taken{opacity:.25;filter:grayscale(1)}
+.str .gift{overflow:visible}.str .gift .mini{font-size:4.8px;box-shadow:0 0 0 1px #fff}.str .taken .mini{opacity:.3}
 
 /* ---------- the switch between the standard and the compact view ---------- */
 .viewbtn{display:inline-flex;align-items:center;gap:.5em}
@@ -682,7 +681,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
   .fc>span{display:inline-flex;align-items:center;gap:2px;font-style:normal;font-weight:700;background:#0003;border-radius:6px;padding:1px 5px}
   .bdice{display:grid;gap:3px}.bdice span{display:flex;gap:3px;min-height:4px}.bdice .die{--s:20px}
   .bmore{display:grid;gap:4px 12px;grid-template-columns:auto auto;align-items:center;white-space:nowrap;font-size:.95rem}.bmore>span{display:inline-flex;align-items:center;gap:6px}.bmore .btn{grid-column:1/-1;padding:.2em .8em}
-  .bmore .die{--s:18px;width:18px;height:18px;border-radius:5px;opacity:1}.bmore .cardpic{width:16px;height:21px}
+  .bmore .mini{font-size:6px}.bmore .cardpic{width:16px;height:21px}
   /* the market, with the round and the Age Fates beside it */
   .fit .mb{--mw:min(164px,calc((var(--sw) - 445px)/6));grid-template-columns:repeat(42,minmax(0,1fr));grid-template-rows:23px repeat(8,minmax(0,1fr)) 23px;padding:8px}
   .fit .inner{grid-column:2/42;grid-row:2/10;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:10px 12px;align-content:stretch}
@@ -709,7 +708,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
   .fit .side h3{margin:0 0 -4px}.fit .side+.side{min-width:calc(2*var(--uw) + 8px);justify-content:start}
   .fit .trades{grid-row:3/5;grid-column:1/-1;width:23%;grid-template-columns:1fr 1fr;padding:6px 10px;gap:5px 8px;align-content:center}.fit .trades>b{font-size:.92rem;line-height:1.1}
   .fit .trade{min-height:0;height:34px;font-size:1rem}.fit .trade:last-child{grid-column:1/-1}
-  .fit .freepool{grid-area:low1;width:38%;margin-left:24%;min-height:0;padding:2px 14px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}.fit .freepool .fdice{flex-wrap:nowrap}.fit .freepool .die{--s:24px}.fit .freepool>small{font-size:.8rem}
+  .fit .freepool{grid-area:low1;width:38%;margin-left:24%;min-height:0;padding:2px 14px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}.fit .fdice,.fit .fdice>span{flex-wrap:nowrap;flex:0 1 auto;min-width:0}.fit .fdice>span{gap:3px}.fit .fdice .die{--s:24px;flex:0 1 24px;min-width:0}.fit .freepool>small{font-size:.8rem;flex:0 9 auto;min-width:64px;overflow:hidden;text-overflow:ellipsis}
   .fit .wellhead{display:none}
   .fit .steps6 li{font-size:min(.78rem,calc(var(--side)*.034))}
   .fit .wells{grid-area:low2;width:38%;margin-left:24%;gap:8px;min-height:0}.fit .well{min-height:0;padding:4px 6px;gap:4px;border-radius:18px}.fit .well .row{gap:5px}.fit .well .die{--s:30px}.fit .well .cnt{font-size:.78rem;white-space:nowrap}
@@ -724,7 +723,7 @@ button.die[aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 6px #f0a92f,0 9px 
   .fit .agebox{flex-direction:row;flex-wrap:wrap;align-content:flex-start;min-height:0;overflow:auto;padding:4px 6px;gap:4px}.fit .lower{font-size:.8rem;padding:1px 6px}
   .fit .skulls{grid-row:3/5;grid-column:1/-1;width:37%;margin-left:63%;align-self:end;min-height:34px;max-height:34px;overflow:auto;padding:3px 10px;gap:4px;font-size:.84rem}
   .slim .fit .handrow{grid-row:3/5;grid-column:1/-1;width:37%;margin-left:63%}
-  .slim .fit .retired{grid-area:x;width:auto;margin:0 0 46px;grid-template:repeat(3,minmax(0,1fr))/minmax(0,1fr);gap:6px}.slim .fit .skulls{grid-area:x;width:auto;margin:0;min-height:38px;font-size:.78rem}.slim .fit .skulls>.ic{display:none}
+  .fit .retired{contain:size}.slim .fit .retired{grid-area:x;width:auto;margin:0 0 46px;grid-template:repeat(3,minmax(0,1fr))/minmax(0,1fr);gap:6px}.slim .fit .skulls{grid-area:x;width:auto;margin:0;min-height:38px;font-size:.78rem}.slim .fit .skulls>.ic{display:none}
   .slim .fit .pbhead{width:55%;gap:12px}.slim .fit .str{width:44%}.slim .fit .stat small{font-size:.85rem}
   .fit .side+.side h3{grid-column:1/3}.fit .side .pickcard+.pickcard{margin:0}
 }

@@ -17,7 +17,7 @@ Where all three are silent I made a provisional call, marked **[P]**. Most of th
 
 1. Cards are dealt to the market: **5** with 2 players, **4** with 3, **3** with 4.
 2. The first player takes a full turn and may recruit **one** market card and also reserve **one**.
-3. One more card is dealt at the start of each next player's turn, who takes a full turn with the same limits. So every round has 6 cards (`cardsPerRound` in `js/config.js`), and 8 rounds use exactly the 48 cards of an Age.
+3. One more card is dealt at the start of each next player's turn, to the first empty place of the market. That player takes a full turn with the same limits. So every round has 6 cards (`cardsPerRound` in `js/config.js`), and 8 rounds use exactly the 48 cards of an Age.
 4. Cards left over are discarded and the player with the least Glory goes first in the next round **[designer]** (`firstPlayer` in `js/config.js`). If several have the same, the next of them clockwise after the last first player goes first **[P]**. Round 1 of the game is drawn by lot.
 
 Recruiting your own reserved cards does not count toward the limit: you may recruit any number of them, also one reserved this turn **[P]**. The limits are `recruitsPerTurn` and `reservesPerTurn` in `js/config.js`.

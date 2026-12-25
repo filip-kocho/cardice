@@ -284,7 +284,7 @@
   wide.addEventListener('change', () => { if (G) render(); });
 
   function mainBoard() {
-    const cells = [], base = E.marketSize(G);
+    const cells = [];
     // the Glory track: 100 spaces around the board, so that every space is about square: 32 across and 20 down, or 42 and 10 on the wide board
     const C = fitting() ? 42 : 32, R = fitting() ? 10 : 20, N = 2 * (C + R) - 4;
     for (let i = 0; i < N; i++) {
@@ -295,8 +295,8 @@
     }
     const market = Array.from({ length: CFG.cardsPerRound }, (_, i) => {
       const id = marketSlots[i];
-      if (id && G.market.includes(id)) return cardBtn(id, { cls: i >= base ? 'extra' : '' });
-      return `<div class="space">${i >= base && G.turnOfRound <= i - base ? `Dealt when the ${NTH[i - base + 1]} player’s turn starts` : ''}</div>`;
+      if (id && G.market.includes(id)) return cardBtn(id);
+      return '<div class="space"></div>';
     }).join('');
     const rounds = Array.from({ length: CFG.roundsPerAge }, (_, i) => {
       const n = i + 1;
@@ -316,7 +316,7 @@
   const line = (id) => AGE_BONUSES.find((y) => y.id === id);
   // the free actions, printed on the player board
   const TRADES = [['strength', 'Glory', 'Strength'], ['die', 'Strength', 'a die in your free pool'], ['card', 'card from your hand', 'dice in your free pool']].filter(([k]) => CFG.trade[k]);
-  const anyDie = '<span class="die wait any"></span>';
+  const anyDie = (n = 1) => V.mini('*', n); // the grey die of the cards: n dice of any colour
   function canTrade(kind) { // null, or why not
     const tries = kind === 'strength' ? [{}] : kind === 'card' ? [{ id: G.players[G.current].hand[0] }] : E.COLORS.map((color) => ({ color }));
     const rs = tries.map((o) => E.check(G, { type: 'trade', kind, ...o }));
@@ -324,7 +324,7 @@
   }
   function tradeRow(p, k0 = 'tr') {
     const on = myTurn() && !G.pending.length && G.current === p.index, t = CFG.trade;
-    const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), n(1, anyDie)], card: [1, 2, 3].map((a) => `<span class="toss"><span class="cardpic">${'I'.repeat(a)}</span><i>→</i>${anyDie.repeat(a * t.card)}</span>`) };
+    const n = (k, pic) => `<span>${k}${pic}</span>`, face = { strength: [n(t.strength, ic('laurel')), n(1, ic('fist'))], die: [n(t.die, ic('fist')), anyDie()], card: [1, 2, 3].map((a) => `<span class="toss"><span class="cardpic">${'I'.repeat(a)}</span><i>→</i>${anyDie(a * t.card)}</span>`) };
     return `<div class="trades" role="group" aria-label="Free actions"><b>Free actions <small>${CFG.tradesPerTurn ? 'each once per turn' : 'as often as you like'}</small></b>${TRADES.map(([k, a, b]) => { const why = on ? canTrade(k) : 'On your own turn only.', name = k === 'card' ? `Discard 1 card from your hand, get ${CFG.trade.card} ${CFG.trade.card > 1 ? 'dice' : 'die'} for each Age of the card, in the colours of its cost, into your free pool` : `Pay ${t[k]} ${a}, get ${k === 'strength' ? '1 ' : ''}${b}`; return `<button class="btn trade" data-act="trade" data-kind="${k}" data-key="${k0}${k}" aria-pressed="${trade === k}" aria-label="${name}" title="${name}${why ? '. ' + why : ''}" ${why ? 'disabled' : ''}>${k === 'card' ? face[k].join('') : `${face[k][0]}<i>→</i>${face[k][1]}`}</button>`; }).join('')}</div>`;
   }
   function tradePanel(p) {
@@ -335,10 +335,10 @@
 
   const { BADGE } = Guide;
   let marketSlots = [], marketKey = '';
-  function trackMarket() { // keep cards in place when one is taken
-    const key = `${G.age}.${G.round}`, base = E.marketSize(G);
-    if (key !== marketKey || !G.market.some((id) => marketSlots.includes(id))) { marketKey = key; marketSlots = G.market.slice(0, base); while (marketSlots.length < base) marketSlots.push(null); }
-    G.market.forEach((id) => { if (!marketSlots.includes(id)) marketSlots[Math.max(marketSlots.length, base)] = id; });
+  function trackMarket() { // cards keep their places when one is taken; a new card goes to the first empty place
+    const key = `${G.age}.${G.round}`;
+    if (key !== marketKey || !G.market.some((id) => marketSlots.includes(id))) { marketKey = key; marketSlots = G.market.slice(); }
+    G.market.forEach((id) => { if (marketSlots.includes(id)) return; const free = marketSlots.findIndex((x) => !G.market.includes(x)); marketSlots[free < 0 ? marketSlots.length : free] = id; });
   }
 
   // can this die be clicked right now, and for what?
@@ -384,7 +384,7 @@
       <div class="bhead"><p><span class="who">${esc(p.name)}</span>${p.out ? '<span class="tag">Out of the game</span>' : mine ? `<span class="tag">${G.current === p.index ? 'Playing' : 'May react'}</span>` : ''}</p><p>${gloryStat(p)}${strengthStat(p)}</p></div>
       <div class="bunits">${units.map((u) => cardBtn(u.id, { unit: u, brief: true })).join('') || '<p class="empty">No cards in play</p>'}</div>
       <div class="bdice" title="Dice this player can use now">${E.COLORS.map((c) => `<span>${p.dice.filter((d) => d.c === c).sort((a, b) => a.v - b.v).map((d) => die(d)).join('')}</span>`).join('')}</div>
-      <div class="bmore"><span data-pool="${p.index}" title="Dice in the free pool, rolled in the next Prepare step"><span class="die wait any"></span>${p.free.length} free</span><span title="Cards in hand"><span class="cardpic"></span>${p.hand.length} in hand</span><button class="btn" data-act="foe" data-key="foe">Whole board</button></div></section>`;
+      <div class="bmore"><span data-pool="${p.index}" title="Dice in the free pool, rolled in the next Prepare step">${anyDie(p.free.length)} free</span><span title="Cards in hand"><span class="cardpic"></span>${p.hand.length} in hand</span><button class="btn" data-act="foe" data-key="foe">Whole board</button></div></section>`;
   }
   // all players get the same board; a rival's (foe) shows its hand face down and its dice cannot be clicked
   function playerBoard(p, foe = false) {
@@ -394,7 +394,7 @@
       const out = E.owned(p, c) - all.length - p.free.filter((d) => d.c === c).length;
       return `<div class="well ${c}"><div class="row">${all.map(foe ? (d) => die(d) : poolDie).join('')}</div><span class="cnt">${all.length} ready${out ? `, ${out} on cards` : ''}, max ${p.maxDice[c]}</span></div>`;
     }).join('');
-    const track = Array.from({ length: CFG.maxStrength }, (_, i) => { const n = i + 1; const gift = CFG.strengthDice.includes(n), got = gift && (p.marks || []).includes(n); return `<span class="${n === p.strength ? 'at' : n < p.strength ? 'fill' : ''} ${n % 10 ? '' : 'ten'} ${gift ? 'gift' : ''}" ${gift ? `title="${got ? 'This die is taken' : `The first time the Strength drops to ${n} or less: gain 1 die of any colour`}"` : ''}>${gift && (!got || n !== p.strength) ? anyDie.replace('any', got ? 'any taken' : 'any') : n % 5 === 0 || n === p.strength ? n : ''}</span>`; }).join('');
+    const track = Array.from({ length: CFG.maxStrength }, (_, i) => { const n = i + 1; const gift = CFG.strengthDice.includes(n), got = gift && (p.marks || []).includes(n); return `<span class="${n === p.strength ? 'at' : n < p.strength ? 'fill' : ''} ${n % 10 ? '' : 'ten'} ${gift ? 'gift' : ''} ${got ? 'taken' : ''}" ${gift ? `title="${got ? 'This die is taken' : `The first time the Strength drops to ${n} or less: gain 1 die of any colour`}"` : ''}>${gift && (!got || n !== p.strength) ? anyDie() : n % 5 === 0 || n === p.strength ? n : ''}</span>`; }).join('');
     const front = p.units.filter((u) => !isBack(u)), eng = p.units.filter((u) => byId[u.id].faction === 'engineer'), wor = p.units.filter((u) => byId[u.id].faction === 'worker');
     const room = (a, n) => (CFG.spaces && CFG.spaces[a] ? `<small class="room ${n >= CFG.spaces[a] ? 'full' : ''}" title="Cards in play of the ${CFG.spaces[a]} spaces">${n}/${CFG.spaces[a]}</small>` : '');
     const side = (f, us, name) => `<div class="side"><h3>${ic(f)}${name}${room(f, us.length)}</h3>${unitCards(us) || '<p class="empty">None in play</p>'}</div>`;
@@ -564,7 +564,7 @@
     if (hitsPlayer && plan.power >= foe.strength) return `${esc(foe.name)} loses the last Strength${E.rivals(G, actor()).length > 1 ? ' and is out of the game.' : '. You win the game!'}`;
     const blow = !aimed ? '' : hitsPlayer ? `${esc(foe.name)} loses ${plan.power} Strength.` : `${hit(plan.strike ? 'ward' : 'defense')}.`;
     if (a.type === 'attack') return blow;
-    if (a.type === 'summon') out.push(`Total ${plan.total}`, `in play for ${plan.turns + 1} turns`, ...(a.replace ? [`${esc(shortName(a.replace))} retires to make room`] : []));
+    if (a.type === 'summon') out.push(plan.added ? `<b>${E.addedText(plan)}</b>` : `Total ${plan.total}`, `in play for ${plan.turns + 1} turns`, ...(a.replace ? [`${esc(shortName(a.replace))} retires to make room`] : []));
     if (a.type === 'recruit') out.push('Joins your hand');
     if (a.type === 'reserve') out.push('Set aside for you');
     if (a.type === 'activate') {
@@ -612,7 +612,7 @@
     const note = (id) => {
       const c = byId[id], u = E.unitOf(p, id);
       if (G.phase === 1) return `${c.recruit.length} ${c.recruit.length > 1 ? 'dice' : 'die'}`;
-      if (G.phase === 2) return `total ${c.summonValue}`;
+      if (G.phase === 2) return `total ${c.summonValue}${G.bonuses.some((b) => b.id === 'masonry') ? ` or ${c.summonValue - 1}` : ''}`;
       if (G.phase === 3) return c.tracks.map((t) => t.kind.map(E.kindName).join('+')).join(', ');
       return E.attackOf(u) ? `Attack ${E.attackOf(u)}` : 'spell';
     };

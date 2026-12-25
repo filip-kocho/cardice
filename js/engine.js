@@ -145,6 +145,7 @@
   const rivals = (st, p) => clockwise(st, p.index).filter((o) => o !== p && !o.out);
   // types that count together: a hybrid with its two commons, a Warlord with all hybrids
   const HYBRID = { machine: ['knight', 'engineer'], beast: ['knight', 'mage'], alchemist: ['mage', 'engineer'] };
+  const addedText = (plan) => `${plan.order.map((d) => d.v).join(' + ')} = ${plan.total - plan.added}, +1 from the Edict of Masonry = ${plan.total}`;
   const edict = (st, id) => st.bonuses.some((b) => b.id === id);
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const pips = (ds) => sum(ds.map((d) => d.v));
@@ -358,7 +359,7 @@
     const n = dice.length - need.length, covered = card.summonPenalty.slice(0, n);
     const s = Math.max(0, price(card.summonPenalty.map((x) => x.s), 0, n) - (n && edict(st, 'mercy') ? 1 : 0));
     if (!affords(p, s, 0)) return no(unpaid(p, s, 0));
-    return { ok: true, plan: { order, total, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: card.bonus } };
+    return { ok: true, plan: { order, total, added: total - sum, strength: -s, turns: dice.length, fx: covered.flatMap((x) => x.fx || []), bonus: card.bonus } };
   }
 
   // does placing vals from space `start` on respect the signs and sums?
@@ -798,7 +799,7 @@
       p.units.push({ id: card.id, summon: plan.order, tracks: card.tracks.map(() => Array(6).fill(null)), attacks: 0 });
       p.summoned.push(card.faction);
       glory(st, p, card.glory, 'Summoned cards'); // at once [RULE]
-      log(st, p, `summons ${card.name} (+${card.glory} Glory).`);
+      log(st, p, `summons ${card.name} (+${card.glory} Glory).${plan.added ? ` ${addedText(plan)}.` : ''}`);
       st.pending.push(...run(st, p, [...plan.bonus, ...plan.fx], card.id));
       if (edict(st, 'gates') && HYBRID[card.faction]) gainDice(st, p, '*', card.id);
     } else if (a.type === 'activate') {
@@ -933,7 +934,7 @@
     log(st, null, st.winner === null ? 'The game ends in a draw.' : `${st.players[st.winner].name} wins with ${st.players[st.winner].glory} Glory.`);
   }
 
-  const api = { rank, legacy, tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
+  const api = { addedText, rank, legacy, tally, refund, order, edict, HYBRIDS: HYBRID, CHALLENGE, ACHIEVE, progress, alive, rivals, aims, seatOf, struck, victim, marketSize, area, full, spacesOf, AREA_NAME, PHASES, nextPhase, canRecruit, canReserve, upkeep, newGame, check, apply, fits, count, possible, trackFits, trackPlan, sets, firstFree, stopsFrom, closed, isBlack, seat, room, owned, kindName, price,
     attackOf, guardOf, backOf, valueOf, lineDice, hasLine, targets, breakable, affords, boltCost, timeable, timeCost, stopsFor, timeColors, spot, addable, buildDice, refreshable, reactions, unitOf, ownerOf, cardDice, promised, marksPassed, ageGlory, battleGlory, veteran, retiredNow, HYBRID, pips, BACK, COLORS, COLOR_NAME, REL, CFG, DATA };
   if (node) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -140,10 +140,10 @@
       ${tip(`Workers and Engineers are never attacked. Keep a warrior and a Mage in play to protect your Strength. Strength stops at ${CFG.maxStrength}: each point gained above it becomes ${CFG.gloryPerExtraStrength} Glory.`)}`],
 
     ['Free actions', () => {
-      const t = CFG.trade, any = '<span class="die wait any"></span>', L = ic('laurel'), F = ic('fist');
+      const t = CFG.trade, any = (n) => V.mini('*', n), L = ic('laurel'), F = ic('fist');
       const row = (a, x, b, y, text) => `<div class="swap"><span>${a}${x}</span><i>→</i><span>${b}${y}</span><p>${text}</p></div>`;
       return `<p class="lead">Three free actions are printed on your player board. Use them ${CFG.tradesPerTurn ? 'once per turn each' : 'as often as you like'}, in any step of your turn.</p>
-      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, 1, any, 'Strength for a die of any colour, into your free pool')}${row('', '<span class="cardpic">III</span>', '', any.repeat(3 * t.card), 'Discard a card from your hand for dice in the colours of its recruit cost, into your free pool: 1 die for an Age I card, 2 for Age II, 3 for Age III')}</div>
+      <div class="swaps">${row(t.strength, L, 1, F, 'Glory for Strength')}${row(t.die, F, '', any(1), 'Strength for a die of any colour, into your free pool')}${row('', '<span class="cardpic">III</span>', '', any(3 * t.card), 'Discard a card from your hand for dice in the colours of its recruit cost, into your free pool: 1 die for an Age I card, 2 for Age II, 3 for Age III')}</div>
       ${tip('Buy dice, or discard a card, in the Prepare step, before you roll. A die gained later waits in your free pool until your next turn.')}`;
     }],
 

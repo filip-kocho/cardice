@@ -59,7 +59,6 @@ h1,h2,h3,p{margin:0}
 .pickcard{display:block;padding:0;border:0;background:none;width:100%;border-radius:5%/3.6%;transition:transform .12s;text-align:inherit;position:relative}
 .pickcard:hover{transform:translateY(-3px)}
 .pickcard.sel{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--line)}
-.pickcard.extra::after{content:"bonus recruit";position:absolute;left:50%;top:50%;transform:translateX(-50%);background:var(--line);color:#fff;font-size:.72rem;font-weight:700;padding:1px 8px;border-radius:9px;white-space:nowrap}
 .mid{display:grid;grid-template-columns:1fr auto;gap:8px}
 .rounds{border:2px solid var(--line);border-radius:10px;background:linear-gradient(90deg,var(--R),#6a4c8c 25%,var(--B) 50%,#8a906f 72%,var(--Y));display:flex;align-items:center;gap:6px;padding:5px 12px;flex-wrap:wrap}
 .rounds b{color:#fff;font:italic 1.5rem/1 var(--script);margin-right:8px;text-shadow:0 1px 2px #000}

@@ -176,7 +176,7 @@ test('summon: colours first, the sum, Strength for extra dice, dice stay on the 
 test('required numbers are exact: more is as wrong as less', () => {
   let g = rig({ dice: 'R4 R4 R3 R2', hand: ['Sir Aldric'] }); const sum = (...i) => chk(g.st, { type: 'summon', id: g.p.hand[0], dice: i.map((x) => g.ids[x]) });
   assert.match(sum(0, 1).error, /8 of 7/); assert.ok(sum(0, 2).ok); assert.match(sum(2, 3).error, /5 of 7/);
-  g.st.bonuses = [{ id: 'masonry' }]; assert.ok(sum(0, 3).ok, '6, and the Edict adds 1'); assert.ok(sum(0, 2).ok, 'the Edict need not be used'); assert.ok(!sum(0, 1).ok);
+  g.st.bonuses = [{ id: 'masonry' }]; assert.ok(sum(0, 3).ok, '6, and the Edict adds 1'); assert.equal(sum(0, 3).plan.added, 1); assert.match(E.addedText(sum(0, 3).plan), / = 6, \+1 from the Edict of Masonry = 7$/); assert.equal(sum(0, 2).plan.added, 0); assert.ok(sum(0, 2).ok, 'the Edict need not be used'); assert.ok(!sum(0, 1).ok);
   g = rig({ dice: 'B3 B4 B4 B2 B1 B3', units: ['Aldwin: B1'] }); const cast = (...i) => chk(g.st, { type: 'activate', id: g.p.units[0].id, track: 0, dice: i.map((x) => g.ids[x]) });
   assert.match(cast(1, 2).error, /exactly 7/); assert.ok(cast(0, 1).ok); assert.match(cast(3, 4).error, /exactly 7/); assert.ok(cast(0, 1, 2, 3).ok); assert.ok(!cast(0, 1, 2, 5).ok);
   // quick actions too
