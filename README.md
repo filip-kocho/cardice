@@ -43,7 +43,7 @@ Roll red, blue and yellow dice and spend them to recruit cards from a shared mar
 4. **Act and attack.** Place dice on your cards to build, cast spells, defend and strike.
 5. After three Ages of eight rounds, the most Glory wins.
 
-Full rules: [docs/RULES.md](docs/RULES.md), or **How to play** inside the game.
+The best start is **How to play** inside the game: 14 short lessons on the real table. Full rules: [docs/RULES.md](docs/RULES.md).
 
 ## Run it yourself
 
@@ -58,6 +58,7 @@ Plain HTML, CSS and JavaScript with no build step. [Node.js](https://nodejs.org)
 ```sh
 node serve.js                      # http://localhost:4173
 node --test test/engine.test.js    # rules engine tests
+node --test test/tutorial.test.js  # plays every lesson of the tutorial
 node test/balance.js 20            # the computer plays itself, for balancing
 ```
 
@@ -71,7 +72,9 @@ node test/balance.js 20            # the computer plays itself, for balancing
 | `js/bot.js` | Computer player |
 | `js/net.js` | Online play: the host's browser keeps the game; a friend joins with a room code (PeerJS, loaded only when someone plays online) |
 | `js/ui.js`, `js/cardview.js` | Screens and card drawing |
-| `js/guide.js` | Card catalog and How to play |
+| `js/guide.js` | Card catalog, rulebook and the How to play page |
+| `js/lessons.js` | The 14 lessons of the tutorial: words, positions and moves |
+| `js/tutorial.js` | Plays the lessons on the real table |
 | `js/fx.js` | Movement and sound |
 | `assets/art/` | Free card pictures, with their [credits](assets/art/CREDITS.txt) |
 | `assets/sounds/` | CC0 sound effects and music, with their [credits](assets/sounds/CREDITS.txt) |

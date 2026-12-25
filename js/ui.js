@@ -1,6 +1,6 @@
 /* Interface. Asks Engine.check whether something is legal; never decides by itself. */
 (function () {
-  const E = window.Engine, Bot = window.Bot, V = window.View, CFG = window.CONFIG;
+  const E = window.Engine, T = window.Tutorial, Bot = window.Bot, V = window.View, CFG = window.CONFIG;
   const { byId, FACTIONS, AGE_BONUSES } = window.DATA;
   const { ic, esc, die } = V;
   const $ = (s) => document.querySelector(s);
@@ -12,7 +12,7 @@
   let trade = null;             // a free action waiting for a colour or a die
   let hint = null;              // what Suggest shows: { key, at, list, i }
   let aim = null;               // rival card chosen for an attack or a spell strike, or own card to replace
-  let sheet = null;             // 'rules' | 'cards' | 'log' | 'new' | 'credits'
+  let sheet = null;             // 'learn' | 'rules' | 'cards' | 'log' | 'new' | 'credits'
   let page = 0, cat = { tab: 'knight', age: 0, pick: null }, listTop = 0; // what is open in How to play and in the catalog
   let pile = { tab: 'all', open: false }; // the discard pile: which cards are shown, and whether it has opened for this choice
   let undo = null;              // snapshot before the last action that rolled nothing
@@ -22,15 +22,15 @@
   let online = null;
 
   const store = {
-    save() { const s = online ? (online.host ? online.S : null) : G; if (s) try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } }, // online, only the host keeps the game
+    save() { if (T.on) return; const s = online ? (online.host ? online.S : null) : G; if (s) try { localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) { /* storage may be blocked */ } }, // online, only the host keeps the game
     load() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch (e) { return null; } },
-    clear() { try { localStorage.removeItem(SAVE); } catch (e) { /* same */ } },
+    clear() { if (T.on) return; try { localStorage.removeItem(SAVE); } catch (e) { /* same */ } },
   };
 
   // who has to decide now: usually the current player, but a rival may react
   const actor = () => G.players[G.pending.length ? G.pending[0].p : G.current];
   // whose board is at the bottom: the human, or whoever decides
-  const bottom = () => { if (online) return G.players[online.seat]; return G.players.some((p) => p.bot) ? G.players.find((p) => !p.bot) : actor(); };
+  const bottom = () => { if (T.on) return G.players[0]; if (online) return G.players[online.seat]; return G.players.some((p) => p.bot) ? G.players.find((p) => !p.bot) : actor(); };
   // the rivals, clockwise from the board at the bottom; with several, one of their boards is shown at the top
   const others = () => { const i = bottom().index, n = G.players.length; return G.players.map((_, k) => G.players[(i + 1 + k) % n]).slice(0, n - 1); };
   let view = 0, viewKey = '';
@@ -82,10 +82,11 @@
   // ------------------------------------------------------------ doing things
   function act(a) {
     if (online) return move(a);
+    if (T.on && !T.may(a)) return false; // a lesson accepts only its own move
     const shot = Fx.snap(), before = JSON.stringify(G), who = G.current, mine = bottom().index, bot = actor().bot;
     const r = E.apply(G, a); if (bot) G.reports = quiet(G.reports);
     if (!r.ok) { say(r.error); Fx.sound('error'); return false; }
-    undo = !bot && JSON.parse(before).rng === G.rng && G.current === who && actor().index === mine && !['endTurn', 'attack'].includes(a.type) && !(r.plan && r.plan.strike) && !G.reports.length ? before : null;
+    undo = !bot && (!T.on || T.free) && JSON.parse(before).rng === G.rng && G.current === who && actor().index === mine && !['endTurn', 'attack'].includes(a.type) && !(r.plan && r.plan.strike) && !G.reports.length ? before : null;
     clear(); doing = '';
     if (sel && !zonesFor(sel.id).includes(sel.zone)) { const z = zonesFor(sel.id); sel = z.length && a.type !== 'endTurn' ? { id: sel.id, zone: z[0] } : null; }
     if (a.type === 'endTurn' || a.type === 'nextPhase') sel = null;
@@ -94,6 +95,7 @@
     render();
     Fx.play(shot, JSON.parse(before), G, bottom().index !== mine);
     if (!bot) tellReceipt(JSON.parse(before).receipt, mine);
+    if (T.on) T.did(a);
     return true;
   }
   function say(t) { $('#live').textContent = t; }
@@ -223,7 +225,7 @@
 
   function runBot() {
     clearTimeout(timer);
-    if (!G || G.status !== 'playing' || !actor().bot || G.reports.length || sheet) return;
+    if (T.on || !G || G.status !== 'playing' || !actor().bot || G.reports.length || sheet) return;
     timer = setTimeout(() => {
       const n = G.log.length, a = Bot.next(G);
       act(a);
@@ -439,6 +441,7 @@
   }
   function hintText(x) {
     const a = x.action, keep = [...new Set((x.plan || []).map((y) => did(y.action)))].slice(0, 2).join(', then ');
+    if (x.say) return x.say;
     if (x.none) return `${x.none}<br>Instead: ${hintText({ ...x, none: '' })}`;
     if (a.type === 'trade') return { strength: 'Trade 2 Glory for 1 Strength. At 0 Strength you lose.', die: `Trade 1 Strength for a ${E.COLOR_NAME[a.color]} die. It is rolled this turn.`, card: a.id ? `Discard ${esc(byId[a.id].name)} for ${count(E.refund(byId[a.id]).n)}. You are unlikely to need this card.` : '' }[a.kind];
     if (a.type === 'nextPhase') return keep ? `Go on to the next step. Keep your dice to ${keep}.` : 'Go on to the next step. Nothing here is worth its dice now.';
@@ -699,10 +702,11 @@
       ${q ? `<div class="pilebar"><p aria-live="polite"><b>${got.length} of ${q.n}</b> ${got.map((id) => esc(shortName(id))).join(', ')}</p><button class="btn" data-act="shut" data-key="shut">Look at the table</button><button class="btn main" data-act="takeCards" data-key="take" ${got.length ? '' : 'disabled'}>${got.length > 1 ? `Take ${got.length} cards` : 'Take the card'}</button></div>` : ''}`;
   }
   function modal() {
-    const m = $('#modal'), old = m.querySelector('.bookbody'), bar = m.querySelector('.cattabs,.chapters');
+    const m = $('#modal'), old = m.querySelector('.bookbody'), bar = m.querySelector('.cattabs,.chapters') || { scrollLeft: 0 };
     const at = old ? [old.dataset.at, old.scrollTop, bar.scrollLeft] : ['', 0, 0], was = m.innerHTML !== '', key = m.contains(document.activeElement) && document.activeElement.dataset.key;
     let html = '', size = '', btn = '<button class="btn main" data-act="shut" data-key="shut">Close</button>';
     if (G && G.reports.length) { html = reportSheet(G.reports[0]); btn = `<button class="btn main" data-act="report" data-key="rep">${G.reports[0].final ? 'See the board' : 'Continue'}</button>`; }
+    else if (sheet === 'learn') { size = 'wide'; btn = ''; html = Guide.hub(T.progress(), !!online); }
     else if (sheet === 'rules' || sheet === 'cards') { size = 'wide'; btn = ''; html = sheet === 'rules' ? Guide.how(page) : Guide.catalog(cat); }
     else if (sheet === 'pile') { size = 'wide'; html = pileSheet(); if (taking()) btn = ''; }
     else if (sheet === 'log') html = logSheet();
@@ -713,13 +717,29 @@
     if (size === 'wide') { // same page drawn again: stay where the reader was
       const body = m.querySelector('.bookbody');
       if (body.dataset.at === at[0]) body.scrollTop = at[1];
-      m.querySelector('.cattabs,.chapters').scrollLeft = at[2];
+      const strip = m.querySelector('.cattabs,.chapters'); if (strip) strip.scrollLeft = at[2];
       Guide.pins(body);
     }
     const back = key && m.querySelector(`[data-key="${CSS.escape(key)}"]:not(:disabled)`);
     if (back) back.focus({ preventScroll: true });
     else if (html && (!was || key)) { const el = m.querySelector('.btn.main:not(:disabled)') || m.querySelector('.bookbody button, button'); if (el) el.focus({ preventScroll: true }); }
+    if (T.on) T.draw();
   }
+
+  // ------------------------------------------------------------ the lessons
+  let parked = null; // the game that was open when a lesson began
+  const fresh = () => { sel = null; clear(); undo = null; doing = ''; lastDice = {}; view = 0; viewKey = ''; marketKey = ''; marketSlots = []; };
+  T.attach({
+    get G() { return G; }, get sel() { return sel; }, get picked() { return picked; }, get aim() { return aim; }, get trade() { return trade; }, get waiting() { return !!parked; },
+    note, act,
+    load(st) { G = st; sheet = null; fresh(); render(); },
+    select(id) { clear(); sel = { id, zone: zonesFor(id)[0] || 'none' }; render(); },
+    exit(hub) { // back to the game that waited, or to the start screen
+      T.stop(); G = parked; parked = null; sheet = null; fresh(); render();
+      if (hub) { sheet = 'learn'; modal(); } else if (!G) modal();
+      window.scrollTo(0, 0);
+    },
+  });
 
   // ------------------------------------------------------------ the story, told on the painting
   // at: the point of the painting to look at (0 to 1), and how close
@@ -759,6 +779,10 @@
   window.addEventListener('resize', () => { if (beat >= 0) frame(); });
 
   // ------------------------------------------------------------ screens
+  function learnBar() { // the way into the lessons, on the start screen
+    const p = T.progress(), left = p.total - p.count;
+    return `<button type="button" class="learn" data-act="${p.count ? 'rules' : 'lesson'}" data-n="${p.next}"><span class="cap">${ic('ward')}</span><span><b>${!p.count ? 'New to Cardice? Learn by playing' : left ? `Next lesson: ${T.LESSONS[p.next].title}` : 'All lessons complete'}</b><small>${!p.count ? `${p.total} short lessons on the real table, step by step` : left ? `${p.count} of ${p.total} lessons complete` : 'Play any lesson again, or open the rulebook'}</small></span><i aria-hidden="true"></i></button>`;
+  }
   function home() {
     unzoom();
     if (online) { Net.leave(); online = null; }
@@ -772,6 +796,7 @@
       <div class="howmany" role="radiogroup" aria-label="Number of players"><span>Players</span>${[2, 3, 4].map((n) => `<label><input type="radio" name="count" value="${n}" ${n === 2 ? 'checked' : ''}><b>${n}</b></label>`).join('')}</div>
       <div class="names">${[1, 2, 3, 4].map((n) => `<label class="field" ${n > 1 ? 'hidden' : ''}><span>Player ${n}</span><input name="${'abcd'[n - 1]}" maxlength="16" value="Player ${n}"></label>`).join('')}</div>
       <div class="go">${back ? `<button type="button" class="btn resume" data-act="rejoin">Rejoin<small>room ${esc(back.code)} as ${esc(back.name)}</small></button>` : ''}${can ? `<button type="button" class="btn resume" data-act="resume">Continue<small>${s.online ? `reopens room ${esc(s.online.code)}` : 'your saved game'}</small></button>` : ''}<button class="btn main begin"><span>Begin the First Age</span></button></div>
+      ${learnBar()}
       <nav class="links" aria-label="More">${[['joinAsk', 'Join a friend’s game'], ['story', 'The story'], ['rules', 'How to play'], ['cards', 'Card catalog'], ['credits', 'Credits']].map(([k, t]) => `<button type="button" class="lnk" data-act="${k}">${t}</button>`).join('<i class="dot" aria-hidden="true"></i>')}<i class="dot" aria-hidden="true"></i>${Fx.buttons()}</nav>
       </form></main>`;
   }
@@ -836,6 +861,7 @@
     clear() { clear(); render(); },
     close() { sel = null; clear(); render(); },
     suggest() {
+      if (T.on && !T.free) { const x = T.suggest(); if (x) { hint = { key: 'lesson', at: '', list: [x], i: 0 }; showHint(); render(); } return; }
       const a = G.pending.length ? null : action(), one = a && zonesFor(a.id).length, key = one ? a.id + sel.zone : 'turn';
       if (hint && hint.at === JSON.stringify(G) && (hint.key === 'turn' || hint.key === key)) hint.i = (hint.i + 1) % hint.list.length; // press again: the next idea
       else {
@@ -852,8 +878,9 @@
     end() { act({ type: 'endTurn' }); },
     report() { G.reports.shift(); G.status === 'over' && !G.reports.length ? store.clear() : store.save(); render(); Fx.report(G.reports[0], G); },
     audio(el) { Fx.toggle(el.dataset.k); document.querySelectorAll('.audio').forEach((x) => { x.outerHTML = Fx.buttons(); }); const b = $(`.audio [data-k=${el.dataset.k}]`); if (b) b.focus({ preventScroll: true }); },
-    rules() { sheet = 'rules'; modal(); },
-    how(el) { page = +el.dataset.n; modal(); },
+    rules() { sheet = 'learn'; modal(); },
+    how(el) { sheet = 'rules'; page = +el.dataset.n; modal(); },
+    lesson(el) { if (online) return; if (T.on) T.stop(); else parked = G; clearTimeout(timer); sheet = null; T.begin(+el.dataset.n); window.scrollTo(0, 0); },
     cards() { sheet = 'cards'; modal(); },
     catTab(el) { cat = { tab: el.dataset.tab, age: 0, pick: null }; modal(); },
     catAge(el) { cat.age = +el.dataset.n; modal(); },
@@ -870,7 +897,7 @@
     takeCards() { const cards = picked.slice(); sheet = null; act({ type: 'choose', cards }); },
     credits() { sheet = 'credits'; modal(); },
     log() { sheet = 'log'; modal(); },
-    new() { if (G.status === 'over') { home(); modal(); } else { sheet = 'new'; modal(); } },
+    new() { if (T.on) { T.leave(); return; } if (G.status === 'over') { home(); modal(); } else { sheet = 'new'; modal(); } },
     home() { sheet = null; home(); modal(); },
     shut() { sheet = null; modal(); runBot(); },
     resume() {
@@ -889,7 +916,7 @@
     beat() { if (beat < TALE.length - 1) { beat++; tell(); } else ON.leave(); },
     leave() { try { localStorage.setItem(SEEN, '1'); } catch (e) { /* storage may be blocked */ } home(); },
   };
-  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', catTab: 'page', pile: 'page', pileTab: 'page', pileCard: 'pick', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page', credits: 'page' };
+  const CLICK = { die: 'pick', card: 'pick', rules: 'page', cards: 'page', how: 'page', lesson: 'shuffle', catTab: 'page', pile: 'page', pileTab: 'page', pileCard: 'pick', catPick: 'take', catStep: 'deal', story: 'page', beat: 'page', credits: 'page' };
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && CLICK[el.dataset.act]) Fx.sound(CLICK[el.dataset.act]); if (el && !el.disabled && ON[el.dataset.act]) ON[el.dataset.act](el); });
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); }
@@ -956,7 +983,7 @@
   document.addEventListener('scroll', unzoom, true);
   document.documentElement.addEventListener('pointerleave', unzoom);
 
-  window.Cardice = { get state() { return G; } }; // handy in the console while designing
+  window.Cardice = { get state() { return G; }, lesson(n) { ON.lesson({ dataset: { n } }); } }; // handy in the console while designing
   let seen = false; try { seen = !!localStorage.getItem(SEEN); } catch (e) { /* same */ }
   if (seen) home(); else story();
 })();

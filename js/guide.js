@@ -177,9 +177,21 @@
   ];
 
   function how(n) {
-    return `${head('How to play')}<div class="book"><nav class="chapters" aria-label="Chapters">${PAGES.map(([t], i) => `<button data-act="how" data-n="${i}" data-key="h${i}" ${i === n ? 'aria-current="page"' : ''}><b>${i + 1}</b>${t}</button>`).join('')}</nav>
+    return `${head('Rulebook', '<button class="btn" data-act="rules" data-key="hub">All ways to learn</button>')}<div class="book"><nav class="chapters" aria-label="Chapters">${PAGES.map(([t], i) => `<button data-act="how" data-n="${i}" data-key="h${i}" ${i === n ? 'aria-current="page"' : ''}><b>${i + 1}</b>${t}</button>`).join('')}</nav>
       <div class="bookbody" data-at="h${n}"><article class="chapter"><h2>${PAGES[n][0]}</h2>${PAGES[n][1]()}</article>
       <div class="acts turnpage">${n ? `<button class="btn" data-act="how" data-n="${n - 1}" data-key="hprev">Back: ${PAGES[n - 1][0]}</button>` : ''}${n < PAGES.length - 1 ? `<button class="btn main" data-act="how" data-n="${n + 1}" data-key="hnext">Next: ${PAGES[n + 1][0]}</button>` : '<button class="btn main" data-act="cards" data-key="hcards">Open the card catalog</button>'}</div></div></div>`;
+  }
+
+  // ------------------------------------------------------------ How to play: the lessons, and everything to look up
+  function hub(p, online) {
+    const T = root.Tutorial, L = T.LESSONS, look = (act, n, icon, title, text) => `<button class="lookup" data-act="${act}" ${n === null ? '' : `data-n="${n}"`} data-key="lk${title}">${icon}<span><b>${title}</b><small>${text}</small></span></button>`;
+    const at = L[p.next], all = p.count === p.total;
+    return `${head('How to play')}<div class="bookbody hub" data-at="hub">
+      <section class="hero2" style="background-image:linear-gradient(90deg,#2d170af2 0 40%,#2d170a99 62%,#2d170a00),url(assets/intro.webp)"><div><small>${all ? 'You know the whole game' : p.count ? 'Go on where you stopped' : 'The best way to begin'}</small><h2>${all ? 'All lessons complete' : p.count ? at.title : 'Learn by playing'}</h2>
+        <p>${all ? 'Play a lesson again whenever you like.' : p.count ? at.about : 'You play on the real table and make every move yourself, one small step at a time.'}</p>
+        <div class="acts"><button class="btn main" data-act="lesson" data-n="${p.next}" data-key="start" ${online ? 'disabled' : ''}>${all ? 'Start again' : p.count ? `Start lesson ${p.next + 1}` : 'Start the first lesson'}</button><span class="prog"><span class="bar"><i style="width:${Math.round(p.count / p.total * 100)}%"></i></span>${p.count} of ${p.total} complete</span></div>${online ? '<p class="why">Lessons are closed while you play online. The rulebook below is open.</p>' : ''}</div></section>
+      ${T.PARTS.map((name, k) => `<h3>${name}</h3><div class="lessons">${L.map((l, i) => (l.part !== k ? '' : `<button class="ltile ${p.done.includes(l.id) ? 'ok' : ''}" data-act="lesson" data-n="${i}" data-key="le${i}" ${online ? 'disabled' : ''}><span class="pic" style="background-image:url(assets/art/${l.art}.jpg)"></span><em>${p.done.includes(l.id) ? '✓' : i + 1}</em><span><b>${l.title}</b><small>${l.about}</small></span>${p.done.includes(l.id) ? '<span class="sr">complete</span>' : ''}</button>`)).join('')}</div>`).join('')}
+      <h3>Look it up</h3><div class="lookups">${look('how', 0, ic('antenna'), 'Rulebook', `All rules in ${PAGES.length} short chapters`)}${look('how', PAGES.length - 1, ic('hourglass'), 'Symbols', 'Every symbol on the cards and boards')}${look('how', PAGES.findIndex((x) => x[0] === 'Scoring'), ic('laurel'), 'Scoring', 'Where Glory comes from, and how to win')}${look('cards', null, ic('warlord'), 'Card catalog', `All ${CARDS.length} cards, explained in words`)}</div></div>`;
   }
 
   function pins(box) { // numbers on the parts of a card, placed in percent so they follow its size
@@ -197,5 +209,5 @@
     });
   }
 
-  root.Guide = { BADGE, ageCard, catalog, shown, how, pins, pages: PAGES.length };
+  root.Guide = { BADGE, ageCard, catalog, shown, how, hub, pins, pages: PAGES.length };
 })(window);

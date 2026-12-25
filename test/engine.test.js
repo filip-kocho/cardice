@@ -469,6 +469,24 @@ test('Repair: shuffle, set, one Construct die and Time; a shuffle and a set neve
   }
 });
 
+test('dice placed by a benefit come from the common pool, never from the pools of the player', () => {
+  let tried = 0;
+  for (const c of CARDS) for (const kind of ['attack', 'defense', 'ward', 'construct', 'time']) {
+    const g = rig({ dice: 'R1 R3 R6 B1 B3 B6 Y1 Y3 Y6' }), p = g.p, u = { id: c.id, summon: c.summon.map((x) => dice((x === '*' ? 'R' : x[0]) + '2')[0]), tracks: c.tracks.map(() => Array(6).fill(null)), attacks: 0 };
+    if (kind === 'time') u.summon.pop();
+    p.free = dice('R2 B2 Y2'); p.units = [u];
+    if (kind === 'time' ? !E.timeable(p).length : !E.addable(p, kind).length) continue;
+    const mine = [...p.dice, ...p.free].map((d) => d.id), values = JSON.stringify(p.dice), before = E.cardDice(u).length;
+    g.st.pending = [{ p: 0, ...(kind === 'time' ? { t: 'time' } : { t: 'add', c: kind }) }];
+    assert.ok(E.apply(g.st, { type: 'choose', id: c.id }).ok, c.name + ' ' + kind);
+    const q = g.st.pending[0]; if (q && q.t === 'value') E.apply(g.st, { type: 'choose', value: q.vals[0] }); else if (q && q.on) E.apply(g.st, { type: 'choose', color: q.colors[0] });
+    assert.equal(E.cardDice(u).length, before + 1, c.name + ' gets one die: ' + kind);
+    assert.equal(JSON.stringify(p.dice), values, c.name + ': the active pool is untouched'); assert.ok(mine.every((id) => [...p.dice, ...p.free].some((d) => d.id === id)), c.name + ': so is the free pool');
+    assert.ok(E.cardDice(u).every((d) => !mine.includes(d.id)), 'a new die'); tried++;
+  }
+  assert.ok(tried > 250, tried + ' cases');
+});
+
 test('Rally adds dice to other cards and gives Time', () => {
   const g = rig({ dice: 'R1 R3', units: ['Borin: Y1', 'Sir Aldric: R1 / / R4'] });
   assert.ok(act(g.st, 'activate', g.p.units[0].id, { track: 0, dice: g.ids }).ok);
