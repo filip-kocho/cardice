@@ -286,8 +286,9 @@
   const wide = window.matchMedia('(min-width:1200px)'), fitting = () => compact && wide.matches;
   let compact = false; try { compact = localStorage.getItem('cardice-view') === 'compact'; } catch (e) { /* no storage: the standard view */ }
   function fitTable() {
-    const W = document.documentElement.clientWidth, H = Math.max(600, window.innerHeight), side = Math.round(Math.max(322, Math.min(370, W * 0.215))), room = W - side - 58, tall = G && G.players.length > 2 ? 940 : 890;
-    const z = Math.min(1.4, (H - 76) / tall, room / 1290), set = (k, v) => document.documentElement.style.setProperty(k, v);
+    const W = document.documentElement.clientWidth, H = Math.max(600, window.innerHeight), side = Math.round(Math.max(322, Math.min(370, W * 0.215))), room = W - side - 58;
+    let z = Math.min(1.4, (H - 76) / 890, room / 1290); const set = (k, v) => document.documentElement.style.setProperty(k, v);
+    if (room / z < 1420) z = Math.min(z, (H - 76) / 970); // the hand lies under the cards in play then, and needs more height
     set('--z', z); set('--side', side + 'px'); set('--sw', room / z + 'px'); set('--sh', (H - 76) / z + 'px');
     document.documentElement.classList.toggle('slim', room / z < 1420); // no room for the retired cards beside the others
   }
@@ -380,9 +381,9 @@
   function turnOrder() {
     return `<ol class="order" aria-label="Player order in this round">${E.order(G).map((p, i) => { const now = p.index === G.current && G.status === 'playing', done = !now && i < G.turnOfRound; return `<li class="${now ? 'now' : done ? 'done' : ''} ${p.out ? 'out' : ''}" style="${color(p)}" ${now ? 'aria-current="true"' : ''} title="${esc(p.name)} goes ${NTH[i]} this round${p.out ? ', but is out of the game' : now ? ' and is playing now' : done ? ' and has played' : ''}">${crest(p)}<span class="sr">${esc(p.name)}</span></li>`; }).join('')}</ol>`;
   }
-  // three or four players: every rival in short, and a click shows their board
+  // three or four players: every rival in short, and a click shows their board. In the compact view the chosen rival opens in the same line
   function rivalBar(top) {
-    return `<nav class="rivals" aria-label="Your rivals">${others().map((p) => { const n = (how) => p.units.filter((u) => E.guardOf(u, how)).length; return `<button class="rivaltab ${p === top ? 'on' : ''} ${p.out ? 'out' : ''} ${actor() === p && G.status === 'playing' ? 'acting' : ''}" style="${color(p)}" data-act="seat" data-n="${p.index}" data-key="seat${p.index}" aria-pressed="${p === top}">${crest(p)}<b>${esc(p.name)}</b>${p.out ? `<small>out of the game</small>${p.tally ? `<span title="Final score">${ic('laurel')}${p.tally.total}</span>` : ''}` : `<span data-stat="g${p.index}" title="Glory">${ic('laurel')}${p.glory}</span><span data-stat="s${p.index}" title="Strength">${ic('fist')}${p.strength}</span><span title="Cards with Attack">${ic('attack')}${p.units.filter((u) => E.attackOf(u)).length}</span><span title="Cards with Defense">${ic('defense')}${n('attack')}</span><span title="Cards with Ward">${ic('ward')}${n('spell')}</span>`}${actor() === p && G.status === 'playing' ? '<small>playing</small>' : ''}</button>`; }).join('')}</nav>`;
+    return `<nav class="rivals" aria-label="Your rivals">${others().map((p) => { if (fitting() && p === top) return rivalStrip(p); const n = (how) => p.units.filter((u) => E.guardOf(u, how)).length; return `<button class="rivaltab ${p === top ? 'on' : ''} ${p.out ? 'out' : ''} ${actor() === p && G.status === 'playing' ? 'acting' : ''}" style="${color(p)}" data-act="seat" data-n="${p.index}" data-key="seat${p.index}" aria-pressed="${p === top}">${crest(p)}<b>${esc(p.name)}</b>${p.out ? `<small>out of the game</small>${p.tally ? `<span title="Final score">${ic('laurel')}${p.tally.total}</span>` : ''}` : `<span data-stat="g${p.index}" title="Glory">${ic('laurel')}${p.glory}</span><span data-stat="s${p.index}" title="Strength">${ic('fist')}${p.strength}</span><span title="Cards with Attack">${ic('attack')}${p.units.filter((u) => E.attackOf(u)).length}</span><span title="Cards with Defense">${ic('defense')}${n('attack')}</span><span title="Cards with Ward">${ic('ward')}${n('spell')}</span>`}${actor() === p && G.status === 'playing' ? '<small>playing</small>' : ''}</button>`; }).join('')}</nav>`;
   }
   // the rival in short, for the table that fits on one screen; a click on the button shows the whole board
   function foeCard(u) {
@@ -863,7 +864,7 @@
     const away = online && online.host ? online.seats.filter((x, i) => i && x.id === null) : [];
     $('#app').innerHTML = `<header class="top"><h1>${CFG.title}<small>${CFG.subtitle}</small></h1><span class="sp"></span>
       ${online ? `<button class="btn ghost roomchip ${away.length ? 'away' : ''}" data-act="copyCode" data-key="room" title="Room code of this online game: click to copy it${away.length ? `. Not connected: ${esc(away.map((x) => x.name).join(', '))}.` : online.host ? '. All friends are connected.' : ''}">Room <b>${online.code}</b></button>` : ''}<button class="btn ghost" data-act="rules" data-key="rules">How to play</button><button class="btn ghost" data-act="cards" data-key="cards">Cards</button>${Fx.buttons()}<button class="btn ghost viewbtn" data-act="view" data-key="view" aria-pressed="${compact}" title="${compact ? 'Back to the standard view' : 'Show the whole table on one screen'}"><i class="knob" aria-hidden="true"></i>Compact</button><button class="btn ghost" data-act="log" data-key="log">Log</button><button class="btn ghost" data-act="new" data-key="new">New game</button></header>
-      <main class="game ${fitting() ? 'fit' : ''} ${G.players.length > 2 ? 'many' : ''} ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${G.players.length > 2 ? rivalBar(top) : ''}${fitting() ? rivalStrip(top) : playerBoard(top, true)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
+      <main class="game ${fitting() ? 'fit' : ''} ${G.players.length > 2 ? 'many' : ''} ${myTurn() && !G.pending.length ? `do${G.phase}` : ''}"><div class="stage">${G.players.length > 2 ? rivalBar(top) : ''}${!fitting() ? playerBoard(top, true) : G.players.length > 2 ? '' : rivalStrip(top)}${mainBoard()}${playerBoard(me)}</div>${panel()}</main>`;
     const now = sel ? sel.id : '';
     $('.panel').dataset.k = now; if (now === was) $('.panel').scrollTop = keep;
     if (key) { const el = document.querySelector(`[data-key="${CSS.escape(key)}"]`); if (el) el.focus({ preventScroll: true }); }

@@ -175,3 +175,18 @@ button.die[aria-pressed=true]:not(.mini){box-shadow:var(--body),0 0 0 3px #fff,0
 }
 @container (max-width:472px){.rounds .rd.deal{--fw:9px;--fo:-4px;margin:0 3px;width:20px;height:20px}}
 @media(min-width:1200px){.fit .fateback{min-height:32px;grid-auto-flow:column;align-items:center;gap:8px}.fit .fateback b{font-size:.92rem;letter-spacing:.04em}.fit .fateback span{font-size:.8rem}}
+
+/* ---------- three or four players: the banners of the rivals, always in one line ---------- */
+.rivals{flex-wrap:nowrap;container-type:inline-size}
+.rivaltab{flex:1 1 0;min-width:0;flex-wrap:nowrap;white-space:nowrap}.rivaltab b{min-width:0;overflow:hidden;text-overflow:ellipsis}.rivaltab>:not(b){flex:none}
+@container (max-width:1040px){.rivaltab{gap:0 5px;padding:8px 7px;border-left-width:5px;font-size:.88rem}.rivaltab span{gap:1px}.rivaltab b{font-size:.95rem}.rivaltab .ic{font-size:.95rem}.rivaltab .crest{font-size:1.1rem;margin-right:0}.rivaltab.acting small{display:none}}
+@container (max-width:780px){.rivaltab{flex-wrap:wrap;justify-content:center;padding:7px 5px}.rivaltab b{max-width:calc(100% - 34px);margin:0}.rivaltab span[title^=Cards]{display:none}}
+@media(min-width:1200px){
+  .fit .rivals{gap:9px;align-items:stretch;container-type:normal}
+  .fit .rivaltab{flex:0 0 222px;display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;align-content:center;gap:6px 0;padding:6px 12px 6px 10px;font-size:.93rem}
+  .fit .rivaltab span{gap:1px}.fit .rivaltab .ic{font-size:1.05rem}.fit .rivaltab .crest{grid-column:1;font-size:1.35rem}.fit .rivaltab b{grid-column:2/6;margin:0 0 0 6px;align-self:center;text-align:left}
+  .fit .rivaltab.acting small{display:none}.fit .rivaltab.out small{grid-column:1/5}
+  .fit .rivals .brief{flex:1 1 0;min-width:0;gap:12px;padding:6px 12px}
+  .rivals .bunits{gap:3px 5px}.rivals .fc{height:23px;gap:4px;padding:0 6px;font-size:.8rem;border-radius:7px}.rivals .bunits .pickcard{border-radius:7px}.rivals .fc b{max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rivals .fc>span{padding:0 3px;gap:1px}
+  .rivals .bdice .die{--s:18px}.rivals .bmore{gap:4px 8px;font-size:.88rem}
+}
